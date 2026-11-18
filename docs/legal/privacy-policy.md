@@ -1,6 +1,6 @@
 # Quenderin — Privacy Policy
 
-_Last updated: 2026-10-28_
+_Last updated: 2026-11-18_
 _Contact: quenderin@aulenor.com_
 
 > Public policy: https://quenderin.org/privacy. Keep this source and the hosted policy consistent.
@@ -123,20 +123,21 @@ the app does not delete copies the host may already hold.
 These features use network requests independently of local inference:
 
 - **Model downloads.** When **you choose to download a model**, the app fetches the model file you
-  selected directly from **Hugging Face** (`huggingface.co`), a public model host. This is an
-  ordinary download of a public file. Hugging Face receives the requested file and ordinary
-  connection information, including your IP address, and may log the request under
-  [Hugging Face's privacy policy](https://huggingface.co/privacy).
+  selected directly from a public model host (`huggingface.co`). This is an ordinary download of a
+  public file. That host receives the requested file and ordinary connection information,
+  including your IP address, and may log the request under
+  [that host's privacy policy](https://huggingface.co/privacy).
 - **Model-catalog search (optional).** If you search for a model to download, the search term you
-  type is sent to Hugging Face's public model index to find matching files. Nothing else is
+  type is sent to the public model host's model index to find matching files. Nothing else is
   attached to that request — no conversation content, no account, and no identifiers beyond what
   any web request carries. Search terms are used only to return catalog results and are never
   stored by us.
 - **Latest release metadata.** In app versions with the latest-releases view, opening model
   selection checks a small public catalog at `quenderin.org/api/model-releases`. No conversations,
-  files, account, device profile or search terms are sent. Our hosting provider processes ordinary
-  request information, such as IP addresses, for routing and security. Results are saved on your
-  device for offline browsing; the request never downloads weights or changes your active model.
+  files, account, device profile or search terms are sent. Our hosting and network provider
+  processes ordinary request information, such as IP addresses, for routing and security. Results
+  are saved on your device for offline browsing; the request never downloads weights or changes
+  your active model.
 
 ### Data stored on your device
 
@@ -182,16 +183,19 @@ action is separate from sending a report.
 ## 3. This website
 
 The website stores an appearance preference in your browser's local storage. It has no sign-up
-form. Our hosting provider, Cloudflare, processes ordinary request information such as IP
-address, time, and page requested for delivery, security, and operation under its
-[privacy policy](https://www.cloudflare.com/privacypolicy/). The site's current Content Security
-Policy blocks third-party analytics scripts and outbound analytics connections. We do not use
-this site to build advertising profiles.
+form. Our hosting and network provider processes ordinary request information such as IP
+address, time, and page requested for delivery, security, and operation under that provider's
+privacy policy. The site's current Content Security Policy blocks third-party analytics scripts
+and outbound analytics connections. We do not use this site to build advertising profiles.
+
+A list of service providers is available on request at
+[quenderin@aulenor.com](mailto:quenderin@aulenor.com).
 
 ## 4. Following the project
 
 This site collects no newsletter email addresses. You can follow the project on
-[GitHub](https://github.com/alikatgh/quenderin). GitHub processes activity there under
+[the public source-code host](https://github.com/alikatgh/quenderin). That host processes
+activity there under
 [its own privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement);
 public activity, such as starring the repository, may be visible to others.
 
