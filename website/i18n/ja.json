@@ -389,7 +389,7 @@
   "dl.eyebrow": "お使いの端末にインストール",
   "dl.h1": "Quenderin をダウンロード",
   "dl.intro": "Mac・iPhone 向け無料ネイティブアプリ、Windows・Linux デスクトッププレビュー、Android クローズドベータ。アカウントや課金は不要です。",
-  "dl.ver.note": "<strong>ストアのビルドノート（11月26日）：</strong>App Store上のMac版およびiPhone版は<strong>バージョン0.6.3</strong>（2026年11月25日リリース）です。 Android版は引き続きGoogle Playのクローズドテスト（アルファ版）段階にあります：<strong>バージョン0.6.3は</strong>2026年11月25日にアップロードされ、Googleによるリリースの承認後、テスターが利用できるようになります（それまでは、以前に公開されたビルド：<strong>0.2.0が利用可能です</strong>）。関連情報：<a href=\"blog-kromoss-hex-november-2026\" data-language-link>11月22日のメモもご</a>参照ください。",
+  "dl.ver.note": "<strong>ストアのビルドノート（11月26日）：</strong>App Store上のMac版およびiPhone版は<strong>バージョン0.6.3</strong>（2026年11月25日リリース）です。 Android版は引き続きGoogle Playのクローズドテスト（アルファ版）段階にあります：<strong>バージョン0.6.3</strong>は2026年11月25日にアップロードされ、Googleによるリリースの承認後、テスターが利用できるようになります（それまでは、以前に公開されたビルド：<strong>0.2.0</strong>が利用可能です）。関連情報：<a href=\"blog-kromoss-hex-november-2026\" data-language-link>11月22日のメモ</a>もご参照ください。",
   "dl.apple.h2": "Mac と iPhone",
   "dl.apple.lead": "App Store 署名済みのネイティブ SwiftUI アプリ。量子化 GGUF モデルを一度保存すればオフラインで対話できます。",
   "dl.mac.desc": "SwiftUI 製ネイティブ Mac アプリ。Apple Silicon / Intel 環境でローカルモデルを実行できます。",

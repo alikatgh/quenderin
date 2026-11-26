@@ -389,7 +389,7 @@
   "dl.eyebrow": "Pasang di perangkat Anda",
   "dl.h1": "Unduh Quenderin",
   "dl.intro": "Aplikasi native gratis untuk Mac dan iPhone, pratinjau desktop untuk Windows dan Linux, serta beta tertutup Android. Tanpa akun atau langganan.",
-  "dl.ver.note": "<strong>Catatan rilis (26 Nov): Aplikasi untuk</strong> Mac dan iPhone di App Store saat ini berada pada versi <strong>0.6.3</strong> (dirilis pada 25 November 2026). Android masih berada dalam tahap pengujian tertutup (Alpha) di Google Play: <strong>versi 0.6.3</strong> telah diunggah pada 25 November 2026 dan akan tersedia bagi para penguji setelah Google menyetujui rilis tersebut (sampai saat itu, versi yang sebelumnya diluncurkan adalah <strong>0.2.0</strong>). Lihat juga: <a href=\"blog-kromoss-hex-november-2026\" data-language-link>catatan tanggal 22 November</a>.",
+  "dl.ver.note": "<strong>Catatan rilis (26 Nov):</strong> Aplikasi untuk Mac dan iPhone di App Store saat ini berada pada versi <strong>0.6.3</strong> (dirilis pada 25 November 2026). Android masih berada dalam tahap pengujian tertutup (Alpha) di Google Play: <strong>versi 0.6.3</strong> telah diunggah pada 25 November 2026 dan akan tersedia bagi para penguji setelah Google menyetujui rilis tersebut (sampai saat itu, versi yang sebelumnya diluncurkan adalah <strong>0.2.0</strong>). Lihat juga: <a href=\"blog-kromoss-hex-november-2026\" data-language-link>catatan tanggal 22 November</a>.",
   "dl.apple.h2": "Mac dan iPhone",
   "dl.apple.lead": "Aplikasi SwiftUI native bertanda tangan resmi di App Store. Unduh model GGUF terkuantisasi sekali, lalu mengobrol luring.",
   "dl.mac.desc": "Aplikasi Mac native berbasis SwiftUI untuk menulis, belajar, dan menjalankan model lokal di Apple Silicon atau Intel.",
