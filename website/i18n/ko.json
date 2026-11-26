@@ -392,7 +392,7 @@
   "dl.ver.note": "<strong>스토어 빌드 공지 (11월 26일):</strong> App Store의 iPhone 및 iPad용 앱 버전은 <strong>0.6.3</strong>입니다 (2026년 11월 25일 출시). Mac용 <strong>0.6.3</strong> 업데이트는 현재 Apple의 검토 중이며, 검토가 완료될 때까지 Mac App Store에서는 <strong>0.6.1</strong> 버전이 제공됩니다. Android 버전은 Google Play 비공개 테스트(알파) 단계에 있습니다. <strong>0.6.3</strong> 버전은 2026년 11월 25일에 업로드되었으며, Google의 승인이 완료된 후 테스터들에게 제공될 예정입니다(그 전까지는 이전에 배포된 빌드인 <strong>0.2.0</strong>이 사용됩니다). 참고: <a href=\"blog-kromoss-hex-november-2026\" data-language-link>11월 22일 공지</a>.",
   "dl.apple.h2": "Mac 및 iPhone",
   "dl.apple.lead": "App Store에 서명 등록된 네이티브 SwiftUI 앱입니다. 양자화된 GGUF 모델을 한 번 받으면 오프라인으로 대화할 수 있습니다.",
-  "dl.mac.desc": "SwiftUI로 개발된 네이티브 Mac 앱입니다. Apple Silicon 또는 Intel 기반 시스템에서 로컬 모델을 작성, 학습 및 실행할 수 있습니다. 현재 Mac App Store에서는 0.6.1 버전이 제공되고 있으며, 0.6.3 업데이트는 Apple의 검토 중입니다.",
+  "dl.mac.desc": "SwiftUI로 개발된 네이티브 Mac 앱입니다. Apple Silicon 또는 Intel 기반 시스템에서 글을 쓰고, 배우고, 로컬 모델을 실행할 수 있습니다. 현재 Mac App Store에서는 0.6.1 버전이 제공되고 있으며, 0.6.3 업데이트는 Apple의 검토 중입니다.",
   "dl.ios.desc": "주머니 속 개인 AI 채팅. Wi-Fi로 모델을 받고 오프라인에서 활용하세요.",
   "dl.android.h2": "Android · 비공개 베타",
   "dl.android.lead": "0.6.3(versionCode 8)은 2026년 11월 25일에 Google Play 비공개 테스트(알파)에 업로드되었습니다. 이 버전은 일반 Play 스토어에는 없습니다. 테스터들은 Google이 해당 릴리스를 승인한 후, 테스터 그룹에 가입하고 Google Play(동일한 Google 계정)에서 참여 신청을 통해 비공개 테스트 빌드를 받을 수 있습니다. 그 전까지는 이전에 배포된 비공개 테스트 빌드는 0.2.0입니다.",

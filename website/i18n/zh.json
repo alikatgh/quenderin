@@ -392,7 +392,7 @@
   "dl.ver.note": "<strong>应用商店发布说明（11月26日）：</strong>App Store 上的 iPhone 和 iPad 版本为<strong>0.6.3</strong>（发布于 2026 年 11 月 25 日）。Mac 版<strong>0.6.3</strong>更新正在接受 Apple 审核；在审核完成前，Mac App Store 目前仍提供<strong>0.6.1</strong> 版本。Android 版本仍处于 Google Play 封闭测试（Alpha）阶段：<strong>0.6.3</strong>版本已于 2026 年 11 月 25 日上传，待 Google 批准该版本后将向测试者开放（在此之前，仍使用此前发布的<strong>0.2.0</strong> 版本）。另请参阅：<a href=\"blog-kromoss-hex-november-2026\" data-language-link>11 月 22 日的说明</a>。",
   "dl.apple.h2": "Mac 与 iPhone",
   "dl.apple.lead": "上架 App Store 的官方签名 SwiftUI 原生应用。下载一次量化 GGUF 模型，即可完全离线对话。",
-  "dl.mac.desc": "一款使用 SwiftUI 开发的原生 Mac 应用。可在 Apple Silicon 或 Intel 平台上编写、学习和运行本地模型。Mac App Store 目前提供 0.6.1 版本；0.6.3 版本的更新正在接受 Apple 审核。",
+  "dl.mac.desc": "一款使用 SwiftUI 开发的原生 Mac 应用。可在 Apple Silicon 或 Intel 平台上写作、学习，并运行本地模型。Mac App Store 目前提供 0.6.1 版本；0.6.3 版本的更新正在接受 Apple 审核。",
   "dl.ios.desc": "装进口袋的私密助手。Wi-Fi 下好模型，出门完全离线使用。",
   "dl.android.h2": "Android · 封闭测试版",
   "dl.android.lead": "0.6.3（versionCode 8）已于 2026 年 11 月 25 日上传至 Google Play 封闭测试（Alpha）通道。该版本未在公开的 Play 商店中发布。 测试人员需在 Google 批准该版本后，加入测试者群组并在 Google Play 上（使用同一 Google 账户）选择参与，方可获取该封闭测试版本。在此之前，此前发布的封闭测试版本为 0.2.0。",
