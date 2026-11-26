@@ -1018,7 +1018,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 .download-page .btn { border-radius: var(--r-md); white-space: normal; min-height: 44px; }
 .download-hero { padding-block: clamp(2.5rem, 5vw, 3.75rem) clamp(1.75rem, 3vw, 2.5rem); border-bottom: 1px solid var(--border); background: var(--canvas); }
 .download-hero h1 { font-family: var(--font-slab); font-weight: 400; font-size: clamp(2.4rem, 4.8vw, 3.4rem); line-height: 1.08; letter-spacing: -0.012em; margin-top: 0.45rem; }
-.download-version-note { margin-top: 1.1rem; padding: 0.9rem 1.15rem; border: 1px solid var(--border); border-inline-start: 3px solid var(--brand); border-radius: var(--r-md); background: var(--surface-tint); color: var(--text-secondary); font-size: 0.92rem; line-height: 1.65; max-width: 68ch; }
+.download-version-note { margin-top: 1.1rem; padding: 0.85rem 1.05rem; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-tint); color: var(--text-secondary); font-size: 0.92rem; line-height: 1.65; max-width: 68ch; }
+.download-version-note strong { color: var(--text); font-weight: 600; }
 .download-section { padding-block: clamp(2rem, 4vw, 3rem); background: var(--canvas); }
 .download-section.tint { background: var(--surface-tint); border-block: 1px solid var(--border); }
 .download-section h2 { font-size: clamp(1.45rem, 2.6vw, 1.9rem); margin-bottom: 0.55rem; display: flex; align-items: center; gap: 0.6rem; }

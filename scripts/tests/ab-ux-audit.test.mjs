@@ -113,6 +113,16 @@ test('Variant B enforces scannable prose, brand palette tokens, zero glassmorphi
     const detailCss = readFileSync(path.join(websiteDir, 'detail-page.css'), 'utf8');
     assert.match(detailCss, /\.detail-page\s+\.btn\s*\{[^}]*border-radius:\s*var\(--r-md\)/);
 
+    for (const cssFile of walkFiles(websiteDir, ['.css'])) {
+        const rel = path.relative(websiteDir, cssFile).replaceAll(path.sep, '/');
+        if (rel.startsWith('public/')) continue;
+        const css = readFileSync(cssFile, 'utf8');
+        assert.ok(
+            !/border-inline-start\s*:\s*[2-9]\d*px\b|border-left\s*:\s*[2-9]\d*px\b|border-(?:left|inline-start)-color\s*:\s*var\(--(?:brand|copper|accent|doc-)/i.test(css),
+            `website/${rel} must not use an accent left-border highlight stripe`,
+        );
+    }
+
     // 3. tell-me-more.html: alternating section rhythm + Nov 22 refresh + translated catalog roles
     const tmm = readFileSync(path.join(websiteDir, 'tell-me-more.html'), 'utf8');
     assert.equal(adjacentTintCollisions(tmm), 0, 'tell-me-more.html must alternate .section and .section.tint cleanly');

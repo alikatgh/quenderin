@@ -1135,8 +1135,6 @@ html[data-theme-mode="dark"] .docs-prose .docs-status-note--remaining > strong:f
 .docs-toc-list a {
   display: block;
   padding: 0.28rem 0 0.28rem 0.75rem;
-  margin-left: -1px;
-  border-left: 2px solid transparent;
   font-size: 0.82rem;
   line-height: 1.38;
   color: var(--text-secondary);
@@ -1153,7 +1151,6 @@ html[data-theme-mode="dark"] .docs-prose .docs-status-note--remaining > strong:f
 
 .docs-toc-list a.is-active {
   color: var(--doc-link);
-  border-left-color: var(--brand);
   font-weight: 600;
 }
 
