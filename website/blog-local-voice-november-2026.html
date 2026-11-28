@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Where local voice stands in Quenderin</title>
+<meta name="description" content="A November 2026 update on Look and Listen and native Hex speech in Quenderin’s source, and the desktop voice interface still in review." />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+<script src="theme.js"></script>
+<link rel="canonical" href="https://quenderin.org/blog-local-voice-november-2026" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Quenderin" />
+<meta property="og:title" content="Where local voice stands in Quenderin" />
+<meta property="og:description" content="A November 2026 update on Look and Listen and native Hex speech in Quenderin’s source, and the desktop voice interface still in review." />
+<meta property="og:url" content="https://quenderin.org/blog-local-voice-november-2026" />
+<meta property="og:image" content="https://quenderin.org/og-image.png" />
+<meta property="article:published_time" content="2026-11-28" />
+<meta property="article:modified_time" content="2026-11-28" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="icon" href="favicon-16.png" sizes="16x16" type="image/png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="manifest" href="site.webmanifest" />
+<link rel="stylesheet" href="styles.css?v=20261124-craft" />
+<link rel="stylesheet" href="lucide-icons.css?v=20261122-polish" />
+<link rel="preload" href="fonts/chunkfive-regular.woff2" as="font" type="font/woff2" crossorigin />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Where local voice stands in Quenderin","description":"A November 2026 update on Look and Listen and native Hex speech in Quenderin’s source, and the desktop voice interface still in review.","datePublished":"2026-11-28","dateModified":"2026-11-28","author":{"@type":"Organization","name":"Quenderin"},"image":"https://quenderin.org/og-image.png","mainEntityOfPage":"https://quenderin.org/blog-local-voice-november-2026"}</script>
+<link rel="stylesheet" href="blog-illustrations.css?v=20261028" />
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="legal-header">
+  <div class="container container-wide post-header">
+    <a class="brand" href="./" aria-label="Quenderin home"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Quenderin</span></a>
+    <nav class="post-nav" aria-label="Blog">
+      <a href="docs/"><span class="qi qi-book-open" aria-hidden="true"></span>Docs</a>
+      <a href="blog">&larr; Blog</a>
+      <a href="tell-me-more">Explore the app</a>
+      <a href="https://github.com/alikatgh/quenderin" rel="noopener">GitHub</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main class="container legal" id="main">
+  <p class="eyebrow"><span class="qi qi-mic" aria-hidden="true"></span>Development update</p>
+  <h1>Where local voice stands in Quenderin</h1>
+  <p class="legal-updated"><time datetime="2026-11-28">28 November 2026</time> &middot; Quenderin</p>
+  <p>The 9 November Look and Listen update and the 22 November native Hex speech integration are both in Quenderin’s source on <code>main</code>. The desktop voice setup and dictation interface are still in review.</p>
+
+  <h2 id="look-and-listen">Look and Listen in the source</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#local"></use></svg>
+  <p>On Mac, iPhone, and Android, photos and speech stay closed until opened. Look and Listen can load a selected on-device photo or speech model for a sample, then restore the previous model. If the chosen file is missing, the sample does not start a download. <a href="blog-on-device-november-2026#on-device">Read the 9 November update</a>.</p>
+
+  <h2 id="native-speech">Native Hex speech in the source</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#waveform"></use></svg>
+  <p>Hex and <code>transcribe.cpp</code> provide the local speech recognition and dictation stack in the source. The native integration exposes a C interface (<code>quenderin_speech_*</code>), the <code>quenderin-speech-cli</code> executable, and an Android JNI bridge. <a href="blog-kromoss-hex-november-2026#hex-speech">Read the 22 November engineering post</a>.</p>
+  <p>The catalog pins 20 speech presets, including Parakeet, Whisper, Qwen3-ASR, and Apple Speech. It also pins Silero VAD v6.2 for voice activity detection. <a href="docs/models-catalog#speech-dictation-catalog">See the speech and dictation catalog</a>.</p>
+  <p>The desktop source adds <code>HexSpeechAdapter</code>, <code>VoiceService</code> integration, and <code>quenderin voice</code> commands. <code>VoiceService</code> keeps spoken transcripts out of logs. The Apple and Android source each include speech model definitions, a native speech engine, and spoken-text formatting.</p>
+
+  <h2 id="verification">Verification and store status</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#evidence"></use></svg>
+  <p>The Hex checks used synthetic weights and audio fixtures on development toolchains. The catalog records <code>inferenceVerified: false</code>. No multi-gigabyte weights were downloaded, and no phone or simulator inference runs were performed.</p>
+  <p>Look and Listen and Hex speech are unreleased source work, with inference still unverified. On 9 November, the Mac and iPhone apps on the App Store were version 0.6.0. <a href="changelog#2026-11-09">See the dated changelog entry</a>.</p>
+
+  <h2 id="pending-desktop-voice">Pending — desktop voice in review</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#desktop"></use></svg>
+  <p>The desktop proposal pairs two-step onboarding with an optional local speech-to-text picker adapted from Handy. It includes push-to-talk dictation into Chat and Device Agent, model management under Settings &rarr; Voice, and pausable downloads checked with SHA-256. This interface is absent from <code>main</code> and has no store release. <a href="https://github.com/alikatgh/quenderin/pull/251" rel="noopener">Follow the open desktop voice PR #251</a>.</p>
+  <p>The proposed picker lists 29 curated models. It labels Parakeet Unified English 0.6B (697 MB) “Recommended” and Qwen3-ASR 1.7B (2.0 GB) “More accurate.”</p>
+  <p>The draft launch post and setup guide describe the proposed UI and are intended to land with it. <a href="https://github.com/alikatgh/quenderin/pull/253" rel="noopener">See the companion documentation PR #253</a>.</p>
+</main>
+</body>
+</html>

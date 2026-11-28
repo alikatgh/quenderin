@@ -1,5 +1,20 @@
 # Changelog
 
+## Pending — not on main
+
+The desktop voice UI is in an open pull request on `feat/voice-stt-picker`.
+It is absent from this tree and has no store release.
+[Desktop voice PR #251](https://github.com/alikatgh/quenderin/pull/251)
+
+- Two-step desktop onboarding with an optional local speech-to-text picker
+  adapted from Handy (MIT, `@handy-computer/models` 0.2.3) with 29 curated models.
+- Push-to-talk dictation into Chat and Device Agent, with model management under
+  Settings → Voice.
+- Pausable model downloads with SHA-256 verification.
+
+The companion launch post and guide are drafted for that UI in
+[PR #253](https://github.com/alikatgh/quenderin/pull/253).
+
 ## Unreleased — Kromoss diffusion & Hex native speech integrations (2026-11-22)
 
 - **Native Kromoss image generation (`lodestones/Kromoss`, Apache-2.0):**
@@ -29,6 +44,17 @@
   ran against synthetic weights and audio fixtures (`inferenceVerified: false`).
   No multi-GB model weights were downloaded and no phone/simulator inference
   runs were executed locally.
+
+## Unreleased — Look and Listen (2026-11-09)
+
+- In the Mac, iPhone, and Android source on main, photos and speech stay closed
+  until opened. Look and Listen load a selected on-device photo or speech model
+  for a sample, then restore the previous model. Missing files do not trigger
+  downloads. [On-device source PR #220](https://github.com/alikatgh/quenderin/pull/220)
+- The same source adds an on-device checker model option, local tool controls,
+  Doctor checkups, and Practice scoring for calculator, units, and dates.
+- Mac and iPhone 0.6.0 were the App Store versions on 9 November. This was a
+  source-only update with inference unverified.
 
 ## Unreleased — mobile MAX bindings (2026-10-26)
 
