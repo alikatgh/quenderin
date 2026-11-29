@@ -1,4 +1,5 @@
 import CryptoKit
+import Dispatch
 import XCTest
 @testable import QuenderinKit
 
@@ -125,13 +126,50 @@ final class VoiceModelInstallerTests: XCTestCase {
     func testRemoveRejectsAFileInUse() throws {
         let (_, _, final) = try fixture()
         try bytes.write(to: final)
-        SpeechModelFileUse.reading(final) {
+        try SpeechModelFileUse.reading(final) {
             XCTAssertThrowsError(try SpeechModelFileUse.change(final) {
                 try FileManager.default.removeItem(at: final)
             })
             XCTAssertTrue(FileManager.default.fileExists(atPath: final.path))
         }
         try SpeechModelFileUse.change(final) { try FileManager.default.removeItem(at: final) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: final.path))
+    }
+
+    func testInstallerRemoveRejectsAFileInUse() async throws {
+        let (directory, model, final) = try fixture()
+        try bytes.write(to: final)
+        let installer = VoiceModelInstaller(directory: directory, coordinator: DownloadCoordinator())
+        let acquired = XCTestExpectation(description: "reading lease acquired")
+        let released = XCTestExpectation(description: "reading lease released")
+        let release = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            SpeechModelFileUse.reading(final) {
+                acquired.fulfill()
+                XCTAssertEqual(release.wait(timeout: .now() + 10), .success)
+            }
+            released.fulfill()
+        }
+
+        guard await XCTWaiter.fulfillment(of: [acquired], timeout: 5) == .completed else {
+            release.signal()
+            return XCTFail("The reading lease was not acquired.")
+        }
+        do {
+            try await installer.remove(model)
+            XCTFail("Removing an in-use speech model should fail.")
+        } catch SpeechEngineError.invalid(let message) {
+            XCTAssertTrue(message.contains("in use"), message)
+        } catch {
+            XCTFail("Unexpected removal error: \(error)")
+        }
+        XCTAssertEqual(try Data(contentsOf: final), bytes)
+
+        release.signal()
+        guard await XCTWaiter.fulfillment(of: [released], timeout: 5) == .completed else {
+            return XCTFail("The reading lease was not released.")
+        }
+        try await installer.remove(model)
         XCTAssertFalse(FileManager.default.fileExists(atPath: final.path))
     }
 
