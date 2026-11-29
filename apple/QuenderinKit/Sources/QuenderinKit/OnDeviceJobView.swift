@@ -21,6 +21,7 @@ public struct OnDeviceJobCard: View {
     #endif
     @State private var toolNote = ""
     @State private var perceptionNote = ""
+    @State private var perceptionBusy: String?
     @Environment(\.colorScheme) private var scheme
 
     public init(conversationID: String, chatModel: ModelEntry, guidanceNotes: Int, skillCount: Int, onSelectChat: @escaping (ModelEntry) -> Void) {
@@ -248,22 +249,46 @@ public struct OnDeviceJobCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(roleTitle(role: .perception, roles: roles, names: names))
                 .font(.body.weight(.semibold))
-            Text("This screen is the only place photos and speech load. Chat did not load them.")
+            Text("Open a sample to try the perception model.")
                 .font(.footnote)
                 .foregroundStyle(palette.onSurfaceVariant)
             Text(OnDeviceCopy.perceptionRuns)
                 .font(.footnote)
                 .foregroundStyle(palette.onSurfaceVariant)
-            Button(OnDeviceCopy.look) {
+            Button {
+                guard perceptionBusy == nil else { return }
+                perceptionBusy = "look"
+                perceptionNote = OnDeviceCopy.perceptionLoading
                 PerceptionSeat.open(modelID: roles.perceptionModelID)
-                Task { perceptionNote = await PerceptionSeat.lookLive("sample") }
+                Task {
+                    perceptionNote = await PerceptionSeat.lookLive("sample")
+                    perceptionBusy = nil
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    if perceptionBusy == "look" { ProgressView().controlSize(.small) }
+                    Text(OnDeviceCopy.look)
+                }
             }
             .buttonStyle(.bordered)
-            Button(OnDeviceCopy.listen) {
+            .disabled(perceptionBusy != nil)
+            Button {
+                guard perceptionBusy == nil else { return }
+                perceptionBusy = "listen"
+                perceptionNote = OnDeviceCopy.perceptionLoading
                 PerceptionSeat.open(modelID: roles.perceptionModelID)
-                Task { perceptionNote = await PerceptionSeat.listenLive("clip") }
+                Task {
+                    perceptionNote = await PerceptionSeat.listenLive("clip")
+                    perceptionBusy = nil
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    if perceptionBusy == "listen" { ProgressView().controlSize(.small) }
+                    Text(OnDeviceCopy.listen)
+                }
             }
             .buttonStyle(.bordered)
+            .disabled(perceptionBusy != nil)
             if !perceptionNote.isEmpty { Text(perceptionNote).font(.footnote) }
             Text(OnDeviceCopy.notInference).font(.footnote).foregroundStyle(palette.onSurfaceVariant)
         }

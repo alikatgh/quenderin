@@ -454,6 +454,7 @@ public enum OnDeviceCopy {
     public static let perceptionOpen = "The photos and speech screen is open. This checkup did not run a model."
     public static let perceptionSample = "Using the selected model on this device. The sample stayed here. The model was not loaded. This is not tested inference."
     public static let perceptionRuns = "When this model is on the device, Look and Listen load that file for the sample, then restore the previous model. A missing file is not downloaded."
+    public static let perceptionLoading = "Loading the sample on this device…"
     public static let perceptionMissing = "That photo or speech model is not on this device. Choose one that is already installed. Nothing was downloaded."
     public static let perceptionUnselected = "No photo or speech model is selected. Choose one in This chat. Nothing was loaded."
     public static let perceptionUnreadable = "That photo or speech file cannot be read. Choose another model that is already on this device, or download it again. Nothing was downloaded."

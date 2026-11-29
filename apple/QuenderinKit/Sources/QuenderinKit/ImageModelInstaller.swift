@@ -157,16 +157,24 @@ public actor ImageModelInstaller {
 public struct ImageComponentDownloader: ImageComponentDownloading {
     public init() {}
     public func download(_ component: ImageModelComponent, to destination: URL) -> AsyncThrowingStream<DownloadEvent, Error> {
+        Self.stream(from: component.downloadURL, to: destination, bytes: component.bytes,
+                    sha256: component.sha256, allowsCellularAccess: true)
+    }
+
+    // Shared with the speech installer, which verifies the staged file before publishing it.
+    static func stream(from url: URL, to destination: URL, bytes: Int64, sha256: String? = nil,
+                       allowsCellularAccess: Bool) -> AsyncThrowingStream<DownloadEvent, Error> {
         AsyncThrowingStream { continuation in
-            let delegate = ImageComponentDownloadDelegate(component, destination, continuation)
+            let delegate = ImageComponentDownloadDelegate(bytes, sha256, destination, continuation)
             let configuration = URLSessionConfiguration.ephemeral
             configuration.httpShouldSetCookies = false
+            configuration.allowsCellularAccess = allowsCellularAccess
             configuration.timeoutIntervalForRequest = 30
             configuration.timeoutIntervalForResource = 7_200
             let queue = OperationQueue()
             queue.maxConcurrentOperationCount = 1
             let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: queue)
-            let task = session.dataTask(with: component.downloadURL)
+            let task = session.dataTask(with: url)
             continuation.onTermination = { _ in task.cancel() }
             task.resume()
         }
@@ -174,7 +182,8 @@ public struct ImageComponentDownloader: ImageComponentDownloading {
 }
 
 private final class ImageComponentDownloadDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-    private let component: ImageModelComponent
+    private let expectedBytes: Int64
+    private let expectedSHA256: String?
     private let destination: URL
     private let continuation: AsyncThrowingStream<DownloadEvent, Error>.Continuation
     private var handle: FileHandle?
@@ -184,8 +193,12 @@ private final class ImageComponentDownloadDelegate: NSObject, URLSessionDataDele
     private var redirects = 0
     private var reported: Double = 0
 
-    init(_ component: ImageModelComponent, _ destination: URL, _ continuation: AsyncThrowingStream<DownloadEvent, Error>.Continuation) {
-        self.component = component; self.destination = destination; self.continuation = continuation
+    init(_ bytes: Int64, _ sha256: String?, _ destination: URL,
+         _ continuation: AsyncThrowingStream<DownloadEvent, Error>.Continuation) {
+        expectedBytes = bytes
+        expectedSHA256 = sha256
+        self.destination = destination
+        self.continuation = continuation
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
@@ -195,13 +208,13 @@ private final class ImageComponentDownloadDelegate: NSObject, URLSessionDataDele
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              response.expectedContentLength < 0 || response.expectedContentLength == component.bytes else {
+              response.expectedContentLength < 0 || response.expectedContentLength == expectedBytes else {
             completionHandler(.cancel)
-            finish(session, ImageGenerationError.invalid("The server did not return the complete pinned component.")); return
+            finish(session, ImageGenerationError.invalid("The server did not return the complete pinned file.")); return
         }
         do {
             guard !FileManager.default.fileExists(atPath: destination.path), FileManager.default.createFile(atPath: destination.path, contents: nil) else {
-                throw ImageGenerationError.invalid("Could not create a new image component file.")
+                throw ImageGenerationError.invalid("Could not create a new staging file.")
             }
             handle = try FileHandle(forWritingTo: destination)
             completionHandler(.allow)
@@ -210,17 +223,19 @@ private final class ImageComponentDownloadDelegate: NSObject, URLSessionDataDele
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard !finished, let handle else { return }
         do {
-            guard bytes + Int64(data.count) <= component.bytes else { throw ImageGenerationError.invalid("Download exceeds the pinned component size.") }
+            guard bytes + Int64(data.count) <= expectedBytes else { throw ImageGenerationError.invalid("Download exceeds the pinned file size.") }
             try handle.write(contentsOf: data)
-            hasher.update(data: data); bytes += Int64(data.count)
-            let fraction = Double(bytes) / Double(component.bytes)
+            if expectedSHA256 != nil { hasher.update(data: data) }
+            bytes += Int64(data.count)
+            let fraction = Double(bytes) / Double(expectedBytes)
             if fraction - reported >= 0.002 { reported = fraction; continuation.yield(.progress(fraction)) }
         } catch { finish(session, error) }
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         if let error { finish(session, error); return }
-        guard bytes == component.bytes, hasher.finalize().map({ String(format: "%02x", $0) }).joined() == component.sha256 else {
-            finish(session, ImageGenerationError.invalid("Downloaded component failed its exact size or checksum check.")); return
+        let digest = expectedSHA256.map { _ in hasher.finalize().map { String(format: "%02x", $0) }.joined() }
+        guard bytes == expectedBytes, digest == expectedSHA256 else {
+            finish(session, ImageGenerationError.invalid("Downloaded file failed its exact size or checksum check.")); return
         }
         finish(session, nil)
     }

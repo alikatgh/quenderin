@@ -15,10 +15,10 @@ class ConversationCoordinator(
     persistence: ConversationPersistence,
     now: () -> Long = { System.currentTimeMillis() },
     makeId: () -> String = { UUID.randomUUID().toString() },
+    private val drafts: MutableMap<String, ConversationDraft> = HashMap(),
     var onChange: (List<ConversationSummary>) -> Unit = {},
 ) {
     private val manager = ConversationManager(persistence, now, makeId)
-    private val drafts = HashMap<String, ConversationDraft>()
     fun draft(id: String?): ConversationDraft = synchronized(drafts) { drafts[id] ?: ConversationDraft() }
     fun saveDraft(id: String?, text: String, documents: List<AttachedDocument>) {
         if (id == null) return

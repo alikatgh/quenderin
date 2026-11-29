@@ -25,7 +25,11 @@ class RangeResponse(
     val resumed: Boolean,
     /** The body as a lazy sequence of byte chunks (so large files never sit in memory). */
     val body: Sequence<ByteArray>,
-)
+    val isPartial: Boolean = resumed,
+    private val onClose: () -> Unit = {},
+) : java.io.Closeable {
+    override fun close() = onClose()
+}
 
 /** Opens an HTTP GET that asks to resume from [offsetBytes] (an HTTP `Range:` request). */
 interface HttpRangeClient {

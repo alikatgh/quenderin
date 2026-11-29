@@ -1,6 +1,12 @@
 import { useEffect, useId, useRef } from 'react';
 import { Loader2, Mic } from 'lucide-react';
-import { PUSH_TO_TALK_SHORTCUT_LABEL, usePushToTalk } from '../lib/speech/useMicrophone.js';
+import {
+    PUSH_TO_TALK_SHORTCUT_LABEL,
+    WARN_RECORDING_MS,
+    formatElapsed,
+    remainingSeconds,
+    usePushToTalk,
+} from '../lib/speech/useMicrophone.js';
 
 type Props = Parameters<typeof usePushToTalk>[0];
 
@@ -46,8 +52,12 @@ export function VoiceInputButton(props: Props) {
     }, [props.disabled, start, stop, cancel]);
 
     const label = `Hold to talk (${PUSH_TO_TALK_SHORTCUT_LABEL})`;
+    const elapsed = formatElapsed(state.elapsedSeconds);
+    const nearLimit = state.recording && state.elapsedSeconds * 1000 >= WARN_RECORDING_MS;
     const hint = state.error ?? (busy ? 'Transcribing on this computer…'
-        : state.recording ? 'Recording… release to transcribe.'
+        : state.recording ? (nearLimit
+            ? 'Almost at the 2-minute limit — release to transcribe.'
+            : 'Recording… release to transcribe.')
         : requesting ? 'Allow microphone access, then hold to talk.'
         : state.permission === 'unsupported' ? 'Microphone recording is unavailable in this browser.'
         : state.permission === 'prompt' ? 'Hold to talk. Quenderin will ask for microphone access.'
@@ -91,7 +101,13 @@ export function VoiceInputButton(props: Props) {
             <span id={statusId} role={state.error ? 'alert' : 'status'}
                 className={showStatus
                     ? 'pointer-events-none absolute bottom-full end-0 z-10 mb-3 w-max max-w-[min(22rem,75vw)] rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100'
-                    : 'sr-only'}>{hint}</span>
+                    : 'sr-only'}>
+                {state.recording && <span aria-hidden="true"
+                    className="me-1.5 inline-block font-mono font-semibold tabular-nums text-red-600 dark:text-red-400">
+                    {elapsed}{nearLimit ? ` · ${remainingSeconds(state.elapsedSeconds)}s left` : ''}
+                </span>}
+                {hint}
+            </span>
         </>
     );
 }
