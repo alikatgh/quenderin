@@ -483,12 +483,17 @@ class PrismPublicFetchAuthTests(unittest.TestCase):
     def test_public_git_drops_actions_authorization_for_the_prism_url(self):
         with tempfile.TemporaryDirectory(prefix="prism-auth-test-") as scratch:
             root = Path(scratch)
-            global_config = root / "gitconfig"
+            # actions/checkout writes the job token into the local repo config. A global
+            # header can also be present. The lookup has to run in that repo, because a
+            # config read from the process cwd would see a different checkout.
+            repo = root / "checkout"
+            subprocess.run(["git", "init", "--quiet", "--initial-branch=main", str(repo)], check=True)
             token = "AUTHORIZATION: basic poisoned-actions-token"
+            subprocess.run(["git", "-C", str(repo), "config", "http.https://github.com/.extraheader", token], check=True)
+            global_config = root / "gitconfig"
             global_config.write_text(
                 "[credential]\n\thelper = !/bin/false\n"
-                "[http]\n\textraheader = AUTHORIZATION: basic generic-poison\n"
-                "[http \"https://github.com\"]\n\textraheader = " + token + "\n")
+                "[http]\n\textraheader = AUTHORIZATION: basic generic-poison\n")
             url = "https://github.com/PrismML-Eng/llama.cpp.git"
             env = {
                 "GIT_CONFIG_GLOBAL": str(global_config),
@@ -499,9 +504,10 @@ class PrismPublicFetchAuthTests(unittest.TestCase):
                 "GH_TOKEN": "supersecret",
                 "GIT_ASKPASS": "/bin/false",
                 "PATH": os.environ.get("PATH", ""),
+                "HOME": os.environ.get("HOME", str(root)),
             }
             control = subprocess.run(
-                ["git", "config", "--get-urlmatch", "http.extraheader", url],
+                ["git", "-C", str(repo), "config", "--get-urlmatch", "http.extraheader", url],
                 env=env, capture_output=True, text=True, check=False)
             self.assertEqual(control.stdout.strip(), token)
 
@@ -511,7 +517,7 @@ class PrismPublicFetchAuthTests(unittest.TestCase):
                 self.assertNotIn("GH_TOKEN", cleared)
                 self.assertNotIn("GIT_ASKPASS", cleared)
                 probe = subprocess.run(
-                    prism.public_git_command(["config", "--get-urlmatch", "http.extraheader", url]),
+                    prism.public_git_command(["-C", str(repo), "config", "--get-urlmatch", "http.extraheader", url]),
                     env=cleared, capture_output=True, text=True, check=False)
             self.assertEqual(probe.stdout.strip(), "")
             self.assertNotIn("poison", probe.stdout)
