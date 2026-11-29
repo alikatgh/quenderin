@@ -125,7 +125,7 @@ final class VoiceModelInstallerTests: XCTestCase {
     func testRemoveRejectsAFileInUse() throws {
         let (_, _, final) = try fixture()
         try bytes.write(to: final)
-        SpeechModelFileUse.reading(final) {
+        try SpeechModelFileUse.reading(final) {
             XCTAssertThrowsError(try SpeechModelFileUse.change(final) {
                 try FileManager.default.removeItem(at: final)
             })
