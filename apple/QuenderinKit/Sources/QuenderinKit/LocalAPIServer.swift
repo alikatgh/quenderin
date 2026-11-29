@@ -48,13 +48,17 @@ public final class LocalAPIServer: ObservableObject {
 
     /// Configured base URL for copy/display.
     public var baseURLString: String {
-        let port = LocalAPIGuard.clampPort(AppSettings.shared.localAPIPort)
+        let port = LocalAPIGuard.clampPort(settings.localAPIPort)
         return "http://127.0.0.1:\(port)/v1"
     }
 
     private static let busyTimeoutSeconds: Double = 30.0
     private static let writeTimeoutSeconds: Double = 15.0
-    private static let maxConcurrentConnections: Int = 16
+    private static let rejectionWriteTimeoutSeconds: Double = 1.0
+
+    private let settingsOverride: AppSettings?
+    private let headerReadTimeoutSeconds: Double
+    private var settings: AppSettings { settingsOverride ?? .shared }
 
     private let queue = DispatchQueue(label: "ai.quenderin.local-api")
     private let requestGate = LocalAPIRequestGate()
@@ -62,13 +66,17 @@ public final class LocalAPIServer: ObservableObject {
     private var listenerGeneration: UInt64 = 0
     private var activePort: UInt16 = LocalAPIGuard.defaultPort
     private var connections: [ObjectIdentifier: LocalAPIConnection] = [:]
+    private(set) var admission = LocalAPIAdmission<ObjectIdentifier>()
     private var cancellables: Set<AnyCancellable> = []
     private var configured = false
 
     private weak var onboarding: OnboardingModel?
     private var engine: InferenceEngine?
 
-    private init() {}
+    init(settings: AppSettings? = nil, headerReadTimeoutSeconds: Double = 5) {
+        self.settingsOverride = settings
+        self.headerReadTimeoutSeconds = headerReadTimeoutSeconds
+    }
 
     /// Binds the server to the app's shared `InferenceEngine` and `OnboardingModel`, then
     /// observes `AppSettings.shared` so toggling the switch or changing the port starts,
@@ -82,7 +90,7 @@ public final class LocalAPIServer: ObservableObject {
         }
         configured = true
 
-        let settings = AppSettings.shared
+        let settings = self.settings
         settings.$localAPIEnabled
             .dropFirst()
             .sink { [weak self] _ in
@@ -95,7 +103,7 @@ public final class LocalAPIServer: ObservableObject {
             .removeDuplicates()
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in
-                    guard let self, AppSettings.shared.localAPIEnabled else { return }
+                    guard let self, self.settings.localAPIEnabled else { return }
                     self.restart()
                 }
             }
@@ -106,7 +114,6 @@ public final class LocalAPIServer: ObservableObject {
 
     /// Reconciles live listener state with `AppSettings.shared`.
     public func applySettings() {
-        let settings = AppSettings.shared
         if settings.localAPIEnabled {
             let desiredPort = LocalAPIGuard.clampPort(settings.localAPIPort)
             if listener != nil, activePort == desiredPort {
@@ -121,8 +128,8 @@ public final class LocalAPIServer: ObservableObject {
     /// Restarts the listener on the currently configured port if enabled.
     public func restart() {
         stop()
-        if AppSettings.shared.localAPIEnabled {
-            start(port: LocalAPIGuard.clampPort(AppSettings.shared.localAPIPort))
+        if settings.localAPIEnabled {
+            start(port: LocalAPIGuard.clampPort(settings.localAPIPort))
         }
     }
 
@@ -135,6 +142,7 @@ public final class LocalAPIServer: ObservableObject {
         listener = nil
         let active = Array(connections.values)
         connections.removeAll()
+        admission = LocalAPIAdmission()
         for conn in active {
             conn.cancel()
         }
@@ -146,13 +154,14 @@ public final class LocalAPIServer: ObservableObject {
         stop()
     }
 
-    private func start(port: UInt16) {
+    /// Port zero lets the OS assign an available loopback port.
+    func start(port: UInt16) {
         stop()
         let generation = listenerGeneration
         activePort = port
         status = .starting(port: port)
 
-        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+        guard let nwPort = port == 0 ? NWEndpoint.Port.any : NWEndpoint.Port(rawValue: port) else {
             status = .error("Invalid port \(port). Choose a port between 1024 and 65535.")
             return
         }
@@ -168,7 +177,8 @@ public final class LocalAPIServer: ObservableObject {
                     guard let self, self.listener === newListener, self.listenerGeneration == generation else { return }
                     switch state {
                     case .ready:
-                        self.status = .listening(port: port)
+                        let boundPort = port == 0 ? (newListener.port?.rawValue ?? port) : port
+                        self.status = .listening(port: boundPort)
                     case .failed(let error):
                         self.listener?.cancel()
                         self.listener = nil
@@ -192,7 +202,8 @@ public final class LocalAPIServer: ObservableObject {
                         nwConnection.cancel()
                         return
                     }
-                    self.accept(nwConnection, port: port, from: newListener, generation: generation)
+                    let boundPort = port == 0 ? (newListener.port?.rawValue ?? port) : port
+                    self.accept(nwConnection, port: boundPort, from: newListener, generation: generation)
                 }
             }
             listener = newListener
@@ -208,29 +219,46 @@ public final class LocalAPIServer: ObservableObject {
         from originatingListener: NWListener,
         generation: UInt64
     ) {
-        guard AppSettings.shared.localAPIEnabled,
+        guard settings.localAPIEnabled,
               listener === originatingListener,
               listenerGeneration == generation else {
             nwConnection.cancel()
             return
         }
-        guard connections.count < Self.maxConcurrentConnections else {
+        let id = ObjectIdentifier(nwConnection)
+        let decision = admission.admit(id)
+        guard decision != .cancel else {
             nwConnection.cancel()
             return
         }
 
-        let settings = AppSettings.shared
+        let settings = self.settings
+        let rejecting = decision == .sendRejection
         let conn = LocalAPIConnection(
             connection: nwConnection,
             queue: queue,
-            writeTimeoutSeconds: Self.writeTimeoutSeconds,
+            writeTimeoutSeconds: rejecting ? Self.rejectionWriteTimeoutSeconds : Self.writeTimeoutSeconds,
             validateHeaders: { settings.validateLocalAPIHeaders($0, port: port) }
         )
-        let id = ObjectIdentifier(conn)
         connections[id] = conn
         conn.onFinished = { @Sendable [weak self] in
             Task { @MainActor [weak self] in
-                self?.connections.removeValue(forKey: id)
+                guard let self, self.listenerGeneration == generation else { return }
+                self.connections.removeValue(forKey: id)
+                self.admission.release(id)
+            }
+        }
+        if rejecting {
+            conn.start(
+                headerReadTimeoutSeconds: headerReadTimeoutSeconds,
+                rejecting: LocalHTTPResponse.connectionLimit()
+            )
+            return
+        }
+        conn.onHeadersAccepted = { @Sendable [weak self, weak conn] in
+            Task { @MainActor [weak self, weak conn] in
+                guard let self, let conn, self.connections[id] === conn else { return }
+                self.admission.promote(id)
             }
         }
         conn.onRequest = { @Sendable [weak self, weak conn] request in
@@ -240,13 +268,13 @@ public final class LocalAPIServer: ObservableObject {
             }
             conn?.attachWorkTask(task)
         }
-        conn.start()
+        conn.start(headerReadTimeoutSeconds: headerReadTimeoutSeconds)
     }
 
     // MARK: - Request Handling (privacy: never log prompts or replies)
 
     private func isListenerActive(generation: UInt64) -> Bool {
-        AppSettings.shared.localAPIEnabled && listener != nil && listenerGeneration == generation
+        settings.localAPIEnabled && listener != nil && listenerGeneration == generation
     }
 
     private func handleRequest(
@@ -260,7 +288,7 @@ public final class LocalAPIServer: ObservableObject {
             return
         }
 
-        if let rejection = AppSettings.shared.validateLocalAPIHeaders(request, port: port) {
+        if let rejection = settings.validateLocalAPIHeaders(request, port: port) {
             connection.sendAndClose(LocalHTTPResponse.error(rejection))
             return
         }
@@ -897,7 +925,7 @@ public final class LocalAPIServer: ObservableObject {
 
         if Task.isCancelled { return nil }
 
-        await lease.setContextLengthChoice(AppSettings.shared.contextLength)
+        await lease.setContextLengthChoice(settings.contextLength)
         do {
             try await lease.loadForRequest(model: entry, at: fileURL) { @MainActor in
                 // Model selection commits on the main actor before this request releases its lease.
@@ -964,6 +992,7 @@ private final class LocalAPIConnection: @unchecked Sendable {
     private var finalWriteTimeoutItem: DispatchWorkItem?
     private var pendingWrite: (continuation: CheckedContinuation<Bool, Never>, timeout: DispatchWorkItem)?
 
+    var onHeadersAccepted: (@Sendable () -> Void)?
     var onRequest: (@Sendable (LocalHTTPRequest) -> Void)?
     var onFinished: (@Sendable () -> Void)?
 
@@ -1009,7 +1038,7 @@ private final class LocalAPIConnection: @unchecked Sendable {
         }
     }
 
-    func start() {
+    func start(headerReadTimeoutSeconds: Double, rejecting response: Data? = nil) {
         connection.stateUpdateHandler = { @Sendable [weak self] state in
             guard let self else { return }
             switch state {
@@ -1019,7 +1048,12 @@ private final class LocalAPIConnection: @unchecked Sendable {
                 break
             }
         }
-        scheduleReadTimeout(seconds: 5, message: "Timed out waiting for HTTP headers.")
+        if let response {
+            connection.start(queue: queue)
+            sendAndClose(response)
+            return
+        }
+        scheduleReadTimeout(seconds: headerReadTimeoutSeconds, message: "Timed out waiting for HTTP headers.")
         connection.start(queue: queue)
         receiveNext()
     }
@@ -1060,6 +1094,7 @@ private final class LocalAPIConnection: @unchecked Sendable {
                 guard !self.headersAccepted else { return nil }
                 if let rejection = self.validateHeaders(head) { return rejection }
                 self.headersAccepted = true
+                self.onHeadersAccepted?()
                 self.scheduleReadTimeout(seconds: 30, message: "Timed out waiting for HTTP body.")
                 return nil
             }
