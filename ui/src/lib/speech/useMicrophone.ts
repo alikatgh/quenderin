@@ -150,22 +150,32 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
         setElapsedSeconds(0);
     }, [release]);
 
-    const stop = useCallback(() => {
-        const current = capture.current;
-        if (!current || current.sending) return;
-        const recorder = current.recorder;
-        if (!recorder || recorder.state === 'inactive') {
-            cancel();
-            return;
-        }
+    const cancelGesture = useCallback(() => {
+        if (capture.current && !capture.current.sending) cancel();
+    }, [cancel]);
+
+    const beginTranscription = useCallback((current: Capture) => {
         current.sending = true;
         clearTimeout(current.limit);
         setRecording(false);
         setBusy(true);
         startedAt.current = null;
-        recorder.stop();
+        // The recorder can stop on its own and already have a stop event queued.
+        if (current.recorder?.state !== 'inactive') current.recorder?.stop();
         stopTracks(current.stream);
-    }, [cancel]);
+        current.stream = undefined;
+    }, []);
+
+    const stop = useCallback(() => {
+        const current = capture.current;
+        if (!current || current.sending) return;
+        const recorder = current.recorder;
+        if (!recorder) {
+            cancel();
+            return;
+        }
+        beginTranscription(current);
+    }, [beginTranscription, cancel]);
 
     const start = useCallback(async () => {
         if (capture.current || latest.current.disabled || !supported()) return;
@@ -196,6 +206,7 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
             }, { once: true });
             recorder.addEventListener('stop', () => {
                 if (signal.aborted) return;
+                if (!current.sending) beginTranscription(current);
                 void (async () => {
                     try {
                         const wav = await blobToWav16k(new Blob(current.chunks, { type: recorder.mimeType }));
@@ -220,7 +231,7 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
             cancel();
             setError('Could not start recording. Check your microphone and try again.');
         }
-    }, [cancel, stop]);
+    }, [beginTranscription, cancel, stop]);
 
     useEffect(() => release, [release]);
     useEffect(() => { if (disabled) cancel(); }, [disabled, cancel]);
@@ -240,5 +251,5 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
         recording,
         elapsedSeconds: recording ? elapsedSeconds : 0,
     };
-    return { state, start, stop, cancel, requesting, busy };
+    return { state, start, stop, cancel, cancelGesture, requesting, busy };
 }

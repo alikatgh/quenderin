@@ -77,6 +77,11 @@ internal class VoiceRecorder {
             }
         } catch (_: Exception) {
             failed = reading
+        } finally {
+            // The sample cap and input failures can end capture before the UI observes them.
+            synchronized(lock) {
+                if (record === recorder) releaseRecorder()
+            }
         }
     }
 
@@ -94,12 +99,16 @@ internal class VoiceRecorder {
 
     private fun close(): Thread? = synchronized(lock) {
         closed = true
+        releaseRecorder()
+        reader.also { reader = null }
+    }
+
+    private fun releaseRecorder() {
         reading = false
         record?.let { recorder ->
             runCatching { recorder.stop() }
             runCatching { recorder.release() }
         }
         record = null
-        reader.also { reader = null }
     }
 }

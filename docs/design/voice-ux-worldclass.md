@@ -48,7 +48,8 @@ Inline errors give the user a next step.
   cancel, retry, and removal. Removing an installed file is blocked while it is being verified
   for native use, loaded, or transcribed. Closing the sheet cancels the foreground transfer.
 - The app’s XcodeGen spec includes mic and Speech Recognition usage strings. The macOS
-  plist and entitlements include the corresponding usage and sandbox entries.
+  plist includes both usage strings. The macOS entitlements allow audio input
+  under Hardened Runtime and App Sandbox.
 
 ### Android
 
@@ -90,9 +91,9 @@ Inline errors give the user a next step.
 ### 4.1 Apple compile and signing
 
 Run both app compile targets with Xcode and run the `VoiceDictationTests` and
-`VoiceModelInstallerTests` Swift suites. Confirm that the signed App Store build’s provisioning
-accepts the Speech Recognition entitlement and that the sandbox allows the microphone and
-on-device recognizer. Regenerate the iOS Info.plist from XcodeGen before building the app.
+`VoiceModelInstallerTests` Swift suites. Confirm that the signed App Store build can obtain
+microphone and Speech Recognition authorization and use the on-device recognizer. Regenerate
+the iOS Info.plist from XcodeGen before building the app.
 
 ### 4.2 Get a speech model · implemented
 

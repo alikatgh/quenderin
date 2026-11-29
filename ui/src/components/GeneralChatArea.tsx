@@ -15,7 +15,7 @@ interface GeneralChatAreaProps {
     onOpenTroubleshooter: () => void;
     chatInput: string;
     setChatInput: (val: string) => void;
-    onSend: (msg: string, attachments: { name: string, content: string }[]) => void;
+    onSend: (msg: string, attachments: { name: string, content: string }[]) => boolean;
     onStop: () => void;   // Q-292: cancel the in-flight reply
     voice?: VoiceComposerOptions;
     activePresetId: string;
@@ -138,15 +138,20 @@ export function GeneralChatArea({ logs, status, requiredAction, onOpenSettings, 
         }
     }, [chatInput]);
 
+    const sendDraft = (draft: string) => {
+        if (!onSend(draft, attachments)) return false;
+        setLastSentPayload({ message: draft, attachments: [...attachments] });
+        setAttachments([]);
+        return true;
+    };
+
     const handleStart = () => {
         if (chatInput.trim() || attachments.length > 0) {
             if (status === 'running') {
                 setMessageQueue(prev => [...prev, chatInput]);
                 setChatInput('');
             } else {
-                onSend(chatInput, attachments);
-                setLastSentPayload({ message: chatInput, attachments: [...attachments] });
-                setAttachments([]);
+                sendDraft(chatInput);
             }
         }
     };
@@ -412,7 +417,7 @@ export function GeneralChatArea({ logs, status, requiredAction, onOpenSettings, 
 
                         <textarea
                             ref={textareaRef}
-                            className="chat-textarea"
+                            className={voice && !voice.modelId ? 'chat-textarea sm:pr-40' : 'chat-textarea'}
                             placeholder={status === 'running' ? "AI is thinking... type to queue a follow-up" : "Ask anything..."}
                             value={chatInput}
                             onChange={(e) => setChatInput(e.target.value)}
@@ -427,13 +432,8 @@ export function GeneralChatArea({ logs, status, requiredAction, onOpenSettings, 
                                 onTranscript={({ text, autoSend }) => {
                                     const draft = appendTranscript(chatInput, text);
                                     setChatInput(draft);
-                                    if (autoSend && status !== 'running' && !isQueuing) {
-                                        onSend(draft, attachments);
-                                        setLastSentPayload({ message: draft, attachments: [...attachments] });
-                                        setAttachments([]);
-                                    } else {
-                                        textareaRef.current?.focus();
-                                    }
+                                    if (autoSend && status !== 'running' && !isQueuing && sendDraft(draft)) return;
+                                    textareaRef.current?.focus();
                                 }} />
                             {status === 'running' ? (
                                 /* Q-292: while a reply streams the primary button STOPS it (the partial

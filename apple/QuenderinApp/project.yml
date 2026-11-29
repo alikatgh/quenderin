@@ -177,10 +177,9 @@ targets:
         # Apple Events; sandbox denies them outright (-600) without this. Gated twice
         # at runtime: the in-app per-tool consent AND macOS's Automation prompt.
         com.apple.security.automation.apple-events: true
-        # Composer microphone capture (hold-to-talk dictation) in the sandbox.
+        # Composer microphone capture under Hardened Runtime and App Sandbox.
         com.apple.security.device.audio-input: true
-        # Apple Speech's on-device recognizer in the sandbox (no audio leaves the Mac).
-        com.apple.security.personal-information.speech-recognition: true
+        com.apple.security.device.microphone: true
 
   # Run credential integration inside the actual app process/sandbox. These are
   # deliberately app-hosted unit tests, not Keychain checks in a UI runner.

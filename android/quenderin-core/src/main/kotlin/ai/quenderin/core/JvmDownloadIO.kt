@@ -48,7 +48,12 @@ class JvmHttpRangeClient(
             if (rangeHeader != null) setRequestProperty("Range", rangeHeader)
         }
 
-        val code = conn.responseCode
+        val code = try {
+            conn.responseCode
+        } catch (error: Exception) {
+            conn.disconnect()
+            throw error
+        }
         if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
             conn.disconnect()
             throw DownloadException("HTTP $code for $url")

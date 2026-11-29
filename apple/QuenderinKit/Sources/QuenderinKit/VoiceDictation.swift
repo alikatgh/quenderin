@@ -346,15 +346,19 @@ public final class HexVoiceTranscriber: VoiceTranscribing {
         self.engine = engine
     }
 
-    public func transcribe(wavURL: URL, route: VoiceTranscriptionRoute) async throws -> String {
-        guard case .localModel(let model, let directory) = route else {
-            throw VoiceDictationError.engineUnavailable("This route is not a local speech model.")
-        }
+    public func prepare(_ route: VoiceTranscriptionRoute) async throws {
         guard engine.available else {
             throw VoiceDictationError.engineUnavailable(
                 "This build does not include the local speech engine. Update the app or use Apple Speech."
             )
         }
+    }
+
+    public func transcribe(wavURL: URL, route: VoiceTranscriptionRoute) async throws -> String {
+        guard case .localModel(let model, let directory) = route else {
+            throw VoiceDictationError.engineUnavailable("This route is not a local speech model.")
+        }
+        try await prepare(route)
         let request = SpeechTranscriptionRequest(
             model: model,
             directory: directory,
@@ -384,7 +388,15 @@ public final class DefaultVoiceTranscriber: VoiceTranscribing {
     }
 
     public func prepare(_ route: VoiceTranscriptionRoute) async throws {
-        if case .appleSpeech = route { try await apple?.prepare(route) }
+        switch route {
+        case .appleSpeech:
+            guard let apple else {
+                throw VoiceDictationError.engineUnavailable("This build does not include Apple Speech.")
+            }
+            try await apple.prepare(route)
+        case .localModel:
+            try await hex.prepare(route)
+        }
     }
 
     public func transcribe(wavURL: URL, route: VoiceTranscriptionRoute) async throws -> String {
@@ -513,7 +525,14 @@ public final class VoiceDictationController: ObservableObject {
             let fallback = await resolver.fallback(after: route)
             guard token == attempt else { return }
             guard let fallback else {
-                needsSpeechModel = true
+                if case .appleSpeech = route { needsSpeechModel = true }
+                fail(error)
+                return
+            }
+            do {
+                try await transcriber.prepare(fallback)
+            } catch {
+                guard token == attempt else { return }
                 fail(error)
                 return
             }

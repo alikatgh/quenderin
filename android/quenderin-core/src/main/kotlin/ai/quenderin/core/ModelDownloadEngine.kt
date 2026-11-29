@@ -209,55 +209,56 @@ class ModelDownloadEngine(
             // Parallel path: only for a FRESH download on a client + sink that support bounded ranges
             // and positioned writes. A partial already on disk keeps the single-stream resume below.
             if (allowParallel && existing == 0L && http.supportsBoundedRanges && sink.supportsPositionedWrites) {
-                val probe = http.openRange(model.url, 0, 0)   // 1-byte probe, just for the total size
-                probe.body.forEach { /* drain to close the connection */ }
-                if (probe.resumed && probe.totalBytes > 0) {
-                    val downloaded = downloadParallel(model, tempPath, probe.totalBytes, onProgress)
-                    return verifyAndFinalize(model, tempPath, finalPath, downloaded, probe.totalBytes, onProgress)
+                val total = http.openRange(model.url, 0, 0).use { probe ->
+                    probe.totalBytes.takeIf { probe.resumed && it > 0 }
                 }
-                // total unknown → fall through to the single-stream path below
+                if (total != null) {
+                    val downloaded = downloadParallel(model, tempPath, total, onProgress)
+                    return verifyAndFinalize(model, tempPath, finalPath, downloaded, total, onProgress)
+                }
+                // A server may ignore Range and return the entire file. Only the probe headers are needed.
             }
 
-            val response = http.open(model.url, existing)
-
-            // Server couldn't resume (200 not 206) but we had a partial → start over.
-            if (!response.resumed && existing > 0) {
-                sink.truncate(tempPath)
-                existing = 0
-            }
-
-            if (model.downloadBytes != null && response.totalBytes > 0 && response.totalBytes != model.downloadBytes) {
-                throw DownloadException("unexpected download size for ${model.filename}")
-            }
-            val total = model.downloadBytes ?: response.totalBytes
-            var downloaded = existing
-            var lastReported = if (total > 0) (downloaded.toDouble() / total).coerceIn(0.0, 1.0) else 0.0
-
-            for (chunk in response.body) {
-                if (isCancelled()) {
-                    // Cooperative abort (model switch / WorkManager stop). The catch keeps the .part on
-                    // disk and marks the row PAUSED so the next launch RESUMES — unlike an integrity
-                    // failure, which discards. (Audit: chunk loop not cancellable.)
-                    throw DownloadCancelledException("download cancelled for ${model.filename}")
+            http.open(model.url, existing).use { response ->
+                // Server couldn't resume (200 not 206) but we had a partial → start over.
+                if (!response.resumed && existing > 0) {
+                    sink.truncate(tempPath)
+                    existing = 0
                 }
-                if (chunk.isEmpty()) continue
-                if (downloaded > Long.MAX_VALUE - chunk.size || (total > 0 && chunk.size.toLong() > total - downloaded)) {
-                    throw DownloadException("download exceeds expected size for ${model.filename}")
+
+                if (model.downloadBytes != null && response.totalBytes > 0 && response.totalBytes != model.downloadBytes) {
+                    throw DownloadException("unexpected download size for ${model.filename}")
                 }
-                sink.append(tempPath, chunk)
-                downloaded += chunk.size
-                if (total > 0) {
-                    val fraction = (downloaded.toDouble() / total).coerceAtMost(1.0)
-                    if (fraction - lastReported >= progressStep) {
-                        lastReported = fraction
-                        onProgress(fraction)
-                        store.updateProgress(model.id, bytesDownloaded = downloaded, totalBytes = total)
+                val total = model.downloadBytes ?: response.totalBytes
+                var downloaded = existing
+                var lastReported = if (total > 0) (downloaded.toDouble() / total).coerceIn(0.0, 1.0) else 0.0
+
+                for (chunk in response.body) {
+                    if (isCancelled()) {
+                        // Cooperative abort (model switch / WorkManager stop). The catch keeps the .part on
+                        // disk and marks the row PAUSED so the next launch RESUMES — unlike an integrity
+                        // failure, which discards. (Audit: chunk loop not cancellable.)
+                        throw DownloadCancelledException("download cancelled for ${model.filename}")
+                    }
+                    if (chunk.isEmpty()) continue
+                    if (downloaded > Long.MAX_VALUE - chunk.size || (total > 0 && chunk.size.toLong() > total - downloaded)) {
+                        throw DownloadException("download exceeds expected size for ${model.filename}")
+                    }
+                    sink.append(tempPath, chunk)
+                    downloaded += chunk.size
+                    if (total > 0) {
+                        val fraction = (downloaded.toDouble() / total).coerceAtMost(1.0)
+                        if (fraction - lastReported >= progressStep) {
+                            lastReported = fraction
+                            onProgress(fraction)
+                            store.updateProgress(model.id, bytesDownloaded = downloaded, totalBytes = total)
+                        }
                     }
                 }
-            }
 
-            if (isCancelled()) throw DownloadCancelledException("download cancelled for ${model.filename}")
-            return verifyAndFinalize(model, tempPath, finalPath, downloaded, total, onProgress)
+                if (isCancelled()) throw DownloadCancelledException("download cancelled for ${model.filename}")
+                return verifyAndFinalize(model, tempPath, finalPath, downloaded, total, onProgress)
+            }
         } catch (t: Throwable) {
             // A cooperative cancel is not a failure: keep the .part and leave the row PAUSED so the
             // next launch resumes from here. Don't truncate the final file or mark FAILED.
@@ -386,21 +387,22 @@ class ModelDownloadEngine(
             executor.execute {
                 try {
                     var offset = segment.start
-                    val response = http.openRange(model.url, segment.start, segment.end)
-                    for (chunk in response.body) {
-                        if (isCancelled()) {
-                            throw DownloadCancelledException("download cancelled for ${model.filename}")
-                        }
-                        if (chunk.isEmpty()) continue
-                        sink.writeAt(tempPath, offset, chunk)
-                        offset += chunk.size
-                        val done = downloaded.addAndGet(chunk.size.toLong())
-                        val fraction = (done.toDouble() / total).coerceIn(0.0, 1.0)
-                        synchronized(progressLock) {
-                            if (fraction - lastReported >= progressStep) {
-                                lastReported = fraction
-                                onProgress(fraction)
-                                store.updateProgress(model.id, bytesDownloaded = done, totalBytes = total)
+                    http.openRange(model.url, segment.start, segment.end).use { response ->
+                        for (chunk in response.body) {
+                            if (isCancelled()) {
+                                throw DownloadCancelledException("download cancelled for ${model.filename}")
+                            }
+                            if (chunk.isEmpty()) continue
+                            sink.writeAt(tempPath, offset, chunk)
+                            offset += chunk.size
+                            val done = downloaded.addAndGet(chunk.size.toLong())
+                            val fraction = (done.toDouble() / total).coerceIn(0.0, 1.0)
+                            synchronized(progressLock) {
+                                if (fraction - lastReported >= progressStep) {
+                                    lastReported = fraction
+                                    onProgress(fraction)
+                                    store.updateProgress(model.id, bytesDownloaded = done, totalBytes = total)
+                                }
                             }
                         }
                     }

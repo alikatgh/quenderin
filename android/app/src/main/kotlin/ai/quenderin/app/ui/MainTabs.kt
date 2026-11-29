@@ -262,24 +262,16 @@ private fun ChatTab(
     // microphone still belong to the current Activity and composer.
     val retained: LocalChatDraftState = viewModel()
     val coordinator = remember(engine, persistence) {
-        ConversationCoordinator(ChatModel(engine), persistence, drafts = retained.drafts).apply {
-            val previous = retained.conversationId
-            if (retained.inConversation == true && previous != null && previous != currentId) {
-                if (summaries.any { it.id == previous }) {
-                    open(previous)
-                } else {
-                    startNew()
-                    val unsent = draft(previous)
-                    saveDraft(currentId, unsent.text, unsent.documents)
-                    saveDraft(previous, "", emptyList())
-                }
-            }
-            retained.conversationId = currentId
-        }
+        ConversationCoordinator(
+            ChatModel(engine), persistence,
+            drafts = retained.drafts,
+            initialConversationId = retained.conversationId,
+        )
     }
     var summaries by remember(coordinator) { mutableStateOf(coordinator.summaries) }
     val inConversation = retained.inConversation ?: summaries.isEmpty()
     DisposableEffect(coordinator) {
+        retained.conversationId = coordinator.currentId
         coordinator.onChange = {
             summaries = it
             retained.conversationId = coordinator.currentId

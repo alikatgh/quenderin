@@ -11,7 +11,7 @@ import {
 type Props = Parameters<typeof usePushToTalk>[0];
 
 export function VoiceInputButton(props: Props) {
-    const { state, busy, requesting, start, stop, cancel } = usePushToTalk(props);
+    const { state, busy, requesting, start, stop, cancel, cancelGesture } = usePushToTalk(props);
     const keyHeld = useRef(false);
     const pointer = useRef<number | null>(null);
     const statusId = useId();
@@ -64,6 +64,11 @@ export function VoiceInputButton(props: Props) {
         : 'Hold to talk. Release to transcribe.');
     const showStatus = state.error || busy || state.recording || requesting || state.permission === 'unsupported';
     const holdKey = (key: string) => key === ' ' || key === 'Enter';
+    const abandonPointer = (event: React.PointerEvent<HTMLButtonElement>) => {
+        if (pointer.current !== event.pointerId) return;
+        pointer.current = null;
+        cancelGesture();
+    };
 
     return (
         <>
@@ -81,15 +86,15 @@ export function VoiceInputButton(props: Props) {
                     pointer.current = null;
                     void stop();
                 }}
-                onPointerCancel={() => { pointer.current = null; cancel(); }}
-                onLostPointerCapture={() => { if (pointer.current !== null) { pointer.current = null; cancel(); } }}
+                onPointerCancel={abandonPointer}
+                onLostPointerCapture={abandonPointer}
                 onKeyDown={event => {
                     if (!holdKey(event.key)) return;
                     event.preventDefault();
                     if (!event.repeat) void start();
                 }}
                 onKeyUp={event => { if (holdKey(event.key)) { event.preventDefault(); void stop(); } }}
-                onBlur={() => { if (pointer.current === null && !keyHeld.current && (state.recording || requesting)) cancel(); }}
+                onBlur={() => { if (pointer.current === null && !keyHeld.current) cancelGesture(); }}
                 onClick={event => {
                     // A synthesized activation from assistive technology can use press-again-to-stop.
                     if (event.detail === 0) void (state.recording ? stop() : start());

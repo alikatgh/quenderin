@@ -98,6 +98,8 @@ fun VoiceComposerButton(
     var pendingModel by remember { mutableStateOf<InstalledSpeechModel?>(null) }
     var task by remember { mutableStateOf<Job?>(null) }
     var speechEngine by remember { mutableStateOf<NativeSpeechEngine?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var tapToStop by remember { mutableStateOf(false) }
     var holdReleased by remember { mutableStateOf(false) }
     var permissionGranted by remember { mutableStateOf(false) }
     var showSetup by remember { mutableStateOf(false) }
@@ -108,6 +110,7 @@ fun VoiceComposerButton(
     val currentOnStatus by rememberUpdatedState(onStatus)
 
     fun cancel(message: String? = null) {
+        attempt++
         capture?.cancel()
         capture = null
         task?.cancel()
@@ -171,13 +174,18 @@ fun VoiceComposerButton(
 
     fun beginRecording() {
         if (pendingModel == null || !currentEnabled || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val token = attempt
         phase = VoicePhase.STARTING
         task = scope.launch {
             val recording = VoiceRecorder()
             capture = recording
             try {
                 val started = withContext(Dispatchers.IO) { recording.start() }
-                if (!started || holdReleased || !currentEnabled ||
+                if (token != attempt) {
+                    recording.cancel()
+                    return@launch
+                }
+                if (!started || (!tapToStop && holdReleased) || !currentEnabled ||
                     !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                     recording.cancel()
                     capture = null
@@ -192,9 +200,11 @@ fun VoiceComposerButton(
                 throw error
             } catch (_: Exception) {
                 recording.cancel()
-                capture = null
-                phase = VoicePhase.FAILED
-                error = context.getString(R.string.voice_no_microphone)
+                if (token == attempt) {
+                    capture = null
+                    phase = VoicePhase.FAILED
+                    error = context.getString(R.string.voice_no_microphone)
+                }
             }
         }
     }
@@ -215,15 +225,18 @@ fun VoiceComposerButton(
         }
     }
 
-    fun startFromGesture() {
-        if (!currentEnabled || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-        if (phase != VoicePhase.IDLE && phase != VoicePhase.FAILED) return
+    fun startFromGesture(toggle: Boolean): Boolean {
+        if (!currentEnabled || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return false
+        if (phase != VoicePhase.IDLE && phase != VoicePhase.FAILED) return false
+        val token = ++attempt
+        tapToStop = toggle
         phase = VoicePhase.STARTING
         holdReleased = false
         error = null
         needsModel = false
         task = scope.launch {
             val model = withContext(Dispatchers.IO) { installedVoiceModel(context) }
+            if (token != attempt) return@launch
             if (!currentEnabled) {
                 cancel()
             } else if (model == null) {
@@ -236,16 +249,23 @@ fun VoiceComposerButton(
             } else {
                 pendingModel = model
                 if (!hasRecordPermission(context)) {
-                    holdReleased = false
+                    tapToStop = true
                     phase = VoicePhase.PERMISSION
                     permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                } else if (holdReleased) {
+                } else if (!tapToStop && holdReleased) {
                     phase = VoicePhase.IDLE
                 } else {
                     beginRecording()
                 }
             }
         }
+        return true
+    }
+
+    fun stopToggle() {
+        if (!tapToStop) return
+        if (phase == VoicePhase.RECORDING) finishAndTranscribe()
+        else if (phase == VoicePhase.STARTING) cancel()
     }
 
     LaunchedEffect(phase, startedAt) {
@@ -303,6 +323,7 @@ fun VoiceComposerButton(
     val recording = phase == VoicePhase.RECORDING
     val label = stringResource(when (phase) {
         VoicePhase.RECORDING -> R.string.voice_stop
+        VoicePhase.STARTING -> if (tapToStop) R.string.voice_stop else R.string.voice_starting
         VoicePhase.TRANSCRIBING -> R.string.voice_transcribing
         else -> R.string.voice_hold
     })
@@ -315,16 +336,20 @@ fun VoiceComposerButton(
             .background(if (recording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.surfaceVariant)
             .then(if (enabled) Modifier.pointerInput(Unit) {
                 detectTapGestures(onPress = {
-                    val starting = phase == VoicePhase.IDLE || phase == VoicePhase.FAILED
-                    val stopping = phase == VoicePhase.RECORDING
-                    val holding = starting && hasRecordPermission(context)
-                    if (starting) startFromGesture()
+                    val started = startFromGesture(toggle = false)
+                    val token = attempt
                     val released = tryAwaitRelease()
-                    if (phase == VoicePhase.RECORDING && (holding || stopping)) {
-                        if (released) finishAndTranscribe() else cancel()
-                    } else if (holding && phase == VoicePhase.STARTING) {
-                        holdReleased = true
-                        capture?.cancel()
+                    if (token == attempt) {
+                        if (started && !tapToStop) {
+                            if (phase == VoicePhase.RECORDING) {
+                                if (released) finishAndTranscribe() else cancel()
+                            } else if (phase == VoicePhase.STARTING) {
+                                holdReleased = true
+                                capture?.cancel()
+                            }
+                        } else if (!started && released) {
+                            stopToggle()
+                        }
                     }
                 })
             } else Modifier)
@@ -332,8 +357,11 @@ fun VoiceComposerButton(
                 role = Role.Button
                 contentDescription = label
                 if (enabled) onClick(label = label) {
-                    if (recording) finishAndTranscribe() else startFromGesture()
-                    true
+                    when {
+                        phase == VoicePhase.RECORDING -> { finishAndTranscribe(); true }
+                        phase == VoicePhase.STARTING && tapToStop -> { cancel(); true }
+                        else -> startFromGesture(toggle = true)
+                    }
                 } else disabled()
             }
             .testTag("chat.voice"),

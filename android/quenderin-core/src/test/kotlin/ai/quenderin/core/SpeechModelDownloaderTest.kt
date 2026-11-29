@@ -86,6 +86,28 @@ class SpeechModelDownloaderTest {
     }
 
     @Test
+    fun rejectedResumeClosesResponseAndNextAttemptStartsFresh() = withDirectory { root ->
+        val http = FixtureHttp(bytes)
+        val downloader = downloader(root, http)
+        var stopped = false
+        assertFailsWith<DownloadCancelledException> {
+            downloader.install(model, DownloadPolicy.WIFI_ONLY, wifi, { stopped }) { progress ->
+                if (progress is ModelDownloadProgress.Downloading && progress.fraction > 0) stopped = true
+            }
+        }
+        val offset = downloader.retainedBytes(model)
+        assertTrue(offset > 0)
+        http.rejectResume = true
+        assertFailsWith<DownloadException> { downloader.install(model, DownloadPolicy.WIFI_ONLY, wifi) }
+        assertTrue(http.responseClosed)
+        assertEquals(0L, downloader.retainedBytes(model))
+        assertFalse(file(root).exists())
+
+        assertContentEquals(bytes, downloader.install(model, DownloadPolicy.WIFI_ONLY, wifi).readBytes())
+        assertEquals(listOf(0L, offset, 0L), http.offsets)
+    }
+
+    @Test
     fun wrongSizeAndPolicyOrStorageFailureNeverPublish() = withDirectory { root ->
         val http = FixtureHttp(bytes)
         val downloader = downloader(root, http)
@@ -130,12 +152,16 @@ class SpeechModelDownloaderTest {
     private class FixtureHttp(var bytes: ByteArray) : HttpRangeClient {
         val offsets = mutableListOf<Long>()
         var responseClosed = false
+        var rejectResume = false
 
         override fun open(url: String, offsetBytes: Long): RangeResponse {
             offsets += offsetBytes
             responseClosed = false
             val chunks = bytes.drop(offsetBytes.toInt()).chunked(4).asSequence().map { it.toByteArray() }
-            return RangeResponse(bytes.size.toLong(), offsetBytes > 0, chunks, onClose = { responseClosed = true })
+            return RangeResponse(
+                bytes.size.toLong(), offsetBytes > 0 && !rejectResume, chunks,
+                isPartial = offsetBytes > 0, onClose = { responseClosed = true },
+            )
         }
     }
 }

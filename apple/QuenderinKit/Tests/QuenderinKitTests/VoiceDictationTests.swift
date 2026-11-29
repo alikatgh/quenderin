@@ -121,7 +121,14 @@ final class VoiceDictationTests: XCTestCase {
         var result = "hello"
         var failure: Error?
         var failureOnlyFor: VoiceTranscriptionRoute?
+        var preparationFailure: Error?
+        private(set) var prepared: [VoiceTranscriptionRoute] = []
         private(set) var calls: [VoiceTranscriptionRoute] = []
+
+        func prepare(_ route: VoiceTranscriptionRoute) async throws {
+            prepared.append(route)
+            if let preparationFailure { throw preparationFailure }
+        }
 
         func transcribe(wavURL: URL, route: VoiceTranscriptionRoute) async throws -> String {
             calls.append(route)
@@ -338,6 +345,25 @@ final class VoiceDictationTests: XCTestCase {
         XCTAssertEqual(text, "fallback text")
         XCTAssertEqual(transcriber.calls, [apple, local])
         XCTAssertEqual(controller.routeLabel, "Parakeet Unified English")
+    }
+
+    @MainActor
+    func testUnavailableAppleAndLocalBackendsNeverStartCapture() async {
+        let capture = FakeCapture(url: directory.appendingPathComponent("dictation.wav"))
+        let resolver = FakeResolver()
+        let apple = VoiceTranscriptionRoute.appleSpeech(language: "en")
+        let local = VoiceTranscriptionRoute.localModel(speechModel(), directory: directory)
+        resolver.route = apple
+        resolver.fallbackRoute = local
+        let transcriber = FakeTranscriber()
+        transcriber.preparationFailure = VoiceDictationError.engineUnavailable("engine unavailable")
+        let controller = makeController(capture: capture, resolver: resolver, transcriber: transcriber)
+
+        await controller.begin()
+
+        XCTAssertEqual(transcriber.prepared, [apple, local])
+        XCTAssertEqual(capture.started, 0)
+        XCTAssertEqual(controller.phase, .failed("engine unavailable"))
     }
 
     @MainActor

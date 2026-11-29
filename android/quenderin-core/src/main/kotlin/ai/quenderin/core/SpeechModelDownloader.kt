@@ -65,7 +65,9 @@ class SpeechModelDownloader(
         final
     }
 
-    fun retainedBytes(model: SpeechModel): Long = partialBytes(partialFile(model), requireNotNull(model.bytes))
+    fun retainedBytes(model: SpeechModel): Long = transferLock.withLock {
+        partialBytes(partialFile(model), requireNotNull(model.bytes))
+    }
 
     fun discardPartial(model: SpeechModel) = transferLock.withLock {
         Files.deleteIfExists(partialFile(model).toPath())
@@ -92,6 +94,7 @@ class SpeechModelDownloader(
             checkRunning(isStopped)
             if ((response.isPartial && !response.resumed) ||
                 (response.totalBytes >= 0 && response.totalBytes != total)) {
+                if (offset > 0) Files.deleteIfExists(partial.toPath())
                 throw DownloadException("The server returned an unexpected speech model range or size.")
             }
             val start = if (response.resumed) offset else 0L

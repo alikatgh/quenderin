@@ -537,7 +537,12 @@ public struct ChatView: View {
         }
         .onDisappear { voice.cancel() }
         .onChange(of: scenePhase) { phase in
-            if phase == .background { voice.cancel() }
+            if phase == .background || (phase == .inactive && voice.phase.isRecording) {
+                voice.cancel()
+            }
+        }
+        .onChange(of: voice.phase.isRecording) { recording in
+            if recording && scenePhase != .active { voice.cancel() }
         }
         .onChange(of: voice.needsSpeechModel) { needsModel in
             if needsModel { showVoiceSetup = true }
@@ -699,6 +704,7 @@ public struct ChatView: View {
     @ViewBuilder
     private func composerRow(palette p: QuenderinPalette) -> some View {
         let isBusy = model.isGenerating || visionBusy
+        let voiceConversationKey = model.conversationKey
         HStack(spacing: 8) {
             Button {
                 showAttachPicker = true
@@ -721,6 +727,7 @@ public struct ChatView: View {
                 palette: p,
                 disabled: isBusy,
                 onTranscript: { text in
+                    guard model.conversationKey == voiceConversationKey, !model.isGenerating, !visionBusy else { return }
                     composer.draft = VoiceDraft.append(composer.draft, text)
                     composerFocused = true
                 },

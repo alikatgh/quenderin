@@ -606,12 +606,20 @@ fun ChatScreen(
             }
         }
 
+        val voiceOwner = draftOwner
         Composer(
             input = input,
             busy = busy,
-            voiceOwner = draftOwner,
+            voiceOwner = voiceOwner,
             canSendWithAttachments = pendingDocuments.isNotEmpty(),
             onInput = { input = it; coordinator.saveDraft(draftOwner, it, pendingDocuments) },
+            onVoiceTranscript = { text ->
+                if (!busy && voiceOwner == draftOwner && voiceOwner == coordinator.currentId) {
+                    val next = VoiceDraft.append(input, text)
+                    input = next
+                    coordinator.saveDraft(voiceOwner, next, pendingDocuments)
+                }
+            },
             // image/* is intentional: picker accepts photos so DocumentTextExtractor can refuse
             // with an honest vision-not-yet message (not a silent "file type not supported" from SAF).
             onAttach = {
@@ -1180,11 +1188,13 @@ private fun Composer(
     voiceOwner: String?,
     canSendWithAttachments: Boolean = false,
     onInput: (String) -> Unit,
+    onVoiceTranscript: (String) -> Unit,
     onAttach: () -> Unit = {},
     onSend: () -> Unit,
     onStop: () -> Unit,
 ) {
-    val enabled = !busy && LocalDestinationActive.current
+    val destinationActive = LocalDestinationActive.current
+    val enabled = !busy && destinationActive
     val messageLabel = stringResource(R.string.chat_composer_placeholder)
     var voiceStatus by remember(voiceOwner) { mutableStateOf<String?>(null) }
     Column(
@@ -1219,7 +1229,7 @@ private fun Composer(
             key(voiceOwner) {
                 VoiceComposerButton(
                     enabled = enabled,
-                    onTranscript = { text -> onInput(VoiceDraft.append(input, text)) },
+                    onTranscript = onVoiceTranscript,
                     onStatus = { voiceStatus = it },
                 )
             }
@@ -1241,7 +1251,7 @@ private fun Composer(
                     BasicTextField(
                         value = input,
                         onValueChange = onInput,
-                        enabled = enabled,
+                        enabled = destinationActive,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         modifier = Modifier.fillMaxWidth().testTag("chat.composer").semantics { contentDescription = messageLabel },
