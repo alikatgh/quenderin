@@ -1,11 +1,54 @@
 # Changelog
 
-## Unreleased — macOS Local API
+## 0.6.4 (2026-11-29) — prepared, not submitted
 
+Source preparation for iOS, macOS, Android (`versionCode` 9), and the Windows/Linux
+Electron app (`package.json` `0.6.4`). Previous GitHub desktop tag remains `v0.2.1`
+until that release workflow is published. This entry is not a store upload, a signed
+archive, or tested full-weight inference.
+
+Open voice pull requests (#269, #251, #253, #252, #266) are outside this build.
+Vision-in-chat stays off (`FeatureFlags.visionInChat = false`).
+
+### macOS Local API (#250, #263, #265)
+
+- Opt-in loopback OpenAI-compatible API on macOS only (`127.0.0.1`, off by default).
+  iOS does not compile or enable it.
 - Limit connections awaiting header validation to eight of 16 total. When a spare slot is
   available, excess clients can receive `503 connection_limit` with `Retry-After: 5`.
 - Store the optional Bearer key in the device-local macOS Keychain. Remove the legacy
   preference after verifying the migration and keep enforcing the key if migration fails.
+- Validate headers before reading bodies, require one JSON media type, reject stop
+  sequences for JSON output, and bound stop-sequence matching.
+- Preserve native completion failures and limits, roll back cancelled model switches,
+  and discover installed sideloads and cold model shards.
+
+### On-device chat (Apple, Android, desktop) (#250, #263)
+
+- Thinking modes Off, Auto, and Hide, a chosen context length, and JSON replies in
+  Apple and Android chat settings.
+- Require a complete checker review before releasing reasoning. Show Thinking still
+  works when no checker is selected. Keep unchecked reasoning out of transcripts.
+- Admit generation before clearing the composer. On Android, keep an accepted draft
+  cleared across navigation, and restore perception grammar verification.
+- Reject an unaffordable manual context before unloading the current model, and
+  preserve prompt space in small contexts.
+
+### Desktop CLI
+
+- Add `quenderin run <model> [prompt]` with multipart-install verification.
+- Plain `chat` and `quenderin run` do not execute model-requested filesystem tools.
+
+### Maintenance on main
+
+- GitHub Actions bumps: `actions/setup-python` 5 to 7 (#138), `actions/deploy-pages`
+  4 to 5 (#139), `actions/setup-java` 4 to 6 (#200), and `codecov/codecov-action`
+  4.6.0 to 7.1.1 (#202).
+- Dependabot groups minor and patch Actions updates and React-family updates, and
+  ignores planned major bumps for Electron, TypeScript, the Android Gradle Plugin,
+  and the Gradle wrapper (#264).
+- L557 (#267) keeps the existing names of user-chosen destinations in product copy.
+  No strings changed.
 
 ## Unreleased — Kromoss diffusion & Hex native speech integrations (2026-11-22)
 

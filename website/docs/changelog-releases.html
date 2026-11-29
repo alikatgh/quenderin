@@ -71,7 +71,7 @@
 
   <main class="docs-main" id="main">
     <article class="docs-article">
-      <div class="docs-breadcrumbs"><a href="../">Quenderin</a><span class="qi qi-chevron-right" aria-hidden="true"></span><a href="./">Docs</a><span class="qi qi-chevron-right" aria-hidden="true"></span><span>Quality, Research &amp; Evolution</span></div><div class="docs-kicker"><span class="qi qi-history" aria-hidden="true"></span>History · Releases</div><h1>Changelog &amp; Engineering Updates</h1><p class="docs-lead">Release history from v0.1.0 through v0.6.x plus detailed October 2026 model and engineering publication records.</p><div class="docs-meta-bar"><span class="docs-meta-chip"><span class="qi qi-clock" aria-hidden="true"></span>21 min read (4,942 words)</span><span class="docs-meta-chip"><span class="qi qi-file-text" aria-hidden="true"></span>4 source docs</span><span class="docs-meta-chip"><span class="qi qi-shield-check" aria-hidden="true"></span>Self-hosted &middot; zero third-party requests</span></div>
+      <div class="docs-breadcrumbs"><a href="../">Quenderin</a><span class="qi qi-chevron-right" aria-hidden="true"></span><a href="./">Docs</a><span class="qi qi-chevron-right" aria-hidden="true"></span><span>Quality, Research &amp; Evolution</span></div><div class="docs-kicker"><span class="qi qi-history" aria-hidden="true"></span>History · Releases</div><h1>Changelog &amp; Engineering Updates</h1><p class="docs-lead">Release history from v0.1.0 through v0.6.x plus detailed October 2026 model and engineering publication records.</p><div class="docs-meta-bar"><span class="docs-meta-chip"><span class="qi qi-clock" aria-hidden="true"></span>23 min read (5,242 words)</span><span class="docs-meta-chip"><span class="qi qi-file-text" aria-hidden="true"></span>4 source docs</span><span class="docs-meta-chip"><span class="qi qi-shield-check" aria-hidden="true"></span>Self-hosted &middot; zero third-party requests</span></div>
       <details class="docs-sources"><summary><span class="docs-sources-title"><span class="qi qi-folder-open" aria-hidden="true"></span><span>Compiled from 4 canonical source files</span></span><span class="qi qi-chevron-down" aria-hidden="true"></span></summary><div class="docs-sources-list"><a class="docs-source-pill" href="https://github.com/alikatgh/quenderin/blob/main/CHANGELOG.md" rel="noopener" target="_blank"><span class="qi qi-file-text" aria-hidden="true"></span>CHANGELOG.md</a><a class="docs-source-pill" href="https://github.com/alikatgh/quenderin/blob/main/docs/social/2026-10-16-muse-bonsai/README.md" rel="noopener" target="_blank"><span class="qi qi-file-text" aria-hidden="true"></span>docs/social/2026-10-16-muse-bonsai/README.md</a><a class="docs-source-pill" href="https://github.com/alikatgh/quenderin/blob/main/docs/social/2026-10-18-open-models/README.md" rel="noopener" target="_blank"><span class="qi qi-file-text" aria-hidden="true"></span>docs/social/2026-10-18-open-models/README.md</a><a class="docs-source-pill" href="https://github.com/alikatgh/quenderin/blob/main/docs/social/2026-11-22-kromoss-hex-docs/README.md" rel="noopener" target="_blank"><span class="qi qi-file-text" aria-hidden="true"></span>docs/social/2026-11-22-kromoss-hex-docs/README.md</a></div></details>
       <details class="docs-mobile-toc">
         <summary><span><span class="qi qi-list" aria-hidden="true"></span> On this page</span><span class="qi qi-chevron-down" aria-hidden="true"></span></summary>
@@ -80,10 +80,34 @@
       <div class="docs-prose">
         <section class="docs-subdoc" id="src-changelog-md"><h2 id="src-changelog-md-heading">Changelog</h2><div class="docs-subdoc-meta"><span><span class="qi qi-file-text" aria-hidden="true"></span> <code>CHANGELOG.md</code></span><a href="https://github.com/alikatgh/quenderin/blob/main/CHANGELOG.md" rel="noopener" target="_blank">View on GitHub <span class="qi qi-arrow-up-right" aria-hidden="true"></span></a></div>
 <h3 id="changelog">Changelog<a class="docs-heading-anchor" href="#changelog" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h3>
-<h4 id="unreleased-macos-local-api">Unreleased — macOS Local API<a class="docs-heading-anchor" href="#unreleased-macos-local-api" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h4>
+<h4 id="0-6-4-2026-11-29-prepared-not-submitted">0.6.4 (2026-11-29) — prepared, not submitted<a class="docs-heading-anchor" href="#0-6-4-2026-11-29-prepared-not-submitted" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h4>
+<p>Source preparation for iOS, macOS, Android (<code>versionCode</code> 9), and the Windows/Linux Electron app (<code>package.json</code> <code>0.6.4</code>). Previous GitHub desktop tag remains <code>v0.2.1</code> until that release workflow is published. This entry is not a store upload, a signed archive, or tested full-weight inference.</p>
+<p>Open voice pull requests (#269, #251, #253, #252, #266) are outside this build. Vision-in-chat stays off (<code>FeatureFlags.visionInChat = false</code>).</p>
+<h5 id="macos-local-api-250-263-265">macOS Local API (#250, #263, #265)<a class="docs-heading-anchor" href="#macos-local-api-250-263-265" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h5>
 <ul>
+<li>Opt-in loopback OpenAI-compatible API on macOS only (<code>127.0.0.1</code>, off by default). iOS does not compile or enable it.</li>
 <li>Limit connections awaiting header validation to eight of 16 total. When a spare slot is available, excess clients can receive <code>503 connection_limit</code> with <code>Retry-After: 5</code>.</li>
 <li>Store the optional Bearer key in the device-local macOS Keychain. Remove the legacy preference after verifying the migration and keep enforcing the key if migration fails.</li>
+<li>Validate headers before reading bodies, require one JSON media type, reject stop sequences for JSON output, and bound stop-sequence matching.</li>
+<li>Preserve native completion failures and limits, roll back cancelled model switches, and discover installed sideloads and cold model shards.</li>
+</ul>
+<h5 id="on-device-chat-apple-android-desktop-250-263">On-device chat (Apple, Android, desktop) (#250, #263)<a class="docs-heading-anchor" href="#on-device-chat-apple-android-desktop-250-263" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h5>
+<ul>
+<li>Thinking modes Off, Auto, and Hide, a chosen context length, and JSON replies in Apple and Android chat settings.</li>
+<li>Require a complete checker review before releasing reasoning. Show Thinking still works when no checker is selected. Keep unchecked reasoning out of transcripts.</li>
+<li>Admit generation before clearing the composer. On Android, keep an accepted draft cleared across navigation, and restore perception grammar verification.</li>
+<li>Reject an unaffordable manual context before unloading the current model, and preserve prompt space in small contexts.</li>
+</ul>
+<h5 id="desktop-cli">Desktop CLI<a class="docs-heading-anchor" href="#desktop-cli" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h5>
+<ul>
+<li>Add <code>quenderin run &lt;model&gt; [prompt]</code> with multipart-install verification.</li>
+<li>Plain <code>chat</code> and <code>quenderin run</code> do not execute model-requested filesystem tools.</li>
+</ul>
+<h5 id="maintenance-on-main">Maintenance on main<a class="docs-heading-anchor" href="#maintenance-on-main" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h5>
+<ul>
+<li>GitHub Actions bumps: <code>actions/setup-python</code> 5 to 7 (#138), <code>actions/deploy-pages</code> 4 to 5 (#139), <code>actions/setup-java</code> 4 to 6 (#200), and <code>codecov/codecov-action</code> 4.6.0 to 7.1.1 (#202).</li>
+<li>Dependabot groups minor and patch Actions updates and React-family updates, and ignores planned major bumps for Electron, TypeScript, the Android Gradle Plugin, and the Gradle wrapper (#264).</li>
+<li>L557 (#267) keeps the existing names of user-chosen destinations in product copy. No strings changed.</li>
 </ul>
 <h4 id="unreleased-kromoss-diffusion-hex-native-speech-integrations-2026-11-22">Unreleased — Kromoss diffusion &amp; Hex native speech integrations (2026-11-22)<a class="docs-heading-anchor" href="#unreleased-kromoss-diffusion-hex-native-speech-integrations-2026-11-22" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h4>
 <ul>

@@ -343,6 +343,7 @@ PAGES: tuple[DocPage, ...] = (
             "docs/releases/2026-10-19-native-050/store-copy.md",
             "docs/releases/2026-10-28-native-060/store-copy.md",
             "docs/releases/2026-11-09-native-061/store-copy.md",
+            "docs/releases/2026-11-29-native-064/store-copy.md",
         ),
         fold_subdocs=True,
     ),

@@ -4,6 +4,46 @@ The signing, build and console path for native app updates. Never add credential
 to this record or create new credential files. Use the established project wrapper
 or already-authorized signing configuration. A debug build is not a signed store release.
 
+## 29 November 2026 — native 0.6.4 preparation, not a submission
+
+Source preparation on `release/0.6.4` from `main` `5267d550`. No tag was created.
+No Xcode Cloud run was started. No Android bundle was signed or uploaded. No
+Electron release was published. No Cloudflare or GitHub Pages deploy was run.
+No model weights were downloaded. No simulator or physical device was run.
+This session did not open App Store Connect or Play Console.
+
+Prepared versions:
+
+- Apple marketing version **0.6.4**, build floor **36**, on both `Quenderin` (iOS)
+  and `QuenderinMac` (macOS) in `apple/QuenderinApp/project.yml` and all four
+  build configurations in `Quenderin.xcodeproj/project.pbxproj`. Info plists keep
+  `$(MARKETING_VERSION)` and `$(CURRENT_PROJECT_VERSION)`. Floor 36 is one above
+  the 0.6.3 source floor of 35. The owner states the live store version is 0.6.3.
+  Xcode Cloud assigns live build numbers. Recheck App Store Connect before
+  archiving and raise the floor if a processed build is already 36 or higher.
+- Android `versionName = "0.6.4"`, `versionCode = 9`, `compileSdk = 36`,
+  `targetSdk = 36` in `android/app/build.gradle.kts`. Use code 9 only when it is
+  unused and above every code already uploaded. The 25 November console note
+  still had Closed testing - Alpha on `2 (0.2.0)`.
+- Electron `package.json` **0.6.4** for the Windows/Linux desktop release.
+  The last GitHub tag is `v0.2.1`. The next desktop tag is `v0.6.4`.
+  Public macOS stays the native App Store app.
+
+`tools/android-release/sign_aab.py` still pins upload certificate SHA-256
+`8b38f4e585883ab737f2918f4990ba401767a03937eb2a687288bde3e949cf3d` (`8B:38:F4:E5…`).
+The 22 November record says the active Play upload certificate since 11 November 2026
+is `88:0A:CA:18:0C:19:3B:CB:D6:70:F1:AF:DD:C2:B0:E1:5E:95:F7:55:77:18:05:E4:70:AA:5E:75:38:4F:8B:6F`.
+The signer rejects the active key until that pin, `test_generate_upload_key.py`,
+and `tools/android-release/README.md` are updated together. The keystore stays
+outside git.
+
+Store text is in
+[the 0.6.4 notes](releases/2026-11-29-native-064/store-copy.md).
+Albert's ship steps are in [RELEASE-CHECKLIST-0.6.4.md](../RELEASE-CHECKLIST-0.6.4.md).
+Open gates from the prior record still need a live console check: Apple export
+compliance / French encryption filing (Issue `#217`), Play trader status, and the
+Play production tester threshold.
+
 ## 24 November 2026 — Apple 0.6.3 / build floor (35), Android updates, and store handoff refresh
 
 Source preparation refreshed on `main` ahead of store uploads (no signed store

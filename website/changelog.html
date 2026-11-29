@@ -40,6 +40,14 @@
   <h1>What's new</h1>
   <p class="legal-updated">Updates to the app and website, newest first. See the <a href="https://github.com/alikatgh/quenderin/commits/main" rel="noopener">git history</a> for technical changes.</p>
 
+  <h2 id="2026-11-29">29 November 2026 &middot; Version 0.6.4 prepared</h2>
+  <ul>
+    <li><strong>On-device chat controls.</strong> Choose how reasoning is shown (Off, Auto, or Hide), pick a context length that fits the device, and ask for a JSON reply. A checker finishes before hidden reasoning is released. Show Thinking still works when no checker is selected. Local chats and files stay on the device.</li>
+    <li><strong>Mac local API.</strong> On Mac only, Settings can serve an OpenAI-compatible API on <code>127.0.0.1</code>. It stays off until you turn it on. An optional key is kept in the Mac Keychain. Other computers cannot connect. iPhone does not serve this API.</li>
+    <li><strong>Desktop 0.6.4.</strong> The Windows and Linux Electron app version is aligned with the native apps. Plain chat and <code>quenderin run</code> do not execute model-requested tools. The last published GitHub desktop tag remains <code>v0.2.1</code> until that release is published.</li>
+  </ul>
+  <p>This is source prepared for review. It is not an App Store or Play upload, and it is not tested full-weight inference. The in-app What's new row links here.</p>
+
   <h2 id="2026-11-22-integrations">22 November 2026 &middot; Native Kromoss diffusion &amp; Hex speech source integrations</h2>
   <ul>
     <li><strong>Kromoss 8-step DMD2 image generation (Apache-2.0).</strong> Upgraded <code>native/diffusion</code> C ABI to v2 with <code>lora_path</code>, <code>cfg</code>, <code>flow_shift</code>, and QKV LoRA remapping, wiring <code>kromoss</code> and <code>kromoss-dmd2</code> across Desktop CLI, Apple <code>QuenderinKit</code>, and Android <code>quenderin-core</code> while reusing MOSS encoders.</li>

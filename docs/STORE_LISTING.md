@@ -8,6 +8,48 @@ Use platform-specific copy: iPhone and Android offer local chat and a small
 calculator/unit/date agent. Mac also has optional tools governed by per-tool
 consent and macOS permissions. Screenshots and claims must reflect the submitted build.
 
+## Native 0.6.4 — What's New / release notes
+
+Paste with the signed 0.6.4 build. The source update alone does not establish
+store availability. Full notes, counts, and review text are in
+[the 0.6.4 store draft](releases/2026-11-29-native-064/store-copy.md).
+
+iPhone (471 characters; Apple limit 4,000):
+
+```text
+Choose how reasoning is shown: Off, Auto, or Hide. Pick a context length that fits this iPhone, and ask for a JSON reply when you need structured text.
+
+A checker finishes before hidden reasoning is released. Show Thinking still works when no checker model is selected. Local chats and files stay on the device.
+
+Plain chats do not run model-requested tools. Experimental catalog engines stay manual choices and are not tested inference. No Quenderin account is required.
+```
+
+Mac (657 characters; Apple limit 4,000):
+
+```text
+Choose how reasoning is shown: Off, Auto, or Hide. Pick a context length that fits this Mac, and ask for a JSON reply when you need structured text.
+
+A checker finishes before hidden reasoning is released. Show Thinking still works when no checker model is selected. Local chats and files stay on the device.
+
+On this Mac only, Settings can serve an OpenAI-compatible API on 127.0.0.1. It stays off until you turn it on. An optional key is kept in the Mac Keychain. Other computers cannot connect.
+
+Plain chats do not run model-requested tools. Experimental catalog engines stay manual choices and are not tested inference. No Quenderin account is required.
+```
+
+Google Play en-US (409 characters; limit 500):
+
+```text
+0.6.4 (version code 9). Choose how reasoning is shown (Off, Auto, or Hide), pick a context length that fits this phone, and ask for a JSON reply. A checker finishes before hidden reasoning is released. Show Thinking still works when no checker is selected. Local files stay on the device. Plain chats do not run model-requested tools. Experimental engines are manual choices, not tested inference. No account.
+```
+
+Windows and Linux Electron / Microsoft Store (540 characters):
+
+```text
+0.6.4 for Windows and Linux. Choose how reasoning is shown (Off, Auto, or Hide), pick a context length that fits this computer, and ask for a JSON reply. A checker finishes before hidden reasoning is released. Show Thinking still works when no checker is selected.
+
+The desktop package includes quenderin run. Plain chat and run do not execute model-requested tools. The public Mac app is the Mac App Store build, which can also serve an opt-in loopback API. Experimental engines are manual choices and are not tested inference. No account.
+```
+
 ## Native 0.4.0 candidate — What's New / release notes
 
 Use with the corresponding signed 0.4.0 build after its release checks pass.
