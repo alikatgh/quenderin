@@ -1,5 +1,6 @@
 """Failure tests for exact source patch provenance; no downloads or runtime builds."""
 import copy
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import importlib.util
 import json
 import os
@@ -7,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -475,6 +477,86 @@ class PrismCheckoutLineEndingsTests(unittest.TestCase):
 
                 with patch.object(prism, "LOCK", lock), patch.object(prism, "apply_source_patch", side_effect=verify_bytes):
                     self.assertEqual(prism.fetch(destination), {"verified": True})
+
+
+class PrismPublicFetchAuthTests(unittest.TestCase):
+    def test_public_git_drops_actions_authorization_for_the_prism_url(self):
+        with tempfile.TemporaryDirectory(prefix="prism-auth-test-") as scratch:
+            root = Path(scratch)
+            global_config = root / "gitconfig"
+            token = "AUTHORIZATION: basic poisoned-actions-token"
+            global_config.write_text(
+                "[credential]\n\thelper = !/bin/false\n"
+                "[http]\n\textraheader = AUTHORIZATION: basic generic-poison\n"
+                "[http \"https://github.com\"]\n\textraheader = " + token + "\n")
+            url = "https://github.com/PrismML-Eng/llama.cpp.git"
+            env = {
+                "GIT_CONFIG_GLOBAL": str(global_config),
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_CONFIG_COUNT": "0",
+                "GIT_TERMINAL_PROMPT": "0",
+                "GITHUB_TOKEN": "supersecret",
+                "GH_TOKEN": "supersecret",
+                "GIT_ASKPASS": "/bin/false",
+                "PATH": os.environ.get("PATH", ""),
+            }
+            control = subprocess.run(
+                ["git", "config", "--get-urlmatch", "http.extraheader", url],
+                env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(control.stdout.strip(), token)
+
+            with patch.dict(os.environ, env, clear=True):
+                cleared = prism.public_git_env()
+                self.assertNotIn("GITHUB_TOKEN", cleared)
+                self.assertNotIn("GH_TOKEN", cleared)
+                self.assertNotIn("GIT_ASKPASS", cleared)
+                probe = subprocess.run(
+                    prism.public_git_command(["config", "--get-urlmatch", "http.extraheader", url]),
+                    env=cleared, capture_output=True, text=True, check=False)
+            self.assertEqual(probe.stdout.strip(), "")
+            self.assertNotIn("poison", probe.stdout)
+
+    def test_public_clone_does_not_send_an_authorization_header(self):
+        captured: list[str | None] = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                captured.append(self.headers.get("Authorization"))
+                self.send_response(404)
+                self.end_headers()
+
+            do_POST = do_GET
+
+            def log_message(self, format, *args):
+                return
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+        with tempfile.TemporaryDirectory(prefix="prism-auth-wire-") as scratch:
+            root = Path(scratch)
+            global_config = root / "gitconfig"
+            global_config.write_text("[http]\n\textraheader = AUTHORIZATION: basic generic-poison\n")
+            destination = root / "checkout"
+            env = {
+                "GIT_CONFIG_GLOBAL": str(global_config),
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_CONFIG_COUNT": "0",
+                "GITHUB_TOKEN": "supersecret",
+                "GH_TOKEN": "supersecret",
+                "GIT_ASKPASS": "/bin/false",
+                "PATH": os.environ.get("PATH", ""),
+                "HOME": os.environ.get("HOME", str(root)),
+            }
+            with patch.dict(os.environ, env, clear=True):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    prism.public_git(["clone", "--depth", "1",
+                                      f"http://127.0.0.1:{server.server_address[1]}/repo.git",
+                                      str(destination)])
+        self.assertTrue(captured)
+        self.assertEqual(captured, [None] * len(captured))
 
 
 class WeeklyTextPatchTests(unittest.TestCase):
