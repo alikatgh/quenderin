@@ -222,17 +222,26 @@ public enum VoiceSpeechModels {
     public static func recommended(language: String? = nil, catalog: SpeechModelCatalog) -> SpeechModel? {
         let code = normalized(language)
         let runnable = catalog.models.filter { !$0.isOnDeviceFramework }
-        if let code {
-            // Exact language support beats a multilingual model that lists "*": a Russian user
-            // should get GigaAM, not the first all-language Whisper in catalog order.
-            if let exact = runnable.first(where: { $0.languages.map({ $0.lowercased() }).contains(code) }) {
-                return exact
-            }
-            if let wildcard = runnable.first(where: { $0.languages.contains("*") }) {
-                return wildcard
-            }
+        guard let code else { return runnable.first }
+        let named = runnable.filter { model in
+            let languages = model.languages.map { $0.lowercased() }
+            return languages.contains(code) && !languages.contains("*")
         }
-        return runnable.first
+        // A model that lists only this language beats one that merely includes it.
+        // English stays on the first English-only Parakeet; Russian stays on GigaAM.
+        if let dedicated = named.first(where: { $0.languages.count == 1 }) {
+            return dedicated
+        }
+        // No single-language model: use the lowest published word-error rate.
+        // French then selects Cohere (1.27) rather than the earlier Parakeet v3 (1.94).
+        let ranked = named.enumerated().compactMap { offset, model -> (Int, Double, SpeechModel)? in
+            guard let rate = model.wordErrorRate else { return nil }
+            return (offset, rate, model)
+        }.min { lhs, rhs in
+            lhs.1 == rhs.1 ? lhs.0 < rhs.0 : lhs.1 < rhs.1
+        }
+        if let ranked { return ranked.2 }
+        return named.first ?? runnable.first { $0.languages.contains("*") } ?? runnable.first
     }
 
     private static func normalized(_ language: String?) -> String? {

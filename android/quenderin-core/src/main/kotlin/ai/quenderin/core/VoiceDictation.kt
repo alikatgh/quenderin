@@ -127,13 +127,26 @@ object VoiceSpeechModels {
         }
     }
 
-    /** Exact language support beats a multilingual "*" model, so ru → GigaAM, not the first Whisper. */
+    /**
+     * A model that lists only this language wins, in catalog order. Otherwise the lowest
+     * published word-error rate wins, and a "*" model is the fallback. That keeps English on
+     * the first English-only Parakeet, Russian on GigaAM, and French on Cohere rather than
+     * the earlier multilingual Parakeet v3.
+     */
     fun recommended(catalog: SpeechModelCatalog, language: String? = null): SpeechModel? {
         val code = language?.substringBefore('-')?.lowercase()
         val runnable = catalog.models.filter { !it.isOnDeviceFramework }
         if (code == null) return runnable.firstOrNull()
-        return runnable.firstOrNull { model -> model.languages.any { it.lowercase() == code } }
-            ?: runnable.firstOrNull { model -> model.languages.contains("*") }
+        val named = runnable.filter { model ->
+            val languages = model.languages.map { it.lowercase() }
+            code in languages && "*" !in languages
+        }
+        named.firstOrNull { it.languages.size == 1 }?.let { return it }
+        named.withIndex().filter { it.value.wordErrorRate != null }.minWithOrNull(
+            compareBy<IndexedValue<SpeechModel>> { it.value.wordErrorRate!! }.thenBy { it.index }
+        )?.let { return it.value }
+        return named.firstOrNull()
+            ?: runnable.firstOrNull { "*" in it.languages }
             ?: runnable.firstOrNull()
     }
 }

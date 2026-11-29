@@ -115,6 +115,119 @@ class VoiceDictationTest {
     }
 
     @Test
+    fun recommendedPrefersADedicatedLanguageThenTheLowestErrorRate() {
+        val catalog = SpeechCatalogJSON.decode("""
+            {
+              "version": 1,
+              "status": "test",
+              "vad": {
+                "id": "silero_vad_v6_2",
+                "label": "Silero VAD v6.2",
+                "repo": "handy-computer/silero-vad-v6.2-gguf",
+                "revision": "cccccccccccccccccccccccccccccccccccccccc",
+                "filename": "silero.gguf",
+                "localFilename": "silero.gguf",
+                "bytes": 8,
+                "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "architecture": "silero_vad",
+                "variant": "v6.2",
+                "license": "MIT",
+                "access": "public"
+              },
+              "models": [
+                {
+                  "id": "parakeet_v3",
+                  "label": "Parakeet v3",
+                  "engine": "transcribe.cpp",
+                  "architecture": "parakeet",
+                  "variant": "v3",
+                  "repo": "handy-computer/parakeet-v3-gguf",
+                  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "filename": "wide.gguf",
+                  "localFilename": "wide.gguf",
+                  "bytes": 8,
+                  "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "languages": ["en", "fr", "ru"],
+                  "wordErrorRate": 1.94,
+                  "license": "CC-BY-4.0",
+                  "access": "public"
+                },
+                {
+                  "id": "parakeet_unified_en",
+                  "label": "Parakeet Unified English",
+                  "engine": "transcribe.cpp",
+                  "architecture": "parakeet",
+                  "variant": "en",
+                  "repo": "handy-computer/parakeet-en-gguf",
+                  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "filename": "en.gguf",
+                  "localFilename": "en.gguf",
+                  "bytes": 8,
+                  "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "languages": ["en"],
+                  "wordErrorRate": 1.60,
+                  "license": "CC-BY-4.0",
+                  "access": "public"
+                },
+                {
+                  "id": "granite_speech_5",
+                  "label": "Granite Speech",
+                  "engine": "transcribe.cpp",
+                  "architecture": "granite",
+                  "variant": "5",
+                  "repo": "handy-computer/granite-speech-gguf",
+                  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "filename": "granite.gguf",
+                  "localFilename": "granite.gguf",
+                  "bytes": 8,
+                  "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "languages": ["en", "fr"],
+                  "license": "Apache-2.0",
+                  "access": "public"
+                },
+                {
+                  "id": "cohere_transcribe",
+                  "label": "Cohere Transcribe",
+                  "engine": "transcribe.cpp",
+                  "architecture": "cohere_asr",
+                  "variant": "03",
+                  "repo": "handy-computer/cohere-transcribe-gguf",
+                  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "filename": "cohere.gguf",
+                  "localFilename": "cohere.gguf",
+                  "bytes": 8,
+                  "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "languages": ["en", "fr", "de"],
+                  "wordErrorRate": 1.27,
+                  "license": "Apache-2.0",
+                  "access": "public"
+                },
+                {
+                  "id": "gigaam_v3",
+                  "label": "GigaAM v3",
+                  "engine": "transcribe.cpp",
+                  "architecture": "gigaam",
+                  "variant": "v3",
+                  "repo": "handy-computer/gigaam-v3-gguf",
+                  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "filename": "gigaam.gguf",
+                  "localFilename": "gigaam.gguf",
+                  "bytes": 8,
+                  "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "languages": ["ru"],
+                  "wordErrorRate": 5.37,
+                  "license": "MIT",
+                  "access": "public"
+                }
+              ]
+            }
+        """.trimIndent().toByteArray())
+        assertEquals("parakeet_unified_en", VoiceSpeechModels.recommended(catalog, "en")?.id)
+        assertEquals("gigaam_v3", VoiceSpeechModels.recommended(catalog, "ru")?.id)
+        assertEquals("cohere_transcribe", VoiceSpeechModels.recommended(catalog, "fr")?.id)
+    }
+
+    @Test
     fun installedModelsRequireTheExactCatalogByteCount() {
         val root = Files.createTempDirectory("quenderin-voice-kt-").toFile()
         try {
