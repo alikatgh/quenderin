@@ -3,9 +3,21 @@
      (ui/Theme.kt, Material 3). Uses the framework Material theme so no extra
      XML theme dependency is needed. The window background matches Compose's
      LightScheme.background so the first frame (before Compose paints) is the
-     same cream, not a white flash; values-night carries the dark twin. -->
+     same cream, not a white flash; values-night carries the dark twin.
+     The system bars are pinned to that same cream with DARK icons: ui/Theme.kt
+     sets isAppearanceLight{Status,Nav}Bars = !dark, and on API 28-34 the window
+     still fits system windows, so the framework's default grey/black bars would
+     draw those dark icons invisible. On API 35+ the colours are ignored
+     (edge-to-edge is enforced) and the same icon appearance applies to the
+     transparent bars. Twin of values-night/themes.xml. -->
 <resources>
     <style name="Theme.Quenderin" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#FFF5F4EF</item>
+        <item name="android:statusBarColor">#FFF5F4EF</item>
+        <item name="android:navigationBarColor">#FFF5F4EF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
     </style>
 </resources>

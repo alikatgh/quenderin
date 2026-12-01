@@ -33,6 +33,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Edge-to-edge: targetSdk 36 makes Android 15+ lay this window out edge-to-edge; Android 16
+        // removes the edge-to-edge opt-out. Screens own their insets (MainTabs' Scaffold, safeDrawingPadding on the
+        // first-run/full-screen destinations, imePadding on chat/agent). enableEdgeToEdge() is
+        // deliberately NOT called: on API 28-34 the framework still fits system windows and
+        // adjustResize keeps the composer above the keyboard; calling it there would only change
+        // behaviour this build has never verified on those releases.
+
         // QA harness (debug builds only): launching with `--ez quenderin.mock_ui true` swaps BOTH seams
         // for the same mocks CoreVerify injects, so onboarding → chat → history → settings → agent is
         // walkable on an emulator with no multi-GB download and no native .so. Twin of the iOS

@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -254,7 +255,8 @@ fun AppRoot(
     androidx.compose.runtime.DisposableEffect(graniteBeforeChat) { onDispose { graniteBeforeChat.close() } }
     if (showGraniteBeforeChat) {
         BackHandler { showGraniteBeforeChat = false }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        // Root-level destination (not inside MainTabs' Scaffold): own the status/nav/cutout/IME insets.
+        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             TextButton(onClick = { showGraniteBeforeChat = false }) { Text("Back to setup") }
             GraniteScreen(graniteBeforeChat)
         }
@@ -262,7 +264,7 @@ fun AppRoot(
     }
     if (showVisionBeforeChat) {
         BackHandler { showVisionBeforeChat = false }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             TextButton(onClick = { showVisionBeforeChat = false }) { Text("Back to setup") }
             VisionScreen(visionBeforeChat)
         }
@@ -270,7 +272,7 @@ fun AppRoot(
     }
     if (showStep5BeforeChat) {
         BackHandler { showStep5BeforeChat = false }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             TextButton(onClick = { showStep5BeforeChat = false }) { Text("Back to setup") }
             Step5Screen(step5BeforeChat)
         }
@@ -278,7 +280,7 @@ fun AppRoot(
     }
     if (showImagesBeforeChat) {
         BackHandler { showImagesBeforeChat = false }
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             TextButton(onClick = { showImagesBeforeChat = false }) { Text("Back to setup") }
             Box(Modifier.weight(1f)) { ImageGenerationScreen(suspendForSpecialist = engine::suspendForSpecialist) }
         }

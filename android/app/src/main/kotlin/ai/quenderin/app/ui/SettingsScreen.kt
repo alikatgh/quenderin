@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -123,11 +124,14 @@ fun SettingsScreen(
     LaunchedEffect(model.id, active, page) { if (active) reloadModels() }
 
     // MainTabs owns system-bar insets; each subordinate page owns only its scrolling content.
+    // imePadding() lifts the pages that hold text fields (memory, vision, step 5, device card) above
+    // the soft keyboard when the window draws edge-to-edge on Android 15/16.
     pageState.SaveableStateProvider(page.name) {
     Column(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .testTag(if (page == SettingsPage.ROOT) "settings.root" else "settings.detail"),

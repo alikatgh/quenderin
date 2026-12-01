@@ -11,7 +11,10 @@
     <!-- Show download progress on Android 13+. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Opt in to predictive system back animations on supported Android versions. Compose BackHandler
+         handles custom navigation; it does not provide an animated preview of those destinations. -->
     <application
+        android:enableOnBackInvokedCallback="true"
         android:localeConfig="@xml/locales_config"
         android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="true"
