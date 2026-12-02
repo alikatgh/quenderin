@@ -479,6 +479,79 @@ class PrismCheckoutLineEndingsTests(unittest.TestCase):
                     self.assertEqual(prism.fetch(destination), {"verified": True})
 
 
+class PrismFetchRetryTests(unittest.TestCase):
+    def setUp(self):
+        scratch = self.enterContext(tempfile.TemporaryDirectory())
+        self.destination = Path(scratch) / "runtime"
+        self.operations = []
+        self.delays = []
+        self.failures = []
+        self.apply_patch = self.enterContext(
+            patch.object(prism, "apply_source_patch", return_value={"verified": True})
+        )
+        self.enterContext(patch.object(prism.subprocess, "run", side_effect=self.run_git))
+
+    def run_git(self, command, *, check, env, stdout, stderr):
+        self.assertTrue(check)
+        self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+        self.assertEqual(stdout, subprocess.DEVNULL)
+        self.assertEqual(stderr, subprocess.DEVNULL)
+        overrides = ["git", "-c", "credential.helper=", "-c", "http.extraheader=",
+                     "-c", "http.https://github.com/.extraheader="]
+        self.assertEqual(command[:len(overrides)], overrides)
+        args = command[len(overrides):]
+        operation = args[2] if args[0] == "-C" else args[0]
+        self.operations.append(operation)
+        if operation in ("clone", "init"):
+            Path(args[-1]).mkdir()
+        elif operation == "fetch":
+            self.assertEqual(args[3:], ["--depth", "1", "origin", prism.LOCK["revision"]])
+        elif operation == "checkout":
+            self.assertEqual(args[3:], ["--detach", prism.LOCK["revision"]])
+        if self.failures and operation == self.failures[0]:
+            self.failures.pop(0)
+            raise subprocess.CalledProcessError(128, command, stderr="private diagnostic")
+
+    def fetch(self):
+        return prism.fetch(self.destination, sleep=self.delays.append)
+
+    def assert_success(self, operations, delays):
+        self.assertEqual(self.fetch(), {"verified": True})
+        self.assertEqual(self.operations, operations)
+        self.assertEqual(self.delays, delays)
+        self.assertTrue(self.destination.is_dir())
+        self.apply_patch.assert_called_once_with(self.destination)
+
+    def test_success_on_first_try(self):
+        self.assert_success(["clone", "fetch", "checkout"], [])
+
+    def test_clone_and_fetch_retry_then_succeed(self):
+        self.failures = ["clone", "fetch", "fetch"]
+        self.assert_success(["clone", "clone", "fetch", "fetch", "fetch", "checkout"], [1, 1, 2])
+
+    def test_clone_retries_exhausted_then_pinned_fallback_succeeds(self):
+        self.failures = ["clone"] * 4
+        self.assert_success(["clone"] * 4 + ["init", "config", "remote", "fetch", "checkout"],
+                            [1, 2, 4])
+
+    def test_fetch_retries_exhausted_then_pinned_fallback_succeeds(self):
+        self.failures = ["fetch"] * 4
+        self.assert_success(["clone"] + ["fetch"] * 4 + ["init", "config", "remote", "fetch", "checkout"],
+                            [1, 2, 4])
+
+    def test_fallback_failure_surfaces_redacted_error(self):
+        self.failures = ["clone"] * 4 + ["fetch"]
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            self.fetch()
+        self.assertEqual(caught.exception.cmd, ["git", "fetch"])
+        self.assertEqual(caught.exception.returncode, 128)
+        self.assertIsNone(caught.exception.stderr)
+        self.assertEqual(self.operations, ["clone"] * 4 + ["init", "config", "remote", "fetch"])
+        self.assertEqual(self.delays, [1, 2, 4])
+        self.assertFalse(self.destination.exists())
+        self.apply_patch.assert_not_called()
+
+
 class PrismPublicFetchAuthTests(unittest.TestCase):
     def test_public_git_drops_actions_authorization_for_the_prism_url(self):
         with tempfile.TemporaryDirectory(prefix="prism-auth-test-") as scratch:

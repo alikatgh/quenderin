@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = json.loads((ROOT / "shared/prism-runtime.json").read_text())
@@ -24,7 +26,13 @@ IDENTITY_FIELDS = ("repository", "revision", "sourcePatchId", "sourcePatchSha256
 
 
 def git(source: Path, *args: str) -> str:
-    return subprocess.check_output(["git", "-C", str(source), *args], text=True).rstrip("\n")
+    try:
+        return subprocess.check_output(
+            public_git_command(["-C", str(source), *args]), env=public_git_env(),
+            text=True, stderr=subprocess.DEVNULL,
+        ).rstrip("\n")
+    except subprocess.CalledProcessError as error:
+        raise subprocess.CalledProcessError(error.returncode, ["git", args[0]]) from None
 
 
 def digest(data: bytes) -> str:
@@ -403,18 +411,54 @@ def public_git_command(args: list[str]) -> list[str]:
 
 
 def public_git(args: list[str]) -> None:
-    subprocess.run(public_git_command(args), check=True, env=public_git_env())
+    operation = args[2] if args[0] == "-C" else args[0]
+    try:
+        subprocess.run(public_git_command(args), check=True, env=public_git_env(),
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except subprocess.CalledProcessError as error:
+        raise subprocess.CalledProcessError(error.returncode, ["git", operation]) from None
 
 
-def fetch(destination: Path) -> dict:
+def retry_public_git(args: list[str], sleep: Callable[[float], None],
+                     *, clone_path: Path | None = None) -> None:
+    for attempt in range(4):
+        try:
+            public_git(args)
+            return
+        except subprocess.CalledProcessError:
+            if attempt == 3:
+                raise
+            if clone_path is not None and clone_path.exists():
+                shutil.rmtree(clone_path)
+            sleep(2 ** attempt)
+
+
+def fetch(destination: Path, *, sleep: Callable[[float], None] = time.sleep) -> dict:
     # Never reset, update, clean or replace a pre-existing checkout or path.
     if destination.exists() or destination.is_symlink():
         raise ValueError("Destination already exists; verify it or choose a new empty path")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    public_git(["clone", "--config", "core.autocrlf=false", "--depth", "1", "--single-branch", "--branch",
-                LOCK["branch"], LOCK["repository"], str(destination)])
-    public_git(["-C", str(destination), "fetch", "--depth", "1", "origin", LOCK["revision"]])
-    public_git(["-C", str(destination), "checkout", "--detach", LOCK["revision"]])
+    revision = LOCK["revision"]
+    fetch_args = ["fetch", "--depth", "1", "origin", revision]
+    with tempfile.TemporaryDirectory(prefix=".quenderin-prism-", dir=destination.parent) as staging:
+        source = Path(staging) / "clone"
+        try:
+            retry_public_git(
+                ["clone", "--config", "core.autocrlf=false", "--depth", "1", "--single-branch",
+                 "--branch", LOCK["branch"], LOCK["repository"], str(source)],
+                sleep, clone_path=source,
+            )
+            retry_public_git(["-C", str(source), *fetch_args], sleep)
+        except subprocess.CalledProcessError:
+            source = Path(staging) / "pinned"
+            public_git(["init", str(source)])
+            public_git(["-C", str(source), "config", "--local", "core.autocrlf", "false"])
+            public_git(["-C", str(source), "remote", "add", "origin", LOCK["repository"]])
+            public_git(["-C", str(source), *fetch_args])
+        public_git(["-C", str(source), "checkout", "--detach", revision])
+        if destination.exists() or destination.is_symlink():
+            raise ValueError("Destination already exists; verify it or choose a new empty path")
+        source.rename(destination)
     return apply_source_patch(destination)
 
 
