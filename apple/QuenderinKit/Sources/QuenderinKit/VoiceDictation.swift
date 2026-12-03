@@ -618,9 +618,9 @@ public final class VoiceDictationController: ObservableObject {
             return
         }
 
-        if let provider = specialistLeaseProvider {
+        if case .localModel = route {
             do {
-                specialistLease = try await provider()
+                try await acquireSpecialistLeaseIfNeeded()
             } catch {
                 guard token == attempt else { return }
                 fail(error)
@@ -630,8 +630,8 @@ public final class VoiceDictationController: ObservableObject {
                 await releaseSpeechUse()
                 return
             }
+            beginLocalRuntime()
         }
-        if case .localModel = route { beginLocalRuntime() }
 
         do {
             try await transcriber.prepare(route)
@@ -651,7 +651,18 @@ public final class VoiceDictationController: ObservableObject {
                 fail(error)
                 return
             }
-            if case .localModel = fallback { beginLocalRuntime() }
+            if case .localModel = fallback {
+                do { try await acquireSpecialistLeaseIfNeeded() } catch {
+                    guard token == attempt else {
+                        await releaseSpeechUse()
+                        return
+                    }
+                    await releaseSpeechUse()
+                    fail(error)
+                    return
+                }
+                beginLocalRuntime()
+            }
             do {
                 try await transcriber.prepare(fallback)
             } catch {
@@ -777,6 +788,11 @@ public final class VoiceDictationController: ObservableObject {
 
     // MARK: Private
 
+    private func acquireSpecialistLeaseIfNeeded() async throws {
+        guard specialistLease == nil, let provider = specialistLeaseProvider else { return }
+        specialistLease = try await provider()
+    }
+
     private func beginLocalRuntime() {
         guard !usesLocalRuntime else { return }
         usesLocalRuntime = true
@@ -804,7 +820,10 @@ public final class VoiceDictationController: ObservableObject {
             guard !Task.isCancelled, !(error is CancellationError),
                   let fallback = await resolver.fallback(after: route), token == attempt else { throw error }
             try Task.checkCancellation()
-            if case .localModel = fallback { beginLocalRuntime() }
+            if case .localModel = fallback {
+                try await acquireSpecialistLeaseIfNeeded()
+                beginLocalRuntime()
+            }
             activeRoute = fallback
             routeLabel = fallback.label
             return try await transcriber.transcribe(wavURL: file, route: fallback)
