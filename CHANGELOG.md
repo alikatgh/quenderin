@@ -1,5 +1,46 @@
 # Changelog
 
+## 29 November 2026 — source status
+
+- macOS Local API on `main`: opt-in `127.0.0.1:11435`, Keychain Bearer key,
+  eight-of-16 pre-auth connection cap, JSON grammar, no tools or images.
+  Apple and Android thinking (Off / Show thinking / Hide thinking), context
+  length (Auto, 2K, 4K, 8K) clamped to a window that fits, and plain
+  `quenderin chat` / `quenderin run` with tool execution disabled.
+  [#250](https://github.com/alikatgh/quenderin/pull/250),
+  [#263](https://github.com/alikatgh/quenderin/pull/263),
+  [#265](https://github.com/alikatgh/quenderin/pull/265).
+  [29 November note](https://quenderin.org/blog-local-api-november-2026).
+- Source versions: Apple marketing `0.6.3` (build floor 35) and Android
+  `0.6.3` / versionCode 8 / targetSdk 36. The 24 November release record
+  still lists iOS 0.6.2 and macOS 0.6.1 as Ready for Sale. Play closed
+  testing was 0.2.0 on the 25 November check. No store upload in this note.
+- [#267](https://github.com/alikatgh/quenderin/pull/267) keeps names for
+  user-chosen destinations. No product copy change.
+  [#264](https://github.com/alikatgh/quenderin/pull/264) groups Dependabot
+  updates. CI uses codecov-action 7.1.1, setup-java 6, deploy-pages 5, and
+  setup-python 7
+  ([#202](https://github.com/alikatgh/quenderin/pull/202),
+  [#200](https://github.com/alikatgh/quenderin/pull/200),
+  [#139](https://github.com/alikatgh/quenderin/pull/139),
+  [#138](https://github.com/alikatgh/quenderin/pull/138)).
+- Not on `main`: voice UI
+  [#269](https://github.com/alikatgh/quenderin/pull/269),
+  [#251](https://github.com/alikatgh/quenderin/pull/251),
+  [#253](https://github.com/alikatgh/quenderin/pull/253),
+  [#268](https://github.com/alikatgh/quenderin/pull/268);
+  store-copy refresh
+  [#252](https://github.com/alikatgh/quenderin/pull/252);
+  remaining Local API nits
+  [#266](https://github.com/alikatgh/quenderin/pull/266).
+
+## Unreleased — macOS Local API
+
+- Limit connections awaiting header validation to eight of 16 total. When a spare slot is
+  available, excess clients can receive `503 connection_limit` with `Retry-After: 5`.
+- Store the optional Bearer key in the device-local macOS Keychain. Remove the legacy
+  preference after verifying the migration and keep enforcing the key if migration fails.
+
 ## Unreleased — Kromoss diffusion & Hex native speech integrations (2026-11-22)
 
 - **Native Kromoss image generation (`lodestones/Kromoss`, Apache-2.0):**
