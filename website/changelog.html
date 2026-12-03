@@ -48,6 +48,15 @@
   </ul>
   <p>This is source prepared for review. It is not an App Store or Play upload, and it is not tested full-weight inference. The in-app What's new row links here.</p>
 
+  <h2 id="2026-11-29-source">29 November 2026 &middot; macOS Local API and source fixes</h2>
+  <ul>
+    <li><strong>macOS Local API.</strong> Opt-in loopback server on <code>127.0.0.1:11435</code>, off by default. Bearer key in the Keychain. At most eight of 16 connections may wait on header checks. JSON grammar, no tools or images, installed models only.</li>
+    <li><strong>Chat and CLI.</strong> Thinking is Off, Show thinking, or Hide thinking. Context length is Auto, 2K, 4K, or 8K, clamped to a window that fits. Plain <code>quenderin chat</code> and <code>quenderin run</code> do not execute model-requested tools.</li>
+    <li><strong>Source versions.</strong> Apple marketing version 0.6.3 with build floor 35. Android <code>versionName</code> 0.6.3, <code>versionCode</code> 8, <code>targetSdk</code> 36. The 24 November record still describes iOS 0.6.2 and macOS 0.6.1 as Ready for Sale, and Play closed testing as 0.2.0 on 25 November. No new store upload is claimed here.</li>
+    <li><strong>Maintenance.</strong> User-chosen destination names stay (#267). Dependabot groups Actions and React updates (#264). CI uses codecov-action 7.1.1, setup-java 6, deploy-pages 5, and setup-python 7.</li>
+  </ul>
+  <p>Open voice UI work (#269, #251, #253, #268), the store-copy refresh (#252), and the remaining Local API review notes (#266) are not on <code>main</code>. Host tests are what the merged pull requests report. This is not tested inference. <a href="blog-local-api-november-2026">Read the 29 November note</a>.</p>
+
   <h2 id="2026-11-22-integrations">22 November 2026 &middot; Native Kromoss diffusion &amp; Hex speech source integrations</h2>
   <ul>
     <li><strong>Kromoss 8-step DMD2 image generation (Apache-2.0).</strong> Upgraded <code>native/diffusion</code> C ABI to v2 with <code>lora_path</code>, <code>cfg</code>, <code>flow_shift</code>, and QKV LoRA remapping, wiring <code>kromoss</code> and <code>kromoss-dmd2</code> across Desktop CLI, Apple <code>QuenderinKit</code>, and Android <code>quenderin-core</code> while reusing MOSS encoders.</li>
