@@ -447,7 +447,7 @@ final class VoiceDictationTests: XCTestCase {
     func testQuickTapKeepsRecordingAndNextPressStops() {
         var gesture = VoiceGestureMachine()
         XCTAssertEqual(gesture.press(atMs: 1_000), .start)
-        XCTAssertEqual(gesture.release(atMs: 1_000 + VoiceGestureMachine.defaultHoldThresholdMs - 1), .keep)
+        XCTAssertEqual(gesture.release(atMs: 1_000 + Int64(VoiceGestureMachine.defaultHoldThresholdMs) - 1), .keep)
         XCTAssertTrue(gesture.isRecording)
         XCTAssertTrue(gesture.isHandsFree)
         XCTAssertEqual(gesture.press(atMs: 5_000), .stop)
@@ -458,7 +458,7 @@ final class VoiceDictationTests: XCTestCase {
     func testHeldReleaseStops() {
         var gesture = VoiceGestureMachine()
         XCTAssertEqual(gesture.press(atMs: 2_000), .start)
-        XCTAssertEqual(gesture.release(atMs: 2_000 + VoiceGestureMachine.defaultHoldThresholdMs), .stop)
+        XCTAssertEqual(gesture.release(atMs: 2_000 + Int64(VoiceGestureMachine.defaultHoldThresholdMs)), .stop)
         XCTAssertFalse(gesture.isRecording)
     }
 
