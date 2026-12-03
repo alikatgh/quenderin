@@ -11,8 +11,9 @@ import {
 type Props = Parameters<typeof usePushToTalk>[0];
 
 export function VoiceInputButton(props: Props) {
-    const { state, busy, requesting, start, stop, cancel, cancelGesture } = usePushToTalk(props);
+    const { state, busy, requesting, press, release, toggle, cancel, cancelGesture, handsFree } = usePushToTalk(props);
     const keyHeld = useRef(false);
+    const keyboardToggle = useRef(false);
     const pointer = useRef<number | null>(null);
     const statusId = useId();
 
@@ -28,13 +29,13 @@ export function VoiceInputButton(props: Props) {
             event.preventDefault();
             if (!event.repeat && !keyHeld.current) {
                 keyHeld.current = true;
-                void start();
+                press();
             }
         };
         const keyup = (event: KeyboardEvent) => {
             if (!keyHeld.current || (event.code !== 'KeyM' && !['Shift', 'Control', 'Meta'].includes(event.key))) return;
             keyHeld.current = false;
-            void stop();
+            release();
         };
         const interrupt = () => { keyHeld.current = false; pointer.current = null; cancel(); };
         const visibility = () => { if (document.hidden) interrupt(); };
@@ -49,21 +50,21 @@ export function VoiceInputButton(props: Props) {
             document.removeEventListener('visibilitychange', visibility);
             keyHeld.current = false;
         };
-    }, [props.disabled, start, stop, cancel]);
+    }, [props.disabled, press, release, cancel]);
 
-    const label = `Hold to talk (${PUSH_TO_TALK_SHORTCUT_LABEL})`;
+    const label = `Hold to talk, or tap to keep recording (${PUSH_TO_TALK_SHORTCUT_LABEL})`;
     const elapsed = formatElapsed(state.elapsedSeconds);
     const nearLimit = state.recording && state.elapsedSeconds * 1000 >= WARN_RECORDING_MS;
     const hint = state.error ?? (busy ? 'Transcribing on this computer…'
         : state.recording ? (nearLimit
-            ? 'Almost at the 2-minute limit — release to transcribe.'
+            ? 'Almost at the 2-minute limit — stop to transcribe.'
+            : handsFree ? 'Recording… tap the mic to stop.'
             : 'Recording… release to transcribe.')
         : requesting ? 'Allow microphone access, then hold to talk.'
         : state.permission === 'unsupported' ? 'Microphone recording is unavailable in this browser.'
-        : state.permission === 'prompt' ? 'Hold to talk. Quenderin will ask for microphone access.'
-        : 'Hold to talk. Release to transcribe.');
+        : state.permission === 'prompt' ? 'Hold to talk, or tap to keep recording. Quenderin will ask for microphone access.'
+        : 'Hold to talk, or tap once to record hands-free.');
     const showStatus = state.error || busy || state.recording || requesting || state.permission === 'unsupported';
-    const holdKey = (key: string) => key === ' ' || key === 'Enter';
     const abandonPointer = (event: React.PointerEvent<HTMLButtonElement>) => {
         if (pointer.current !== event.pointerId) return;
         pointer.current = null;
@@ -79,25 +80,39 @@ export function VoiceInputButton(props: Props) {
                     if (event.button !== 0 || pointer.current !== null) return;
                     pointer.current = event.pointerId;
                     event.currentTarget.setPointerCapture?.(event.pointerId);
-                    void start();
+                    press();
                 }}
                 onPointerUp={event => {
                     if (pointer.current !== event.pointerId) return;
                     pointer.current = null;
-                    void stop();
+                    release();
                 }}
                 onPointerCancel={abandonPointer}
                 onLostPointerCapture={abandonPointer}
                 onKeyDown={event => {
-                    if (!holdKey(event.key)) return;
+                    if (event.key !== ' ' && event.key !== 'Enter') return;
                     event.preventDefault();
-                    if (!event.repeat) void start();
+                    if (event.repeat) return;
+                    // Native activation also fires a detail-0 click; keep this from toggling twice.
+                    keyboardToggle.current = true;
+                    toggle();
                 }}
-                onKeyUp={event => { if (holdKey(event.key)) { event.preventDefault(); void stop(); } }}
+                onKeyUp={event => {
+                    if (event.key !== ' ' && event.key !== 'Enter') return;
+                    // The browser's synthesized click (if any) runs before this timer.
+                    window.setTimeout(() => { keyboardToggle.current = false; }, 0);
+                }}
                 onBlur={() => { if (pointer.current === null && !keyHeld.current) cancelGesture(); }}
                 onClick={event => {
-                    // A synthesized activation from assistive technology can use press-again-to-stop.
-                    if (event.detail === 0) void (state.recording ? stop() : start());
+                    // Native Enter/Space activate the button with detail 0, as does VoiceOver or a
+                    // screen reader. Those are toggles; pointer clicks (detail 1) are handled by the
+                    // press/release pair above so a held click stays push-to-talk.
+                    if (event.detail !== 0) return;
+                    if (keyboardToggle.current) {
+                        keyboardToggle.current = false;
+                        return;
+                    }
+                    toggle();
                 }}
                 className={`touch-none rounded-lg p-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-qteal-500 disabled:opacity-50 ${state.recording ? 'bg-red-600 text-white' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}>
                 {busy ? <Loader2 aria-hidden="true" className="size-[18px] motion-safe:animate-spin" />

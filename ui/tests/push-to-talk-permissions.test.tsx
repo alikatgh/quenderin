@@ -96,6 +96,7 @@ describe('chat push-to-talk with mocked microphone and local speech API', () => 
         fireEvent.keyDown(window, chord);
         await waitFor(() => expect(mic.getAttribute('aria-pressed')).toBe('true'));
         expect(transcribe).not.toHaveBeenCalled();
+        await new Promise(resolve => setTimeout(resolve, 310));
         fireEvent.keyUp(window, chord);
 
         await waitFor(() => expect(transcribe).toHaveBeenCalledTimes(1));

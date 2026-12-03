@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Mic } from 'lucide-react';
 import { Model } from '../../vendor/handy/components/onboarding/screens/Model.js';
 import type { SpeechSetup } from '../../lib/speech/useSpeechSetup.js';
+import {
+    clearTranscriptHistory, setTranscriptHistoryEnabled, useTranscriptHistory,
+} from '../../lib/speech/useTranscriptHistory.js';
 
 export function VoiceSettingsSection({ speech, focusVoice }: { speech: SpeechSetup; focusVoice?: boolean }) {
     const heading = useRef<HTMLHeadingElement>(null);
@@ -9,8 +12,22 @@ export function VoiceSettingsSection({ speech, focusVoice }: { speech: SpeechSet
         if (focusVoice) heading.current?.focus();
     }, [focusVoice]);
     const [error, setError] = useState<string | null>(null);
+    const [historyNotice, setHistoryNotice] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const { catalog, downloads, settings } = speech;
+    const history = useTranscriptHistory();
+    const lastTranscript = history.entries[0]?.text ?? null;
+
+    async function copyLastTranscript() {
+        if (!lastTranscript) return;
+        setHistoryNotice(null);
+        try {
+            await navigator.clipboard.writeText(lastTranscript);
+            setHistoryNotice('Copied the last transcript.');
+        } catch {
+            setHistoryNotice('Could not copy. Select the text from the field and copy it.');
+        }
+    }
 
     async function toggle(key: 'voiceEnabled' | 'autoSend', value: boolean) {
         setSaving(true);
@@ -50,6 +67,53 @@ export function VoiceSettingsSection({ speech, focusVoice }: { speech: SpeechSet
                 <p role="alert" className="text-sm text-red-700 dark:text-red-300">{speech.loadError}</p>
                 <button type="button" className="mt-2 rounded border px-2 py-1 text-sm" onClick={() => void speech.load()}>Retry loading voice models</button>
             </div> : <p role="status" className="text-sm">Loading voice models…</p>}
+            <div className="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 className="text-sm font-medium">Recent transcripts</h3>
+                        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                            {history.enabled
+                                ? `${history.entries.length} kept on this device · newest first · up to 20.`
+                                : 'History is off. Dictation still works; transcripts are not kept.'}
+                        </p>
+                    </div>
+                    <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={history.enabled}
+                            onChange={event => {
+                                setTranscriptHistoryEnabled(event.target.checked);
+                                setHistoryNotice(event.target.checked ? null : 'History turned off.');
+                            }}
+                            className="accent-qteal-600" /> Keep history
+                    </label>
+                </div>
+                {historyNotice && <p role="status" className="text-xs text-zinc-700 dark:text-zinc-300">{historyNotice}</p>}
+                <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={!lastTranscript}
+                        onClick={() => void copyLastTranscript()}
+                        className="rounded border border-zinc-300 px-2 py-1 text-sm disabled:opacity-50 dark:border-zinc-700">
+                        Copy last transcript
+                    </button>
+                    <button type="button" disabled={history.entries.length === 0}
+                        onClick={() => {
+                            clearTranscriptHistory();
+                            setHistoryNotice('Transcript history cleared.');
+                        }}
+                        className="rounded border border-zinc-300 px-2 py-1 text-sm disabled:opacity-50 dark:border-zinc-700">
+                        Clear history
+                    </button>
+                </div>
+            </div>
+            <div className="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+                <h3 className="text-sm font-medium">Speech model memory</h3>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    Desktop starts the local speech engine for each recording and releases it when transcription
+                    finishes, so no speech model stays resident between recordings.
+                </p>
+                <button type="button" disabled title="Nothing is loaded"
+                    className="rounded border border-zinc-300 px-2 py-1 text-sm disabled:opacity-50 dark:border-zinc-700">
+                    Unload model
+                </button>
+            </div>
             {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
             <details className="text-xs text-zinc-600 dark:text-zinc-400">
                 <summary className="cursor-pointer">Voice credits and licenses</summary>

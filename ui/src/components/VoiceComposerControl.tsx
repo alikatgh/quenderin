@@ -1,6 +1,7 @@
 import { Mic } from 'lucide-react';
 import { VoiceInputButton } from './VoiceInputButton.js';
 import { speechApi } from '../lib/speech/api.js';
+import { recordTranscript } from '../lib/speech/useTranscriptHistory.js';
 import type { SpeechTranscriptionResponse } from '../lib/speech/types.js';
 
 export interface VoiceComposerOptions {
@@ -24,7 +25,10 @@ export function VoiceComposerControl({ voice, disabled, onTranscript }: {
             <span className="hidden text-xs font-medium sm:inline">Set up voice</span>
         </button>;
     }
-    return <VoiceInputButton key={modelId} disabled={disabled || voice.blocked} onTranscript={onTranscript}
+    return <VoiceInputButton key={modelId} disabled={disabled || voice.blocked} onTranscript={result => {
+        if (result.text.trim()) recordTranscript(result.text);
+        onTranscript(result);
+    }}
         transcribe={(wav, signal) => speechApi.transcribe(wav, { modelId, signal })} />;
 }
 
