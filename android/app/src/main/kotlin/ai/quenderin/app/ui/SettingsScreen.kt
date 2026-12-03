@@ -62,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -101,6 +102,10 @@ fun SettingsScreen(
     suspendForSpecialist: () -> ai.quenderin.core.SpecialistInferenceLease = { error("The app has not supplied exclusive specialist engine coordination.") },
 ) {
     val context = LocalContext.current
+    SideEffect {
+        ai.quenderin.app.voice.SpeechModelRuntime.leaseProvider = suspendForSpecialist
+        ai.quenderin.app.voice.SpeechModelRuntime.configure(context)
+    }
     val scope = rememberCoroutineScope()
     val hyMemory = remember { HyMemoryController(context, HyMemoryNativeInferencePort(context.applicationInfo.nativeLibraryDir) { HyMemoryController.availableMemoryBytes(context) }, suspendForSpecialist) }
     val step5 = remember { Step5Controller() }

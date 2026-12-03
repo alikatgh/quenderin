@@ -151,6 +151,63 @@ object VoiceSpeechModels {
     }
 }
 
+// ── Hybrid hold/tap gesture ─────────────────────────────────────────────────────
+
+enum class VoiceGestureAction { START, STOP, KEEP, NONE, CANCEL }
+
+/**
+ * Press starts recording. A release before [holdThresholdMs] continues in tap-to-stop mode;
+ * a longer hold stops on release. Assistive activation (TalkBack click) always toggles.
+ * Mirrors the desktop `DictationGesture` and Apple `VoiceGestureMachine`.
+ */
+class VoiceGesture(val holdThresholdMs: Long = DEFAULT_HOLD_THRESHOLD_MS) {
+    enum class State { IDLE, ARMED, TOGGLED }
+
+    var state: State = State.IDLE
+        private set
+    private var pressedAt: Long? = null
+
+    init { require(holdThresholdMs >= 0) { "The hold threshold must not be negative." } }
+
+    val isRecording: Boolean get() = state != State.IDLE
+    val isHandsFree: Boolean get() = state == State.TOGGLED
+
+    fun press(nowMillis: Long): VoiceGestureAction = when (state) {
+        State.TOGGLED -> { reset(); VoiceGestureAction.STOP }
+        State.ARMED -> VoiceGestureAction.NONE
+        State.IDLE -> { state = State.ARMED; pressedAt = nowMillis; VoiceGestureAction.START }
+    }
+
+    fun release(nowMillis: Long): VoiceGestureAction {
+        val pressed = pressedAt ?: return VoiceGestureAction.NONE
+        if (state != State.ARMED) return VoiceGestureAction.NONE
+        val held = nowMillis - pressed >= holdThresholdMs
+        pressedAt = null
+        return if (held) { state = State.IDLE; VoiceGestureAction.STOP }
+        else { state = State.TOGGLED; VoiceGestureAction.KEEP }
+    }
+
+    fun toggle(): VoiceGestureAction {
+        if (state == State.IDLE) { state = State.TOGGLED; return VoiceGestureAction.START }
+        reset()
+        return VoiceGestureAction.STOP
+    }
+
+    /** A permission prompt opened before capture began: continue in tap-to-stop mode. */
+    fun permissionDeferred(): VoiceGestureAction {
+        if (state != State.ARMED) return VoiceGestureAction.NONE
+        pressedAt = null
+        state = State.TOGGLED
+        return VoiceGestureAction.KEEP
+    }
+
+    fun cancel(): VoiceGestureAction { reset(); return VoiceGestureAction.CANCEL }
+
+    fun reset() { state = State.IDLE; pressedAt = null }
+
+    companion object { const val DEFAULT_HOLD_THRESHOLD_MS = 300L }
+}
+
 // ── Timing, copy, draft, WAV ────────────────────────────────────────────────────
 
 object VoiceTiming {

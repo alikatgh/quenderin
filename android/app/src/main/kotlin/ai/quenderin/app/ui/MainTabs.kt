@@ -298,6 +298,7 @@ private fun ChatTab(
             modelPreparationMessage = modelPreparationMessage,
             captureLocalTurnIntent = captureLocalTurnIntent,
             prepareAutomaticTurn = prepareAutomaticTurn,
+            suspendForSpecialist = engine::suspendForSpecialist,
         )
     } else {
         ConversationListScreen(
