@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -386,6 +392,12 @@ fun VoiceComposerButton(
             .alpha(if (enabled) 1f else 0.45f)
             .clip(CircleShape)
             .background(if (recording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.surfaceVariant)
+            .then(if (enabled) Modifier.focusable().onKeyEvent { event ->
+                if ((event.key == Key.Enter || event.key == Key.Spacebar) && event.type == KeyEventType.KeyUp) {
+                    toggleRecording()
+                    true
+                } else false
+            } else Modifier)
             .then(if (enabled) Modifier.pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     when (gesture.press(SystemClock.elapsedRealtime())) {
