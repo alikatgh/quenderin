@@ -93,6 +93,92 @@ public enum VoiceDictationCopy {
     }
 }
 
+// MARK: - Hybrid hold/tap gesture
+
+/// What the composer should do with the recorder after a gesture event. Mirrors the
+/// desktop `DictationGesture` and Android `VoiceGesture` so all clients share one rule.
+public enum VoiceGestureAction: Equatable, Sendable {
+    case start, stop, keep, none, cancel
+}
+
+/// Press starts recording. A release before the hold threshold continues in tap-to-stop
+/// mode; a longer hold stops on release. Assistive activation always toggles.
+public struct VoiceGestureMachine: Equatable, Sendable {
+    public enum State: Equatable, Sendable {
+        case idle, armed, toggled
+    }
+
+    /// Handy's default `hold_threshold_ms`.
+    public static let defaultHoldThresholdMs = 300
+
+    public let holdThresholdMs: Int
+    public private(set) var state: State = .idle
+    private var pressedAtMs: Int64?
+
+    public init(holdThresholdMs: Int = VoiceGestureMachine.defaultHoldThresholdMs) {
+        self.holdThresholdMs = max(0, holdThresholdMs)
+    }
+
+    public var isRecording: Bool { state != .idle }
+    public var isHandsFree: Bool { state == .toggled }
+
+    public mutating func press(atMs now: Int64) -> VoiceGestureAction {
+        switch state {
+        case .toggled:
+            reset()
+            return .stop
+        case .armed:
+            return .none
+        case .idle:
+            state = .armed
+            pressedAtMs = now
+            return .start
+        }
+    }
+
+    public mutating func release(atMs now: Int64) -> VoiceGestureAction {
+        guard state == .armed, let pressed = pressedAtMs else { return .none }
+        let held = now - pressed >= Int64(holdThresholdMs)
+        pressedAtMs = nil
+        if held {
+            state = .idle
+            return .stop
+        }
+        state = .toggled
+        return .keep
+    }
+
+    /// VoiceOver activation, or Return/Space on the focused control.
+    public mutating func toggle() -> VoiceGestureAction {
+        guard state != .idle else {
+            state = .toggled
+            return .start
+        }
+        reset()
+        return .stop
+    }
+
+    /// A permission prompt opened before capture began; the existing Android behaviour
+    /// continues in tap-to-stop mode when the grant arrives.
+    public mutating func permissionDeferred() -> VoiceGestureAction {
+        guard state == .armed else { return .none }
+        pressedAtMs = nil
+        state = .toggled
+        return .keep
+    }
+
+    @discardableResult
+    public mutating func cancel() -> VoiceGestureAction {
+        reset()
+        return .cancel
+    }
+
+    public mutating func reset() {
+        state = .idle
+        pressedAtMs = nil
+    }
+}
+
 // MARK: - Draft append (parity with the desktop's appendTranscript)
 
 public enum VoiceDraft {
@@ -453,6 +539,11 @@ public final class VoiceDictationController: ObservableObject {
     private let resolver: any VoiceRouteResolving
     private let transcriber: any VoiceTranscribing
     private let fileManager: FileManager
+    /// Supplied by ChatView. Loading the local speech model goes through the same exclusive
+    /// lease as the chat LLM, so dictation never fights a generation for memory.
+    public var specialistLeaseProvider: (@Sendable () async throws -> SpecialistInferenceLease)?
+    private var specialistLease: SpecialistInferenceLease?
+    private var usesLocalRuntime = false
     private var activeRoute: VoiceTranscriptionRoute?
     private var activeFile: URL?
     private var startedAt: ContinuousClock.Instant?
@@ -527,27 +618,57 @@ public final class VoiceDictationController: ObservableObject {
             return
         }
 
-        do {
-            try await transcriber.prepare(route)
-        } catch {
-            guard token == attempt else { return }
-            let fallback = await resolver.fallback(after: route)
-            guard token == attempt else { return }
-            guard let fallback else {
-                if case .appleSpeech = route { needsSpeechModel = true }
-                fail(error)
-                return
-            }
+        if let provider = specialistLeaseProvider {
             do {
-                try await transcriber.prepare(fallback)
+                specialistLease = try await provider()
             } catch {
                 guard token == attempt else { return }
                 fail(error)
                 return
             }
+            guard token == attempt else {
+                await releaseSpeechUse()
+                return
+            }
+        }
+        if case .localModel = route { beginLocalRuntime() }
+
+        do {
+            try await transcriber.prepare(route)
+        } catch {
+            guard token == attempt else {
+                await releaseSpeechUse()
+                return
+            }
+            let fallback = await resolver.fallback(after: route)
+            guard token == attempt else {
+                await releaseSpeechUse()
+                return
+            }
+            guard let fallback else {
+                if case .appleSpeech = route { needsSpeechModel = true }
+                await releaseSpeechUse()
+                fail(error)
+                return
+            }
+            if case .localModel = fallback { beginLocalRuntime() }
+            do {
+                try await transcriber.prepare(fallback)
+            } catch {
+                guard token == attempt else {
+                    await releaseSpeechUse()
+                    return
+                }
+                await releaseSpeechUse()
+                fail(error)
+                return
+            }
             route = fallback
         }
-        guard token == attempt else { return }
+        guard token == attempt else {
+            await releaseSpeechUse()
+            return
+        }
         activeRoute = route
         routeLabel = route.label
         do {
@@ -557,6 +678,7 @@ public final class VoiceDictationController: ObservableObject {
             phase = .recording
             startTicker(onAutoStop: onAutoStop)
         } catch {
+            await releaseSpeechUse()
             fail(error)
         }
     }
@@ -595,20 +717,24 @@ public final class VoiceDictationController: ObservableObject {
             let raw = try await work.value
             guard token == attempt else {
                 removeFile(file)
+                await releaseSpeechUse()
                 return nil
             }
             removeFile(file)
             let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else {
+                await releaseSpeechUse()
                 phase = .idle
                 lastError = VoiceDictationCopy.noSpeech
                 return nil
             }
+            await releaseSpeechUse()
             phase = .idle
             lastError = nil
             return text
         } catch {
             guard token == attempt else { return nil }
+            await releaseSpeechUse()
             if error is CancellationError || (error as? VoiceDictationError) == .cancelled {
                 cancel()
                 return nil
@@ -621,6 +747,13 @@ public final class VoiceDictationController: ObservableObject {
 
     public func cancel() {
         attempt += 1
+        if usesLocalRuntime {
+            SpeechModelRuntime.shared.endUse()
+            usesLocalRuntime = false
+        }
+        let lease = specialistLease
+        specialistLease = nil
+        if let lease { Task { try? await lease.resume() } }
         stopTicker()
         transcription?.cancel()
         transcription = nil
@@ -644,6 +777,23 @@ public final class VoiceDictationController: ObservableObject {
 
     // MARK: Private
 
+    private func beginLocalRuntime() {
+        guard !usesLocalRuntime else { return }
+        usesLocalRuntime = true
+        SpeechModelRuntime.shared.beginUse()
+    }
+
+    private func releaseSpeechUse() async {
+        if usesLocalRuntime {
+            SpeechModelRuntime.shared.endUse()
+            usesLocalRuntime = false
+        }
+        if let lease = specialistLease {
+            specialistLease = nil
+            try? await lease.resume()
+        }
+    }
+
     private func transcribe(file: URL, route: VoiceTranscriptionRoute, token: Int) async throws -> String {
         try Task.checkCancellation()
         do {
@@ -654,6 +804,7 @@ public final class VoiceDictationController: ObservableObject {
             guard !Task.isCancelled, !(error is CancellationError),
                   let fallback = await resolver.fallback(after: route), token == attempt else { throw error }
             try Task.checkCancellation()
+            if case .localModel = fallback { beginLocalRuntime() }
             activeRoute = fallback
             routeLabel = fallback.label
             return try await transcriber.transcribe(wavURL: file, route: fallback)

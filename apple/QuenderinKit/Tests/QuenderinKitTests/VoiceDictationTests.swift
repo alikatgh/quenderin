@@ -380,6 +380,132 @@ final class VoiceDictationTests: XCTestCase {
         XCTAssertEqual(controller.lastError, VoiceDictationCopy.noMicrophone)
     }
 
+    // MARK: Hybrid gesture
+
+    @MainActor
+    func testQuickTapKeepsRecordingAndNextPressStops() {
+        var gesture = VoiceGestureMachine()
+        XCTAssertEqual(gesture.press(atMs: 1_000), .start)
+        XCTAssertEqual(gesture.release(atMs: 1_000 + VoiceGestureMachine.defaultHoldThresholdMs - 1), .keep)
+        XCTAssertTrue(gesture.isRecording)
+        XCTAssertTrue(gesture.isHandsFree)
+        XCTAssertEqual(gesture.press(atMs: 5_000), .stop)
+        XCTAssertFalse(gesture.isRecording)
+    }
+
+    @MainActor
+    func testHeldReleaseStops() {
+        var gesture = VoiceGestureMachine()
+        XCTAssertEqual(gesture.press(atMs: 2_000), .start)
+        XCTAssertEqual(gesture.release(atMs: 2_000 + VoiceGestureMachine.defaultHoldThresholdMs), .stop)
+        XCTAssertFalse(gesture.isRecording)
+    }
+
+    @MainActor
+    func testGestureThresholdIsConfigurable() {
+        var gesture = VoiceGestureMachine(holdThresholdMs: 80)
+        XCTAssertEqual(gesture.press(atMs: 0), .start)
+        XCTAssertEqual(gesture.release(atMs: 79), .keep)
+        gesture.reset()
+        XCTAssertEqual(gesture.press(atMs: 0), .start)
+        XCTAssertEqual(gesture.release(atMs: 80), .stop)
+    }
+
+    @MainActor
+    func testAssistiveActivationToggles() {
+        var gesture = VoiceGestureMachine()
+        XCTAssertEqual(gesture.toggle(), .start)
+        XCTAssertTrue(gesture.isHandsFree)
+        XCTAssertEqual(gesture.toggle(), .stop)
+        XCTAssertFalse(gesture.isRecording)
+        XCTAssertEqual(gesture.cancel(), .cancel)
+    }
+
+    @MainActor
+    func testPermissionDeferralContinuesInTapToStopModeAndIgnoresTheRelease() {
+        var gesture = VoiceGestureMachine()
+        _ = gesture.press(atMs: 0)
+        XCTAssertEqual(gesture.permissionDeferred(), .keep)
+        XCTAssertEqual(gesture.release(atMs: 10), .none)
+        XCTAssertTrue(gesture.isRecording)
+        XCTAssertEqual(gesture.toggle(), .stop)
+    }
+
+    @MainActor
+    func testQuickReleaseBeforeCaptureKeepsRecordingButHeldReleaseDoesNot() {
+        var gesture = VoiceGestureMachine()
+        _ = gesture.press(atMs: 0)
+        XCTAssertEqual(gesture.release(atMs: 40), .keep)
+        XCTAssertTrue(gesture.isRecording)
+
+        gesture.reset()
+        _ = gesture.press(atMs: 0)
+        XCTAssertEqual(gesture.release(atMs: 500), .stop)
+        XCTAssertFalse(gesture.isRecording)
+    }
+
+    // MARK: Speech model idle unload
+
+    @MainActor
+    func testIdleTimerUnloadsAfterTheSelectedTimeout() {
+        var state = SpeechModelLifecycleState(timeout: .twoMinutes)
+        XCTAssertEqual(state.beginUse(now: 0), .needsLoad)
+        XCTAssertEqual(state.endUse(now: 10), .scheduled(120))
+        XCTAssertEqual(state.timerFired(now: 129), .none)
+        XCTAssertTrue(state.isLoaded)
+        XCTAssertEqual(state.timerFired(now: 130), .unloaded)
+        XCTAssertFalse(state.isLoaded)
+    }
+
+    @MainActor
+    func testNewDictationResetsTheIdleTimer() {
+        var state = SpeechModelLifecycleState(timeout: .fiveMinutes)
+        _ = state.beginUse(now: 0)
+        _ = state.endUse(now: 1)
+        _ = state.beginUse(now: 100)
+        XCTAssertEqual(state.endUse(now: 101), .scheduled(300))
+        XCTAssertEqual(state.timerFired(now: 400), .none)
+        XCTAssertEqual(state.timerFired(now: 401), .unloaded)
+    }
+
+    @MainActor
+    func testUnloadIsDeferredWhileATranscriptionIsInUse() {
+        var state = SpeechModelLifecycleState(timeout: .fiveMinutes)
+        _ = state.beginUse(now: 0)
+        XCTAssertEqual(state.unloadNow(), .deferred)
+        XCTAssertTrue(state.isLoaded)
+        XCTAssertEqual(state.endUse(now: 1), .unloaded)
+        XCTAssertFalse(state.isLoaded)
+    }
+
+    @MainActor
+    func testImmediatelyUnloadsAtTheEndOfUse() {
+        var state = SpeechModelLifecycleState(timeout: .immediately)
+        _ = state.beginUse(now: 0)
+        XCTAssertEqual(state.endUse(now: 1), .unloaded)
+        XCTAssertFalse(state.isLoaded)
+    }
+
+    @MainActor
+    func testNeverKeepsTheModelLoaded() {
+        var state = SpeechModelLifecycleState(timeout: .never)
+        _ = state.beginUse(now: 0)
+        XCTAssertEqual(state.endUse(now: 1), .none)
+        XCTAssertTrue(state.isLoaded)
+        XCTAssertEqual(state.timerFired(now: 10_000), .none)
+    }
+
+    @MainActor
+    func testIdleTimerThatFiresDuringUseDefersUntilTheEnd() {
+        var state = SpeechModelLifecycleState(timeout: .twoMinutes)
+        _ = state.beginUse(now: 0)
+        _ = state.endUse(now: 1)
+        _ = state.beginUse(now: 50)
+        XCTAssertEqual(state.timerFired(now: 200), .none)
+        XCTAssertTrue(state.pendingUnload)
+        XCTAssertEqual(state.endUse(now: 201), .unloaded)
+    }
+
     // MARK: Catalog and routing
 
     @MainActor
