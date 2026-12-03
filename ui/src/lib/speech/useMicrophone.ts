@@ -186,7 +186,8 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
 
     const start = useCallback(async (fromGesture = false) => {
         if (capture.current || latest.current.disabled || !supported()) {
-            if (!fromGesture) gesture.reset();
+            gesture.reset();
+            setHandsFree(false);
             return;
         }
         if (!fromGesture && !gesture.recording) gesture.press(performance.now());

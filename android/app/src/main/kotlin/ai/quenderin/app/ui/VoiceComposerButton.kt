@@ -73,6 +73,7 @@ import ai.quenderin.app.voice.VoiceRecorder
 import ai.quenderin.core.InstalledSpeechModel
 import ai.quenderin.core.NativeSpeechBridge
 import ai.quenderin.core.NativeSpeechEngine
+import ai.quenderin.core.SpecialistInferenceLease
 import ai.quenderin.core.SpeechTranscriptionRequest
 import ai.quenderin.core.VoiceGesture
 import ai.quenderin.core.VoiceGestureAction
@@ -151,11 +152,14 @@ fun VoiceComposerButton(
         task = scope.launch {
             // Loading the local speech model goes through the chat model's exclusive lease so
             // the two never fight for memory. The lease is restored when this dictation ends.
-            val lease = withContext(Dispatchers.IO) {
-                runCatching { SpeechModelRuntime.leaseProvider?.invoke() }.getOrNull()
-            }
-            SpeechModelRuntime.beginUse()
+            var lease: SpecialistInferenceLease? = null
+            var usedRuntime = false
             try {
+                withContext(Dispatchers.IO) {
+                    lease = runCatching { SpeechModelRuntime.leaseProvider?.invoke() }.getOrNull()
+                }
+                SpeechModelRuntime.beginUse()
+                usedRuntime = true
                 val pcm = try {
                     withContext(Dispatchers.IO) { recording.stop() }
                 } catch (error: CancellationException) {
@@ -189,8 +193,11 @@ fun VoiceComposerButton(
                 phase = VoicePhase.FAILED
                 error = cause.localizedMessage ?: context.getString(R.string.voice_transcription_failed)
             } finally {
-                SpeechModelRuntime.endUse()
-                withContext(NonCancellable + Dispatchers.IO) { runCatching { lease?.resume() } }
+                if (usedRuntime) SpeechModelRuntime.endUse()
+                val acquired = lease
+                if (acquired != null) {
+                    withContext(NonCancellable + Dispatchers.IO) { runCatching { acquired.resume() } }
+                }
                 if (capture === recording) capture = null
                 if (speechEngine === engine) speechEngine = null
             }
@@ -412,7 +419,7 @@ fun VoiceComposerButton(
                             stopRecording()
                         }
                         handsFree = gesture.isHandsFree
-                    } else {
+                    } else if (gesture.isRecording && phase != VoicePhase.PERMISSION) {
                         // Dragged away or interrupted: abandon the attempt, never the transcript.
                         gesture.cancel()
                         handsFree = false

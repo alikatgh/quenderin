@@ -69,7 +69,7 @@ object SpeechModelRuntime {
         when (event) {
             SpeechLifecycleEvent.SCHEDULED -> schedule()
             SpeechLifecycleEvent.UNLOADED -> cancelTimer()
-            else -> Unit
+            else -> if (timeout == SpeechUnloadTimeout.NEVER) cancelTimer()
         }
     }
 

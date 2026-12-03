@@ -59,7 +59,7 @@ contextBridge.exposeInMainWorld('quenderinVision', vision);
 // validates the sender and length before retaining anything.
 contextBridge.exposeInMainWorld('quenderinVoice', {
     setLastTranscript: (text: unknown) => {
-        if (typeof text !== 'string' || text.length > 20_000) return;
+        if (typeof text !== 'string' || text.length > 20_000 || text.includes('\0')) return;
         ipcRenderer.send('quenderin:voice:last-transcript', text);
     },
     setHistoryEnabled: (enabled: unknown) => {

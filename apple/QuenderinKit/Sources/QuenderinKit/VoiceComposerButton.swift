@@ -1,6 +1,6 @@
 #if canImport(SwiftUI)
 import SwiftUI
-#if canImport(AppKit)
+#if os(macOS)
 import AppKit
 #elseif canImport(UIKit)
 import UIKit
@@ -38,8 +38,10 @@ struct VoiceComposerMic: View {
                     // A cancelled gesture resets GestureState without calling onEnded.
                     if pressing && !holding {
                         pressing = false
-                        gesture.cancel()
-                        voice.cancel()
+                        if gesture.isRecording {
+                            gesture.cancel()
+                            voice.cancel()
+                        }
                     }
                 }
             }
@@ -131,7 +133,7 @@ struct VoiceComposerMic: View {
             // A push-to-talk release can land before the microphone permission or model
             // preparation finishes. Do not keep a capture the user already ended.
             if !gesture.isRecording {
-                voice.cancel()
+                if voice.phase.isRecording || voice.phase.isBusy { voice.cancel() }
             } else if !voice.phase.isRecording && !voice.phase.isBusy {
                 gesture.reset()
             }
@@ -372,11 +374,21 @@ struct VoiceSetupSheet: View {
 
     private func voidUnload() {
         Task {
+            guard modelRuntime.inUse == 0 else {
+                _ = modelRuntime.unloadNow()
+                return
+            }
             // Chat inference is the only other model owner; unload through the same lease.
-            var lease: SpecialistInferenceLease?
-            if let provider = modelRuntime.leaseProvider { lease = try? await provider() }
+            let lease: SpecialistInferenceLease?
+            if let provider = modelRuntime.leaseProvider {
+                lease = try? await provider()
+            } else {
+                lease = nil
+            }
             _ = modelRuntime.unloadNow()
-            if let lease { try? await lease.resume() }
+            if let lease {
+                await Task.detached { try? await lease.resume() }.value
+            }
         }
     }
 
@@ -420,7 +432,7 @@ struct VoiceSetupSheet: View {
 
     private func copyLastTranscript() {
         guard let text = transcripts.lastText else { return }
-        #if canImport(AppKit)
+        #if os(macOS)
         NSPasteboard.general.clearContents()
         _ = NSPasteboard.general.setString(text, forType: .string)
         #elseif canImport(UIKit)

@@ -164,6 +164,20 @@ describe('push-to-talk capture', () => {
         expect(transcribe).not.toHaveBeenCalled();
     });
 
+    it('keeps hands-free recording after a quick tap when the mic button blurs, and stops on the next press', async () => {
+        const transcribe = vi.fn(async () => ({ text: 'Hands free', autoSend: false }));
+        const insert = vi.fn();
+        render(<VoiceInputButton transcribe={transcribe} onTranscript={insert} />);
+        pointerDown();
+        await waitFor(() => expect(button().getAttribute('aria-pressed')).toBe('true'));
+        pointerUp();
+        fireEvent.blur(button());
+        expect(button().getAttribute('aria-pressed')).toBe('true');
+        expect(transcribe).not.toHaveBeenCalled();
+        pointerDown();
+        await waitFor(() => expect(insert).toHaveBeenCalledWith({ text: 'Hands free', autoSend: false }));
+    });
+
     it('indicates in-flight transcription and shows the local error on failure', async () => {
         let reject: (error: Error) => void;
         const transcribe = vi.fn(() => new Promise<never>((_resolve, fail) => { reject = fail; }));

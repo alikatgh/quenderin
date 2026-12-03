@@ -380,6 +380,67 @@ final class VoiceDictationTests: XCTestCase {
         XCTAssertEqual(controller.lastError, VoiceDictationCopy.noMicrophone)
     }
 
+    private actor LeaseCounter {
+        var acquisitions = 0
+        var resumptions = 0
+        func acquired() { acquisitions += 1 }
+        func resumed() { resumptions += 1 }
+        func counts() -> [Int] { [acquisitions, resumptions] }
+    }
+
+    @MainActor
+    func testSpecialistLeaseIsTakenOnlyDuringLocalTranscriptionAndAlwaysResumed() async {
+        let counter = LeaseCounter()
+        let file = directory.appendingPathComponent("dictation.wav")
+        let capture = FakeCapture(url: file)
+        let resolver = FakeResolver()
+        resolver.route = .localModel(speechModel(), directory: directory)
+        let transcriber = FakeTranscriber()
+        transcriber.result = "local words"
+        let controller = makeController(capture: capture, resolver: resolver, transcriber: transcriber)
+        controller.specialistLeaseProvider = {
+            await counter.acquired()
+            return SpecialistInferenceLease { await counter.resumed() }
+        }
+
+        await controller.begin()
+        var counts = await counter.counts()
+        XCTAssertEqual(counts, [0, 0])
+
+        let text = await controller.finish()
+        XCTAssertEqual(text, "local words")
+        counts = await counter.counts()
+        XCTAssertEqual(counts, [1, 1])
+
+        transcriber.failure = VoiceDictationError.transcriptionFailed("boom")
+        await controller.begin()
+        let failed = await controller.finish()
+        XCTAssertNil(failed)
+        counts = await counter.counts()
+        XCTAssertEqual(counts, [2, 2])
+        _ = SpeechModelRuntime.shared.unloadNow()
+    }
+
+    @MainActor
+    func testAppleSpeechNeverAcquiresSpecialistLease() async {
+        let counter = LeaseCounter()
+        let file = directory.appendingPathComponent("dictation.wav")
+        let capture = FakeCapture(url: file)
+        let resolver = FakeResolver()
+        resolver.route = .appleSpeech(language: "en")
+        let controller = makeController(capture: capture, resolver: resolver, transcriber: FakeTranscriber())
+        controller.specialistLeaseProvider = {
+            await counter.acquired()
+            return SpecialistInferenceLease { await counter.resumed() }
+        }
+
+        await controller.begin()
+        let text = await controller.finish()
+        XCTAssertEqual(text, "hello")
+        let counts = await counter.counts()
+        XCTAssertEqual(counts, [0, 0])
+    }
+
     // MARK: Hybrid gesture
 
     @MainActor

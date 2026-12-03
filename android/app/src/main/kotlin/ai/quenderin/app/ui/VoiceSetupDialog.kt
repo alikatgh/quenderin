@@ -7,6 +7,7 @@ import ai.quenderin.app.voice.TranscriptHistoryStore
 import ai.quenderin.app.voice.speechCatalog
 import ai.quenderin.core.InstalledSpeechModel
 import ai.quenderin.core.NativeSpeechBridge
+import ai.quenderin.core.SpecialistInferenceLease
 import ai.quenderin.core.SpeechModel
 import ai.quenderin.core.SpeechUnloadTimeout
 import ai.quenderin.core.VoiceSpeechModels
@@ -47,6 +48,7 @@ import ai.quenderin.app.ModelDownloadWorker
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -233,14 +235,19 @@ internal fun VoiceSetupDialog(setup: VoiceModelSetup, onDismiss: () -> Unit) {
                     enabled = SpeechModelRuntime.state.loaded,
                     onClick = {
                         scope.launch {
-                            val lease = if (SpeechModelRuntime.state.inUse == 0) {
-                                withContext(Dispatchers.IO) {
-                                    runCatching { SpeechModelRuntime.leaseProvider?.invoke() }.getOrNull()
+                            var lease: SpecialistInferenceLease? = null
+                            try {
+                                if (SpeechModelRuntime.state.inUse == 0) {
+                                    withContext(Dispatchers.IO) {
+                                        lease = runCatching { SpeechModelRuntime.leaseProvider?.invoke() }.getOrNull()
+                                    }
                                 }
-                            } else null
-                            SpeechModelRuntime.unloadNow()
-                            if (lease != null) {
-                                withContext(Dispatchers.IO) { runCatching { lease.resume() } }
+                                SpeechModelRuntime.unloadNow()
+                            } finally {
+                                val acquired = lease
+                                if (acquired != null) {
+                                    withContext(NonCancellable + Dispatchers.IO) { runCatching { acquired.resume() } }
+                                }
                             }
                         }
                     },

@@ -136,7 +136,7 @@ function bridge(): VoiceHistoryBridge | undefined {
 /** The newest transcript also drives the Electron tray item; browsers ignore this. */
 export function syncTranscriptTray(snapshot: TranscriptHistorySnapshot = transcriptHistory.getSnapshot()): void {
     try {
-        bridge()?.setLastTranscript?.(snapshot.entries[0]?.text ?? '');
         bridge()?.setHistoryEnabled?.(snapshot.enabled);
+        bridge()?.setLastTranscript?.(snapshot.enabled ? (snapshot.entries[0]?.text ?? '') : '');
     } catch { /* the tray is optional outside Electron */ }
 }

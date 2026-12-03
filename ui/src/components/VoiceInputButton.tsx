@@ -102,7 +102,7 @@ export function VoiceInputButton(props: Props) {
                     // The browser's synthesized click (if any) runs before this timer.
                     window.setTimeout(() => { keyboardToggle.current = false; }, 0);
                 }}
-                onBlur={() => { if (pointer.current === null && !keyHeld.current) cancelGesture(); }}
+                onBlur={() => { if (pointer.current === null && !keyHeld.current && !handsFree && !requesting) cancelGesture(); }}
                 onClick={event => {
                     // Native Enter/Space activate the button with detail 0, as does VoiceOver or a
                     // screen reader. Those are toggles; pointer clicks (detail 1) are handled by the

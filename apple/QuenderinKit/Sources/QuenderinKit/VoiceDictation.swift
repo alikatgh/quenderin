@@ -542,8 +542,6 @@ public final class VoiceDictationController: ObservableObject {
     /// Supplied by ChatView. Loading the local speech model goes through the same exclusive
     /// lease as the chat LLM, so dictation never fights a generation for memory.
     public var specialistLeaseProvider: (@Sendable () async throws -> SpecialistInferenceLease)?
-    private var specialistLease: SpecialistInferenceLease?
-    private var usesLocalRuntime = false
     private var activeRoute: VoiceTranscriptionRoute?
     private var activeFile: URL?
     private var startedAt: ContinuousClock.Instant?
@@ -618,68 +616,27 @@ public final class VoiceDictationController: ObservableObject {
             return
         }
 
-        if case .localModel = route {
+        do {
+            try await transcriber.prepare(route)
+        } catch {
+            guard token == attempt else { return }
+            let fallback = await resolver.fallback(after: route)
+            guard token == attempt else { return }
+            guard let fallback else {
+                if case .appleSpeech = route { needsSpeechModel = true }
+                fail(error)
+                return
+            }
             do {
-                try await acquireSpecialistLeaseIfNeeded()
+                try await transcriber.prepare(fallback)
             } catch {
                 guard token == attempt else { return }
                 fail(error)
                 return
             }
-            guard token == attempt else {
-                await releaseSpeechUse()
-                return
-            }
-            beginLocalRuntime()
-        }
-
-        do {
-            try await transcriber.prepare(route)
-        } catch {
-            guard token == attempt else {
-                await releaseSpeechUse()
-                return
-            }
-            let fallback = await resolver.fallback(after: route)
-            guard token == attempt else {
-                await releaseSpeechUse()
-                return
-            }
-            guard let fallback else {
-                if case .appleSpeech = route { needsSpeechModel = true }
-                await releaseSpeechUse()
-                fail(error)
-                return
-            }
-            if case .localModel = fallback {
-                do { try await acquireSpecialistLeaseIfNeeded() } catch {
-                    guard token == attempt else {
-                        await releaseSpeechUse()
-                        return
-                    }
-                    await releaseSpeechUse()
-                    fail(error)
-                    return
-                }
-                beginLocalRuntime()
-            }
-            do {
-                try await transcriber.prepare(fallback)
-            } catch {
-                guard token == attempt else {
-                    await releaseSpeechUse()
-                    return
-                }
-                await releaseSpeechUse()
-                fail(error)
-                return
-            }
             route = fallback
         }
-        guard token == attempt else {
-            await releaseSpeechUse()
-            return
-        }
+        guard token == attempt else { return }
         activeRoute = route
         routeLabel = route.label
         do {
@@ -689,7 +646,6 @@ public final class VoiceDictationController: ObservableObject {
             phase = .recording
             startTicker(onAutoStop: onAutoStop)
         } catch {
-            await releaseSpeechUse()
             fail(error)
         }
     }
@@ -728,24 +684,20 @@ public final class VoiceDictationController: ObservableObject {
             let raw = try await work.value
             guard token == attempt else {
                 removeFile(file)
-                await releaseSpeechUse()
                 return nil
             }
             removeFile(file)
             let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else {
-                await releaseSpeechUse()
                 phase = .idle
                 lastError = VoiceDictationCopy.noSpeech
                 return nil
             }
-            await releaseSpeechUse()
             phase = .idle
             lastError = nil
             return text
         } catch {
             guard token == attempt else { return nil }
-            await releaseSpeechUse()
             if error is CancellationError || (error as? VoiceDictationError) == .cancelled {
                 cancel()
                 return nil
@@ -758,13 +710,6 @@ public final class VoiceDictationController: ObservableObject {
 
     public func cancel() {
         attempt += 1
-        if usesLocalRuntime {
-            SpeechModelRuntime.shared.endUse()
-            usesLocalRuntime = false
-        }
-        let lease = specialistLease
-        specialistLease = nil
-        if let lease { Task { try? await lease.resume() } }
         stopTicker()
         transcription?.cancel()
         transcription = nil
@@ -788,46 +733,46 @@ public final class VoiceDictationController: ObservableObject {
 
     // MARK: Private
 
-    private func acquireSpecialistLeaseIfNeeded() async throws {
-        guard specialistLease == nil, let provider = specialistLeaseProvider else { return }
-        specialistLease = try await provider()
-    }
-
-    private func beginLocalRuntime() {
-        guard !usesLocalRuntime else { return }
-        usesLocalRuntime = true
-        SpeechModelRuntime.shared.beginUse()
-    }
-
-    private func releaseSpeechUse() async {
-        if usesLocalRuntime {
-            SpeechModelRuntime.shared.endUse()
-            usesLocalRuntime = false
-        }
-        if let lease = specialistLease {
-            specialistLease = nil
-            try? await lease.resume()
-        }
-    }
-
     private func transcribe(file: URL, route: VoiceTranscriptionRoute, token: Int) async throws -> String {
         try Task.checkCancellation()
         do {
-            return try await transcriber.transcribe(wavURL: file, route: route)
+            return try await transcribeWithRoute(route, file: file)
         } catch {
             // One fallback only: Apple Speech can be unavailable for a locale even when its
             // recognizer exists. A local model is the next best route.
             guard !Task.isCancelled, !(error is CancellationError),
                   let fallback = await resolver.fallback(after: route), token == attempt else { throw error }
             try Task.checkCancellation()
-            if case .localModel = fallback {
-                try await acquireSpecialistLeaseIfNeeded()
-                beginLocalRuntime()
-            }
             activeRoute = fallback
             routeLabel = fallback.label
-            return try await transcriber.transcribe(wavURL: file, route: fallback)
+            return try await transcribeWithRoute(fallback, file: file)
         }
+    }
+
+    private func transcribeWithRoute(_ route: VoiceTranscriptionRoute, file: URL) async throws -> String {
+        try Task.checkCancellation()
+        guard case .localModel = route else {
+            return try await transcriber.transcribe(wavURL: file, route: route)
+        }
+        let lease: SpecialistInferenceLease?
+        if let provider = specialistLeaseProvider {
+            lease = try await provider()
+        } else {
+            lease = nil
+        }
+        SpeechModelRuntime.shared.beginUse()
+        let result: Result<String, Error>
+        do {
+            try Task.checkCancellation()
+            result = .success(try await transcriber.transcribe(wavURL: file, route: route))
+        } catch {
+            result = .failure(error)
+        }
+        SpeechModelRuntime.shared.endUse()
+        if let lease {
+            await Task.detached { try? await lease.resume() }.value
+        }
+        return try result.get()
     }
 
     private func fail(_ error: Error) {

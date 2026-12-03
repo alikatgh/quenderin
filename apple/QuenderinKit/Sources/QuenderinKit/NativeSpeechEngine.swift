@@ -159,6 +159,7 @@ public final class SpeechModelRuntime: ObservableObject {
 
     public func setTimeout(_ timeout: SpeechUnloadTimeout) {
         defaults.set(timeout.rawValue, forKey: "speechUnloadMinutes")
+        if timeout == .never { cancelTimer() }
         handle(state.setTimeout(timeout, now: now))
     }
 

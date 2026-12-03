@@ -58,7 +58,7 @@ function refreshTrayMenu(trayInstance: Tray | null = tray): void {
         {
             label: 'Copy last transcript',
             enabled: transcriptHistoryEnabled && !!lastTranscript,
-            click: () => { if (lastTranscript) clipboard.writeText(lastTranscript); },
+            click: () => { if (transcriptHistoryEnabled && lastTranscript) clipboard.writeText(lastTranscript); },
         },
         { type: 'separator' },
         { label: 'Quit', click: () => { app.quit(); } },
@@ -69,7 +69,7 @@ function isTrustedVoiceSender(event: IpcMainEvent): boolean {
     const contents = mainWindow?.webContents;
     const trustedUrl = `http://localhost:${PORT}/`;
     return !!contents && event.sender === contents && event.senderFrame === contents.mainFrame
-        && contents.getURL() === trustedUrl;
+        && event.senderFrame.url === trustedUrl && contents.getURL() === trustedUrl;
 }
 
 /** (Re)create the dashboard window. Split out from bootstrap so a macOS dock re-activate makes a
@@ -205,8 +205,9 @@ async function bootstrap() {
 
 app.whenReady().then(async () => {
     ipcMain.on('quenderin:voice:last-transcript', (event, value: unknown) => {
-        if (!isTrustedVoiceSender(event) || typeof value !== 'string') return;
-        lastTranscript = value.trim().slice(0, LAST_TRANSCRIPT_LIMIT);
+        if (!isTrustedVoiceSender(event) || typeof value !== 'string'
+            || value.length > LAST_TRANSCRIPT_LIMIT || value.includes('\0')) return;
+        lastTranscript = transcriptHistoryEnabled ? value.trim() : '';
         persistLastTranscript();
         refreshTrayMenu();
     });
