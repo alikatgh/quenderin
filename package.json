@@ -109,7 +109,6 @@
     "sharp": "^0.35.5",
     "node-llama-cpp": {
       "simple-git": "4.0.2"
-    },
-    "tar": "^8.1.0"
+    }
   }
 }
