@@ -1,0 +1,24 @@
+diff --git a/node_modules/cmake-js/lib/downloader.js b/node_modules/cmake-js/lib/downloader.js
+index 6f14b20..4c82801 100644
+--- a/node_modules/cmake-js/lib/downloader.js
++++ b/node_modules/cmake-js/lib/downloader.js
+@@ -83,9 +83,16 @@ class Downloader {
+ 			options.cwd = options
+ 		}
+ 		const gunzip = zlib.createGunzip()
+-		const extractor = tar.extract(options)
+-		gunzip.pipe(extractor)
+-		const sum = await this.downloadToStream(url, gunzip, options.hash)
++		// tar 8 dropped the writable-stream extract(); it reads the archive from `input`
++		// (an async iterable of Uint8Array chunks, which a Node.js Readable is). Await both
++		// the download and the extraction so a failure in either one is reported.
++		const extraction = tar.extract({
++			input: gunzip,
++			cwd: options.cwd,
++			strip: options.strip,
++			filter: options.filter,
++		})
++		const [sum] = await Promise.all([this.downloadToStream(url, gunzip, options.hash), extraction])
+ 		this.testSum(url, sum, options)
+ 		return sum
+ 	}
