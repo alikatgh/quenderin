@@ -22,6 +22,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy package files first for better layer caching
 COPY package.json package-lock.json* ./
 COPY ui/package.json ui/package-lock.json* ./ui/
+# patch-package (root postinstall) applies these during `npm ci`: tar 8 compatibility for
+# cmake-js / node-gyp, which still call the removed tar 7 streaming extract().
+COPY patches ./patches/
 
 # Install deps from the lockfiles. NOTE: no `|| true` — npm already treats optionalDependencies
 # failures as warnings, so the old `|| true` only masked REAL failures (r19: a container that
