@@ -27,6 +27,7 @@ import ai.quenderin.core.Quantization
 import ai.quenderin.core.Role
 import ai.quenderin.core.RouteDecision
 import ai.quenderin.core.SupportContact
+import ai.quenderin.core.VoiceDraft
 import ai.quenderin.core.isFlagged
 import java.io.File
 import android.content.Intent
@@ -92,6 +93,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -604,11 +606,20 @@ fun ChatScreen(
             }
         }
 
+        val voiceOwner = draftOwner
         Composer(
             input = input,
             busy = busy,
+            voiceOwner = voiceOwner,
             canSendWithAttachments = pendingDocuments.isNotEmpty(),
             onInput = { editDraft(it) },
+            onVoiceTranscript = { text ->
+                if (!busy && voiceOwner == draftOwner && voiceOwner == coordinator.currentId) {
+                    val next = VoiceDraft.append(input, text)
+                    input = next
+                    coordinator.saveDraft(voiceOwner, next, pendingDocuments)
+                }
+            },
             // image/* is intentional: picker accepts photos so DocumentTextExtractor can refuse
             // with an honest vision-not-yet message (not a silent "file type not supported" from SAF).
             onAttach = {
@@ -1174,91 +1185,108 @@ private fun EmptyState(
 private fun Composer(
     input: String,
     busy: Boolean,
+    voiceOwner: String?,
     canSendWithAttachments: Boolean = false,
     onInput: (String) -> Unit,
+    onVoiceTranscript: (String) -> Unit,
     onAttach: () -> Unit = {},
     onSend: () -> Unit,
     onStop: () -> Unit,
 ) {
-    val enabled = !busy && LocalDestinationActive.current
+    val destinationActive = LocalDestinationActive.current
+    val enabled = !busy && destinationActive
     val messageLabel = stringResource(R.string.chat_composer_placeholder)
-    Row(
+    var voiceStatus by remember(voiceOwner) { mutableStateOf<String?>(null) }
+    Column(
         Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Attach (paperclip) — geometry-stable 34dp circle, twin of iOS ChatView attach control.
-        val attachDesc = stringResource(R.string.chat_attach_file)
-        Box(
-            Modifier
-                .size(34.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-                .semantics { contentDescription = attachDesc }
-                .combinedClickable(
-                    enabled = enabled,
-                    onClick = onAttach,
-                    onLongClick = {},
-                ),
-            contentAlignment = Alignment.Center,
+        voiceStatus?.let { VoiceStatusLine(it) }
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("＋", style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(8.dp))
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = QuenderinShapes.pill,
-            modifier = Modifier.weight(1f),
-        ) {
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                if (input.isEmpty()) {
-                    Text(
-                        messageLabel,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clearAndSetSemantics {},
-                    )
-                }
-                BasicTextField(
-                    value = input,
-                    onValueChange = onInput,
+            // Attach (paperclip) — geometry-stable 34dp circle, twin of iOS ChatView attach control.
+            val attachDesc = stringResource(R.string.chat_attach_file)
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                    .semantics { contentDescription = attachDesc }
+                    .combinedClickable(
+                        enabled = enabled,
+                        onClick = onAttach,
+                        onLongClick = {},
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("＋", style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(8.dp))
+            key(voiceOwner) {
+                VoiceComposerButton(
                     enabled = enabled,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().testTag("chat.composer").semantics { contentDescription = messageLabel },
+                    onTranscript = onVoiceTranscript,
+                    onStatus = { voiceStatus = it },
                 )
             }
-        }
-        Spacer(Modifier.width(8.dp))
-        // While generating, the same circular button becomes Stop (cancels the reply). Geometry is
-        // identical in both states (48dp, CircleShape) — only the icon, colour, and action change, so the
-        // button never resizes. When idle it's Send, dimmed until there's text or attachments.
-        val canSend = enabled && (input.isNotBlank() || canSendWithAttachments)
-        val active = busy || canSend
-        val sendDesc = stringResource(R.string.chat_send)
-        val stopDesc = stringResource(R.string.chat_stop)
-        // Sendable state is signalled by COLOUR only (primary → 40% alpha) — never geometry.
-        // UI_DESIGN_RULES §1: state must not drive transform/scale, so the button stays a fixed 48dp.
-        Box(
-            Modifier
-                .size(48.dp)
-                .testTag("chat.send")
-                .background(
-                    if (active) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                    CircleShape,
-                )
-                .semantics { contentDescription = if (busy) stopDesc else sendDesc }
-                .combinedClickable(
-                    enabled = active,
-                    onClick = { if (busy) onStop() else onSend() },
-                    onLongClick = {},
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (busy) StopIcon(MaterialTheme.colorScheme.onPrimary) else SendIcon(MaterialTheme.colorScheme.onPrimary)
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = QuenderinShapes.pill,
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    if (input.isEmpty()) {
+                        Text(
+                            messageLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
+                    }
+                    BasicTextField(
+                        value = input,
+                        onValueChange = onInput,
+                        enabled = destinationActive,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.fillMaxWidth().testTag("chat.composer").semantics { contentDescription = messageLabel },
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            // While generating, the same circular button becomes Stop (cancels the reply). Geometry is
+            // identical in both states (48dp, CircleShape) — only the icon, colour, and action change, so the
+            // button never resizes. When idle it's Send, dimmed until there's text or attachments.
+            val canSend = enabled && (input.isNotBlank() || canSendWithAttachments)
+            val active = busy || canSend
+            val sendDesc = stringResource(R.string.chat_send)
+            val stopDesc = stringResource(R.string.chat_stop)
+            // Sendable state is signalled by COLOUR only (primary → 40% alpha) — never geometry.
+            // UI_DESIGN_RULES §1: state must not drive transform/scale, so the button stays a fixed 48dp.
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .testTag("chat.send")
+                    .background(
+                        if (active) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                        CircleShape,
+                    )
+                    .semantics { contentDescription = if (busy) stopDesc else sendDesc }
+                    .combinedClickable(
+                        enabled = active,
+                        onClick = { if (busy) onStop() else onSend() },
+                        onLongClick = {},
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (busy) StopIcon(MaterialTheme.colorScheme.onPrimary) else SendIcon(MaterialTheme.colorScheme.onPrimary)
+            }
         }
     }
 }

@@ -1,11 +1,17 @@
 import { useEffect, useId, useRef } from 'react';
 import { Loader2, Mic } from 'lucide-react';
-import { PUSH_TO_TALK_SHORTCUT_LABEL, usePushToTalk } from '../lib/speech/useMicrophone.js';
+import {
+    PUSH_TO_TALK_SHORTCUT_LABEL,
+    WARN_RECORDING_MS,
+    formatElapsed,
+    remainingSeconds,
+    usePushToTalk,
+} from '../lib/speech/useMicrophone.js';
 
 type Props = Parameters<typeof usePushToTalk>[0];
 
 export function VoiceInputButton(props: Props) {
-    const { state, busy, requesting, start, stop, cancel } = usePushToTalk(props);
+    const { state, busy, requesting, start, stop, cancel, cancelGesture } = usePushToTalk(props);
     const keyHeld = useRef(false);
     const pointer = useRef<number | null>(null);
     const statusId = useId();
@@ -46,14 +52,23 @@ export function VoiceInputButton(props: Props) {
     }, [props.disabled, start, stop, cancel]);
 
     const label = `Hold to talk (${PUSH_TO_TALK_SHORTCUT_LABEL})`;
+    const elapsed = formatElapsed(state.elapsedSeconds);
+    const nearLimit = state.recording && state.elapsedSeconds * 1000 >= WARN_RECORDING_MS;
     const hint = state.error ?? (busy ? 'Transcribing on this computer…'
-        : state.recording ? 'Recording… release to transcribe.'
+        : state.recording ? (nearLimit
+            ? 'Almost at the 2-minute limit — release to transcribe.'
+            : 'Recording… release to transcribe.')
         : requesting ? 'Allow microphone access, then hold to talk.'
         : state.permission === 'unsupported' ? 'Microphone recording is unavailable in this browser.'
         : state.permission === 'prompt' ? 'Hold to talk. Quenderin will ask for microphone access.'
         : 'Hold to talk. Release to transcribe.');
     const showStatus = state.error || busy || state.recording || requesting || state.permission === 'unsupported';
     const holdKey = (key: string) => key === ' ' || key === 'Enter';
+    const abandonPointer = (event: React.PointerEvent<HTMLButtonElement>) => {
+        if (pointer.current !== event.pointerId) return;
+        pointer.current = null;
+        cancelGesture();
+    };
 
     return (
         <>
@@ -71,15 +86,15 @@ export function VoiceInputButton(props: Props) {
                     pointer.current = null;
                     void stop();
                 }}
-                onPointerCancel={() => { pointer.current = null; cancel(); }}
-                onLostPointerCapture={() => { if (pointer.current !== null) { pointer.current = null; cancel(); } }}
+                onPointerCancel={abandonPointer}
+                onLostPointerCapture={abandonPointer}
                 onKeyDown={event => {
                     if (!holdKey(event.key)) return;
                     event.preventDefault();
                     if (!event.repeat) void start();
                 }}
                 onKeyUp={event => { if (holdKey(event.key)) { event.preventDefault(); void stop(); } }}
-                onBlur={() => { if (pointer.current === null && !keyHeld.current && (state.recording || requesting)) cancel(); }}
+                onBlur={() => { if (pointer.current === null && !keyHeld.current) cancelGesture(); }}
                 onClick={event => {
                     // A synthesized activation from assistive technology can use press-again-to-stop.
                     if (event.detail === 0) void (state.recording ? stop() : start());
@@ -91,7 +106,13 @@ export function VoiceInputButton(props: Props) {
             <span id={statusId} role={state.error ? 'alert' : 'status'}
                 className={showStatus
                     ? 'pointer-events-none absolute bottom-full end-0 z-10 mb-3 w-max max-w-[min(22rem,75vw)] rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100'
-                    : 'sr-only'}>{hint}</span>
+                    : 'sr-only'}>
+                {state.recording && <span aria-hidden="true"
+                    className="me-1.5 inline-block font-mono font-semibold tabular-nums text-red-600 dark:text-red-400">
+                    {elapsed}{nearLimit ? ` · ${remainingSeconds(state.elapsedSeconds)}s left` : ''}
+                </span>}
+                {hint}
+            </span>
         </>
     );
 }

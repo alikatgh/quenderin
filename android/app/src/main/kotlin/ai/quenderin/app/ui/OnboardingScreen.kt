@@ -13,6 +13,7 @@ import ai.quenderin.app.DeepSeekController
 import ai.quenderin.app.DeepSeekOkHttpTransport
 
 import ai.quenderin.app.WorkManagerModelDownloader
+import ai.quenderin.app.currentNetworkStatus
 import ai.quenderin.core.AndroidDeviceProfile
 import ai.quenderin.core.ConversationPersistence
 import ai.quenderin.core.DiskSpace
@@ -21,12 +22,9 @@ import ai.quenderin.core.InferenceEngine
 import ai.quenderin.core.ModelDownloader
 import ai.quenderin.core.ModelEntry
 import ai.quenderin.core.ModelSelection
-import ai.quenderin.core.NetworkStatus
 import ai.quenderin.core.OnboardingModel
 import ai.quenderin.core.OnboardingPhase
 import ai.quenderin.core.StorageCheckResult
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
@@ -75,24 +73,6 @@ import kotlinx.coroutines.withContext
  * [ChatScreen]. Maps the core's listener (`onChange`) into Compose state and runs the
  * blocking download/load on [Dispatchers.IO]. Twin of iOS `RootView`.
  */
-/**
- * Q-583: map the device's active connection to the core's [NetworkStatus] so the download gate can
- * refuse a large cellular pull. Uses the NetworkCapabilities API (API 23+): anything with internet
- * that isn't cellular (Wi-Fi, Ethernet) is treated as unmetered → WIFI; a positive cellular transport
- * → CELLULAR (gated); no active/internet-capable network → NONE.
- */
-private fun currentNetworkStatus(context: android.content.Context): NetworkStatus {
-    val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        ?: return NetworkStatus.NONE
-    val network = cm.activeNetwork ?: return NetworkStatus.NONE
-    val caps = cm.getNetworkCapabilities(network) ?: return NetworkStatus.NONE
-    return when {
-        !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> NetworkStatus.NONE
-        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkStatus.CELLULAR
-        else -> NetworkStatus.WIFI
-    }
-}
-
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(

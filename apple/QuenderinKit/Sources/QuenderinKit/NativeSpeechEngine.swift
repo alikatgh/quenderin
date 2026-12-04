@@ -114,7 +114,8 @@ public final class NativeSpeechEngine: SpeechTranscriptionEngine, @unchecked Sen
             return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<SpeechTranscriptionResult, Error>) in
                 queue.async { [self] in
                     let result: Result<SpeechTranscriptionResult, Error> = Result {
-                        try self.transcribeSync(request)
+                        let file = request.directory.appendingPathComponent(request.model.localFilename ?? "")
+                        return try SpeechModelFileUse.reading(file) { try self.transcribeSync(request) }
                     }
                     continuation.resume(with: result)
                 }

@@ -34,6 +34,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ai.quenderin.core.ConversationDraft
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -254,33 +258,37 @@ private fun ChatTab(
     captureLocalTurnIntent: () -> ai.quenderin.core.LocalTurnIntent = { ai.quenderin.core.LocalTurnIntent(0, null, true) },
     prepareAutomaticTurn: (ai.quenderin.core.AutomaticChatRequest, Boolean, Boolean, String?, ai.quenderin.core.LocalTurnIntent, () -> Boolean) -> ai.quenderin.core.PreparedLocalTurn? = { _, _, _, _, _, _ -> ai.quenderin.core.PreparedLocalTurn(model) { true } },
 ) {
-    val coordinator = remember { ConversationCoordinator(ChatModel(engine), persistence) }
-    var summaries by remember { mutableStateOf(coordinator.summaries) }
-    // First-open after onboarding: skip the empty Chats list (a dead end) and land in a blank
-    // chat with starter chips. Returning users with saved threads still see the list.
-    var inConversation by remember {
-        mutableStateOf(coordinator.summaries.isEmpty())
+    // Keep drafts (including attachments) in memory across Activity recreation. The engine and
+    // microphone still belong to the current Activity and composer.
+    val retained: LocalChatDraftState = viewModel()
+    val coordinator = remember(engine, persistence) {
+        ConversationCoordinator(
+            ChatModel(engine), persistence,
+            drafts = retained.drafts,
+            initialConversationId = retained.conversationId,
+        )
     }
-    LaunchedEffect(coordinator) {
-        coordinator.onChange = { summaries = it }
-        if (coordinator.summaries.isEmpty() && !inConversation) {
-            coordinator.startNew()
-            inConversation = true
-        } else if (coordinator.summaries.isEmpty() && inConversation) {
-            // Ensure an open conversation exists for the empty-state starters.
-            coordinator.startNew()
+    var summaries by remember(coordinator) { mutableStateOf(coordinator.summaries) }
+    val inConversation = retained.inConversation ?: summaries.isEmpty()
+    DisposableEffect(coordinator) {
+        retained.conversationId = coordinator.currentId
+        coordinator.onChange = {
+            summaries = it
+            retained.conversationId = coordinator.currentId
         }
+        retained.inConversation = inConversation
+        onDispose { coordinator.onChange = {} }
     }
 
     BackHandler(enabled = LocalDestinationActive.current && inConversation) {
         coordinator.persist()
-        inConversation = false
+        retained.inConversation = false
     }
     if (inConversation) {
         ChatScreen(
             coordinator = coordinator,
             model = model,
-            onBack = { coordinator.persist(); inConversation = false },
+            onBack = { coordinator.persist(); retained.inConversation = false },
             onSelectModel = onSelectModel,
             deepThinking = deepThinking,
             onDeepThinkingChange = onDeepThinkingChange,
@@ -295,11 +303,17 @@ private fun ChatTab(
         ConversationListScreen(
             summaries = summaries,
             model = model,
-            onOpen = { id -> coordinator.open(id); inConversation = true },
-            onNew = { coordinator.startNew(); inConversation = true },
+            onOpen = { id -> coordinator.open(id); retained.inConversation = true },
+            onNew = { coordinator.startNew(); retained.inConversation = true },
             onDelete = { id -> coordinator.delete(id) },
         )
     }
+}
+
+internal class LocalChatDraftState : ViewModel() {
+    val drafts = HashMap<String, ConversationDraft>()
+    var conversationId: String? = null
+    var inConversation by mutableStateOf<Boolean?>(null)
 }
 
 /**

@@ -37,6 +37,7 @@ public struct ChatView: View {
     }
     /// Throttle stream-follow scrollTo so token-by-token follow doesn't fight the wheel.
     @State private var lastStreamFollowAt = Date.distantPast
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var composerFocused: Bool
@@ -58,6 +59,9 @@ public struct ChatView: View {
     @State private var visionBusy = false
     @State private var visionTask: Task<Void, Never>?
     @ObservedObject private var chatPrefs = ChatPrefsStore.shared
+    /// Hold-to-talk dictation. Idle until the mic is pressed; nothing is captured on appear.
+    @StateObject private var voice = VoiceDictationController()
+    @State private var showVoiceSetup = false
 
     public init(
         model: ChatModel,
@@ -523,7 +527,31 @@ public struct ChatView: View {
             }
         }
         .onAppear { syncJobSeat() }
-        .onChange(of: conversationID) { _ in syncJobSeat() }
+        .onChange(of: model.isGenerating) { generating in
+            // A reply starting (Send, agent handoff, or a queued message) ends any live capture
+            // instead of leaving a microphone open behind a disabled composer.
+            if generating { voice.cancel() }
+        }
+        .onChange(of: visionBusy) { busy in
+            if busy { voice.cancel() }
+        }
+        .onDisappear { voice.cancel() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .background || (phase == .inactive && voice.phase.isRecording) {
+                voice.cancel()
+            }
+        }
+        .onChange(of: voice.phase.isRecording) { recording in
+            if recording && scenePhase != .active { voice.cancel() }
+        }
+        .onChange(of: voice.needsSpeechModel) { needsModel in
+            if needsModel { showVoiceSetup = true }
+        }
+        .sheet(isPresented: $showVoiceSetup) { VoiceSetupSheet() }
+        .onChange(of: conversationID) { _ in
+            voice.cancel()
+            syncJobSeat()
+        }
         .task { await refreshInstalledVisionModel() }
         .onDisappear { cancelVision(); clearPendingImage() }
         .quenderinDarkChrome()
@@ -631,6 +659,9 @@ public struct ChatView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 6)
             }
+            if voice.isActive {
+                VoiceComposerStatus(voice: voice, palette: p, onSetup: { showVoiceSetup = true })
+            }
             composerRow(palette: p)
         }
         .padding(.horizontal, 10)
@@ -673,6 +704,7 @@ public struct ChatView: View {
     @ViewBuilder
     private func composerRow(palette p: QuenderinPalette) -> some View {
         let isBusy = model.isGenerating || visionBusy
+        let voiceConversationKey = model.conversationKey
         HStack(spacing: 8) {
             Button {
                 showAttachPicker = true
@@ -689,6 +721,18 @@ public struct ChatView: View {
                   ? String(localized: "Attach a text, PDF, or still image")
                   : String(localized: "Attach a text, PDF, or image (images: vision not available yet)"))
             .accessibilityLabel(String(localized: "Attach a file"))
+
+            VoiceComposerMic(
+                voice: voice,
+                palette: p,
+                disabled: isBusy,
+                onTranscript: { text in
+                    guard model.conversationKey == voiceConversationKey, !model.isGenerating, !visionBusy else { return }
+                    composer.draft = VoiceDraft.append(composer.draft, text)
+                    composerFocused = true
+                },
+                onSetup: { showVoiceSetup = true }
+            )
 
             TextField(String(localized: "Message"), text: $composer.draft)   // the empty state already says "Try one" — a long hint truncated here on every iPhone width
                 .textFieldStyle(.plain)

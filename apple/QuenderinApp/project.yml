@@ -82,6 +82,13 @@ targets:
         NSCalendarsFullAccessUsageDescription: >-
           Quenderin's on-device assistant can read today's calendar events when you ask it to —
           only with your permission, and nothing leaves your phone.
+        # Voice dictation (composer hold-to-talk). The mic prompt appears only after a gesture.
+        NSMicrophoneUsageDescription: >-
+          Quenderin records audio when you dictate into chat and transcribes it on this device.
+        # Apple Speech path; requiresOnDeviceRecognition keeps audio and results local.
+        NSSpeechRecognitionUsageDescription: >-
+          Quenderin uses on-device speech recognition when you dictate into chat. Audio and
+          transcripts stay on this device.
 
   # The macOS client — same sources, same QuenderinKit, Metal inference via the
   # xcframework's macos slice. Sandboxed + hardened runtime from day one so the
@@ -149,6 +156,13 @@ targets:
           Quenderin's on-device assistant uses Apple Events to work other apps for you —
           only for tools you turn on, only with macOS's own per-app permission, and
           nothing leaves your Mac.
+        # Voice dictation. The microphone prompt appears only after the composer's mic gesture.
+        NSMicrophoneUsageDescription: >-
+          Quenderin records audio when you dictate into chat and transcribes it on this computer.
+        # Apple Speech path; requiresOnDeviceRecognition keeps audio and results local.
+        NSSpeechRecognitionUsageDescription: >-
+          Quenderin uses on-device speech recognition when you dictate into chat. Audio and
+          transcripts stay on this Mac.
     entitlements:
       path: Quenderin-macOS.entitlements
       properties:
@@ -163,6 +177,9 @@ targets:
         # Apple Events; sandbox denies them outright (-600) without this. Gated twice
         # at runtime: the in-app per-tool consent AND macOS's Automation prompt.
         com.apple.security.automation.apple-events: true
+        # Composer microphone capture under Hardened Runtime and App Sandbox.
+        com.apple.security.device.audio-input: true
+        com.apple.security.device.microphone: true
 
   # Run credential integration inside the actual app process/sandbox. These are
   # deliberately app-hosted unit tests, not Keychain checks in a UI runner.

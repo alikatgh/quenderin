@@ -91,7 +91,18 @@ export function useMicrophone(): MicrophoneController {
 }
 
 export const PUSH_TO_TALK_SHORTCUT_LABEL = 'Ctrl/⌘+Shift+M';
-const MAX_RECORDING_MS = 2 * 60 * 1000;
+export const MAX_RECORDING_MS = 2 * 60 * 1000;
+export const WARN_RECORDING_MS = 110 * 1000;
+
+/** "0:07" — tabular-friendly and stable width for the recording chip. */
+export function formatElapsed(seconds: number): string {
+    const safe = Math.max(0, Math.floor(seconds));
+    return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+export function remainingSeconds(elapsedSeconds: number): number {
+    return Math.max(0, Math.ceil((MAX_RECORDING_MS - elapsedSeconds * 1000) / 1000));
+}
 
 interface Capture {
     abort: AbortController;
@@ -115,6 +126,8 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
     const [requesting, setRequesting] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [elapsedSeconds, setElapsedSeconds] = useState(0);
+    const startedAt = useRef<number | null>(null);
     const latest = useRef({ transcribe, onTranscript, acquire: microphone.acquire, disabled });
     latest.current = { transcribe, onTranscript, acquire: microphone.acquire, disabled };
 
@@ -126,6 +139,7 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
         clearTimeout(current.limit);
         if (current.recorder && current.recorder.state !== 'inactive') current.recorder.stop();
         stopTracks(current.stream);
+        startedAt.current = null;
     }, []);
 
     const cancel = useCallback(() => {
@@ -133,23 +147,35 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
         setRecording(false);
         setRequesting(false);
         setBusy(false);
+        setElapsedSeconds(0);
     }, [release]);
+
+    const cancelGesture = useCallback(() => {
+        if (capture.current && !capture.current.sending) cancel();
+    }, [cancel]);
+
+    const beginTranscription = useCallback((current: Capture) => {
+        current.sending = true;
+        clearTimeout(current.limit);
+        setRecording(false);
+        setBusy(true);
+        startedAt.current = null;
+        // The recorder can stop on its own and already have a stop event queued.
+        if (current.recorder?.state !== 'inactive') current.recorder?.stop();
+        stopTracks(current.stream);
+        current.stream = undefined;
+    }, []);
 
     const stop = useCallback(() => {
         const current = capture.current;
         if (!current || current.sending) return;
         const recorder = current.recorder;
-        if (!recorder || recorder.state === 'inactive') {
+        if (!recorder) {
             cancel();
             return;
         }
-        current.sending = true;
-        clearTimeout(current.limit);
-        setRecording(false);
-        setBusy(true);
-        recorder.stop();
-        stopTracks(current.stream);
-    }, [cancel]);
+        beginTranscription(current);
+    }, [beginTranscription, cancel]);
 
     const start = useCallback(async () => {
         if (capture.current || latest.current.disabled || !supported()) return;
@@ -180,6 +206,7 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
             }, { once: true });
             recorder.addEventListener('stop', () => {
                 if (signal.aborted) return;
+                if (!current.sending) beginTranscription(current);
                 void (async () => {
                     try {
                         const wav = await blobToWav16k(new Blob(current.chunks, { type: recorder.mimeType }));
@@ -196,17 +223,33 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
                 })();
             }, { once: true });
             recorder.start();
+            startedAt.current = performance.now();
+            setElapsedSeconds(0);
             setRecording(true);
             current.limit = setTimeout(stop, MAX_RECORDING_MS);
         } catch {
             cancel();
             setError('Could not start recording. Check your microphone and try again.');
         }
-    }, [cancel, stop]);
+    }, [beginTranscription, cancel, stop]);
 
     useEffect(() => release, [release]);
     useEffect(() => { if (disabled) cancel(); }, [disabled, cancel]);
+    useEffect(() => {
+        if (!recording) return;
+        const timer = window.setInterval(() => {
+            const start = startedAt.current;
+            if (start === null) return;
+            setElapsedSeconds(Math.floor((performance.now() - start) / 1000));
+        }, 250);
+        return () => window.clearInterval(timer);
+    }, [recording]);
 
-    const state: MicrophoneState = { permission: microphone.permission, error: error ?? microphone.error, recording };
-    return { state, start, stop, cancel, requesting, busy };
+    const state: MicrophoneState = {
+        permission: microphone.permission,
+        error: error ?? microphone.error,
+        recording,
+        elapsedSeconds: recording ? elapsedSeconds : 0,
+    };
+    return { state, start, stop, cancel, cancelGesture, requesting, busy };
 }

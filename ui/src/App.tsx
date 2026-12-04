@@ -301,6 +301,7 @@ function AppContent() {
     if (sent) {
       setChatInput('');
     }
+    return sent;
   };
 
   const handleNewGoal = () => {

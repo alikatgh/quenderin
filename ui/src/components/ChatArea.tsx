@@ -225,7 +225,7 @@ export function ChatArea({ logs, status, goal, setGoal, onStart, setCurrentView,
                 <div className="chat-input-wrapper pointer-events-auto">
                     <textarea
                         ref={textareaRef}
-                        className="chat-textarea"
+                        className={voice && !voice.modelId ? 'chat-textarea sm:pr-40' : 'chat-textarea'}
                         placeholder="How can I automate for you today?"
                         value={goal}
                         onChange={(e) => setGoal(e.target.value)}
