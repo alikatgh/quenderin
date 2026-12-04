@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DictationGesture } from './dictationGesture.js';
 import type { MicrophonePermission, MicrophoneState, SpeechTranscriptionResponse } from './types.js';
 import { blobToWav16k } from './wav.js';
 
@@ -122,7 +123,9 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
 }) {
     const microphone = useMicrophone();
     const capture = useRef<Capture | null>(null);
+    const gesture = useRef(new DictationGesture()).current;
     const [recording, setRecording] = useState(false);
+    const [handsFree, setHandsFree] = useState(false);
     const [requesting, setRequesting] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -143,12 +146,14 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
     }, []);
 
     const cancel = useCallback(() => {
+        gesture.cancel();
         release();
         setRecording(false);
+        setHandsFree(false);
         setRequesting(false);
         setBusy(false);
         setElapsedSeconds(0);
-    }, [release]);
+    }, [gesture, release]);
 
     const cancelGesture = useCallback(() => {
         if (capture.current && !capture.current.sending) cancel();
@@ -156,8 +161,10 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
 
     const beginTranscription = useCallback((current: Capture) => {
         current.sending = true;
+        gesture.reset();
         clearTimeout(current.limit);
         setRecording(false);
+        setHandsFree(false);
         setBusy(true);
         startedAt.current = null;
         // The recorder can stop on its own and already have a stop event queued.
@@ -177,8 +184,13 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
         beginTranscription(current);
     }, [beginTranscription, cancel]);
 
-    const start = useCallback(async () => {
-        if (capture.current || latest.current.disabled || !supported()) return;
+    const start = useCallback(async (fromGesture = false) => {
+        if (capture.current || latest.current.disabled || !supported()) {
+            gesture.reset();
+            setHandsFree(false);
+            return;
+        }
+        if (!fromGesture && !gesture.recording) gesture.press(performance.now());
         const current: Capture = { abort: new AbortController(), chunks: [], sending: false };
         capture.current = current;
         const { signal } = current.abort;
@@ -187,6 +199,14 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
         const stream = await latest.current.acquire(signal);
         if (signal.aborted || capture.current !== current) {
             stopTracks(stream ?? undefined);
+            return;
+        }
+        // A hold that was released past the threshold before getUserMedia resolved is a
+        // push-to-talk stop: discard the late stream instead of recording hands-free.
+        if (!gesture.recording) {
+            stopTracks(stream ?? undefined);
+            capture.current = null;
+            cancel();
             return;
         }
         setRequesting(false);
@@ -231,7 +251,36 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
             cancel();
             setError('Could not start recording. Check your microphone and try again.');
         }
-    }, [beginTranscription, cancel, stop]);
+    }, [beginTranscription, cancel, gesture, stop]);
+
+    /** Pointer/shortcut down: start recording, or stop a hands-free recording. */
+    const press = useCallback(() => {
+        const action = gesture.press(performance.now());
+        if (action === 'start') {
+            setHandsFree(false);
+            void start(true);
+        } else if (action === 'stop') {
+            stop();
+        }
+    }, [gesture, start, stop]);
+
+    /** Pointer/shortcut up: release-to-stop, or keep recording after a quick tap. */
+    const releaseGesture = useCallback(() => {
+        const action = gesture.release(performance.now());
+        if (action === 'stop') stop();
+        else if (action === 'keep') setHandsFree(true);
+    }, [gesture, stop]);
+
+    /** VoiceOver/TalkBack activation and Enter/Space: always a toggle. */
+    const toggle = useCallback(() => {
+        const action = gesture.toggle();
+        if (action === 'start') {
+            setHandsFree(true);
+            void start(true);
+        } else if (action === 'stop') {
+            stop();
+        }
+    }, [gesture, start, stop]);
 
     useEffect(() => release, [release]);
     useEffect(() => { if (disabled) cancel(); }, [disabled, cancel]);
@@ -251,5 +300,8 @@ export function usePushToTalk({ transcribe, onTranscript, disabled = false }: {
         recording,
         elapsedSeconds: recording ? elapsedSeconds : 0,
     };
-    return { state, start, stop, cancel, cancelGesture, requesting, busy };
+    return {
+        state, start, stop, press, release: releaseGesture, toggle,
+        cancel, cancelGesture, requesting, busy, handsFree: recording && handsFree,
+    };
 }

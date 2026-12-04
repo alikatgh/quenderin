@@ -20,6 +20,9 @@ const pointerUp = () => fireEvent.pointerUp(button(), { button: 0, pointerId: 1 
 const record = async () => {
     pointerDown();
     await waitFor(() => expect(button().getAttribute('aria-pressed')).toBe('true'));
+    // The hybrid gesture needs a real hold past the 300 ms threshold; a quick tap
+    // deliberately keeps recording until the next press.
+    await new Promise(resolve => setTimeout(resolve, 310));
     pointerUp();
 };
 
@@ -34,6 +37,7 @@ describe('push-to-talk capture', () => {
         await waitFor(() => expect(button().getAttribute('aria-pressed')).toBe('true'));
         expect(mic.getUserMedia).toHaveBeenCalledExactlyOnceWith({ audio: { channelCount: { ideal: 1 } }, video: false });
         expect(transcribe).not.toHaveBeenCalled();
+        await new Promise(resolve => setTimeout(resolve, 310));
         pointerUp();
         await waitFor(() => expect(insert).toHaveBeenCalledWith({ text: 'Hello locally', autoSend: false }));
         expect(mic.audioOptions).toHaveBeenCalledWith({ sampleRate: 16000 });
@@ -87,17 +91,21 @@ describe('push-to-talk capture', () => {
         expect(mic.getUserMedia).not.toHaveBeenCalled();
     });
 
-    it('releases a late permission grant without creating a recorder after the user lets go', async () => {
+    it('keeps recording after a quick tap if the permission grant lands later, then stops on the next press', async () => {
         let grant: (stream: MediaStream) => void;
         mic.getUserMedia.mockImplementationOnce(() => new Promise(resolve => { grant = resolve; }));
-        const transcribe = vi.fn();
-        render(<VoiceInputButton transcribe={transcribe} onTranscript={vi.fn()} />);
+        const transcribe = vi.fn(async () => ({ text: 'Late grant', autoSend: false }));
+        const insert = vi.fn();
+        render(<VoiceInputButton transcribe={transcribe} onTranscript={insert} />);
         pointerDown();
         pointerUp();
         await act(async () => grant(mic.stream));
-        expect(mic.records).toHaveLength(0);
-        expect(mic.stop).toHaveBeenCalledOnce();
+        // A tap before the stream arrived means tap-to-stop, so the recorder starts and stays on.
+        await waitFor(() => expect(button().getAttribute('aria-pressed')).toBe('true'));
+        expect(mic.records).toHaveLength(1);
         expect(transcribe).not.toHaveBeenCalled();
+        pointerDown();
+        await waitFor(() => expect(insert).toHaveBeenCalledWith({ text: 'Late grant', autoSend: false }));
     });
 
     it('ignores a deferred permission rejection from a cancelled attempt once a new recording starts', async () => {
@@ -109,9 +117,10 @@ describe('push-to-talk capture', () => {
         const insert = vi.fn();
         render(<VoiceInputButton transcribe={transcribe} onTranscript={insert} />);
 
-        // First press starts acquisition, then user lets go (aborting attempt 1).
+        // First press starts acquisition, then the user abandons attempt 1 with Escape.
         pointerDown();
         pointerUp();
+        fireEvent.keyDown(window, { key: 'Escape' });
 
         // Second press immediately acquires microphone and begins recording.
         pointerDown();
@@ -122,7 +131,8 @@ describe('push-to-talk capture', () => {
         expect(screen.queryByRole('alert')).toBeNull();
         expect(button().getAttribute('aria-pressed')).toBe('true');
 
-        // Releasing attempt 2 transcribes normally.
+        // Releasing attempt 2 after a real hold transcribes normally.
+        await new Promise(resolve => setTimeout(resolve, 310));
         pointerUp();
         await waitFor(() => expect(insert).toHaveBeenCalledWith({ text: 'Second recording', autoSend: false }));
     });
@@ -136,6 +146,7 @@ describe('push-to-talk capture', () => {
         await waitFor(() => expect(button().getAttribute('aria-pressed')).toBe('true'));
         fireEvent.keyDown(window, { code: 'KeyM', key: 'M', shiftKey: true, ctrlKey: true, repeat: true });
         expect(mic.getUserMedia).toHaveBeenCalledOnce();
+        await new Promise(resolve => setTimeout(resolve, 310));
         fireEvent.keyUp(window, { key: 'Control' });
         await waitFor(() => expect(insert).toHaveBeenCalledWith({ text: 'Spoken shortcut', autoSend: true }));
     });
@@ -151,6 +162,20 @@ describe('push-to-talk capture', () => {
         expect(mic.records[0].stop).toHaveBeenCalledOnce();
         expect(mic.stop).toHaveBeenCalled();
         expect(transcribe).not.toHaveBeenCalled();
+    });
+
+    it('keeps hands-free recording after a quick tap when the mic button blurs, and stops on the next press', async () => {
+        const transcribe = vi.fn(async () => ({ text: 'Hands free', autoSend: false }));
+        const insert = vi.fn();
+        render(<VoiceInputButton transcribe={transcribe} onTranscript={insert} />);
+        pointerDown();
+        await waitFor(() => expect(button().getAttribute('aria-pressed')).toBe('true'));
+        pointerUp();
+        fireEvent.blur(button());
+        expect(button().getAttribute('aria-pressed')).toBe('true');
+        expect(transcribe).not.toHaveBeenCalled();
+        pointerDown();
+        await waitFor(() => expect(insert).toHaveBeenCalledWith({ text: 'Hands free', autoSend: false }));
     });
 
     it('indicates in-flight transcription and shows the local error on failure', async () => {

@@ -1,5 +1,10 @@
 #if canImport(SwiftUI)
 import SwiftUI
+#if os(macOS)
+import AppKit
+#elseif canImport(UIKit)
+import UIKit
+#endif
 
 /// The composer mic. Press and hold to record, release to transcribe; VoiceOver activation
 /// toggles recording so the control never requires a precise drag.
@@ -13,6 +18,7 @@ struct VoiceComposerMic: View {
 
     @GestureState private var holding = false
     @State private var pressing = false
+    @State private var gesture = VoiceGestureMachine()
 
     var body: some View {
         icon
@@ -32,8 +38,18 @@ struct VoiceComposerMic: View {
                     // A cancelled gesture resets GestureState without calling onEnded.
                     if pressing && !holding {
                         pressing = false
-                        voice.cancel()
+                        if gesture.isRecording {
+                            gesture.cancel()
+                            voice.cancel()
+                        }
                     }
+                }
+            }
+            .onChange(of: voice.phase.isRecording) { recording in
+                // The two-minute cap and a remote cancel both end capture without a release.
+                if !recording && !voice.phase.isBusy {
+                    gesture.reset()
+                    pressing = false
                 }
             }
     }
@@ -70,19 +86,19 @@ struct VoiceComposerMic: View {
             .onChanged { _ in
                 guard !disabled, !pressing else { return }
                 pressing = true
-                Task {
-                    guard pressing else { return }
-                    await voice.begin(onAutoStop: onTranscript)
-                    if voice.needsSpeechModel { onSetup() }
+                switch gesture.press(atMs: nowMs()) {
+                case .start: beginRecording()
+                case .stop: finishAndAppend()
+                default: break
                 }
             }
             .onEnded { _ in
                 guard pressing else { return }
                 pressing = false
-                Task {
-                    if let text = await voice.finish() {
-                        onTranscript(text)
-                    }
+                switch gesture.release(atMs: nowMs()) {
+                case .stop: finishAndAppend()
+                case .keep: break // recorded less than the hold threshold: continue hands-free
+                default: break
                 }
             }
     }
@@ -99,16 +115,41 @@ struct VoiceComposerMic: View {
 
     private func toggle() {
         guard !disabled else { return }
+        switch gesture.toggle() {
+        case .start: beginRecording()
+        case .stop: finishAndAppend()
+        default: break
+        }
+    }
+
+    private func beginRecording() {
+        guard !disabled else { return }
         Task {
-            if voice.phase.isRecording {
-                if let text = await voice.finish() { onTranscript(text) }
-                return
-            }
-            if voice.phase == .idle || voice.phase.isFailed {
-                await voice.begin(onAutoStop: onTranscript)
-                if voice.needsSpeechModel { onSetup() }
+            await voice.begin(onAutoStop: { text in
+                gesture.reset()
+                onTranscript(text)
+            })
+            if voice.needsSpeechModel { onSetup() }
+            // A push-to-talk release can land before the microphone permission or model
+            // preparation finishes. Do not keep a capture the user already ended.
+            if !gesture.isRecording {
+                if voice.phase.isRecording || voice.phase.isBusy { voice.cancel() }
+            } else if !voice.phase.isRecording && !voice.phase.isBusy {
+                gesture.reset()
             }
         }
+    }
+
+    private func finishAndAppend() {
+        Task {
+            if let text = await voice.finish() {
+                onTranscript(text)
+            }
+        }
+    }
+
+    private func nowMs() -> Int64 {
+        Int64(Date().timeIntervalSince1970 * 1000)
     }
 }
 
@@ -169,6 +210,9 @@ struct VoiceSetupSheet: View {
     @State private var operation: Task<Void, Never>?
     @State private var network = LiveNetworkMonitor()
     @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var transcripts = TranscriptHistoryStore.shared
+    @ObservedObject private var modelRuntime = SpeechModelRuntime.shared
+    @State private var copyNotice: String?
     private let installer = VoiceModelInstaller()
     private let engineAvailable = NativeSpeechEngine().available
 
@@ -187,6 +231,8 @@ struct VoiceSetupSheet: View {
 
                     systemCard(p)
                     localCard(p)
+                    memoryCard(p)
+                    historyCard(p)
 
                     Text("Speech stays on this device. Quenderin does not upload recordings.")
                         .font(.footnote)
@@ -295,6 +341,104 @@ struct VoiceSetupSheet: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(p.surfaceVariant, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    @ViewBuilder
+    private func memoryCard(_ p: QuenderinPalette) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Speech model memory", systemImage: "memorychip")
+                .font(.headline)
+                .foregroundStyle(p.onSurface)
+            Picker("Unload model", selection: Binding(
+                get: { modelRuntime.timeout },
+                set: { modelRuntime.setTimeout($0) }
+            )) {
+                ForEach(SpeechUnloadTimeout.allCases) { timeout in
+                    Text(timeout.label).tag(timeout)
+                }
+            }
+            .font(.callout)
+            Text(modelRuntime.isLoaded
+                 ? "The local speech model is loaded. It unloads automatically after the selected idle time."
+                 : "No local speech model is loaded right now.")
+                .font(.footnote)
+                .foregroundStyle(p.onSurfaceVariant)
+            Button("Unload model") { voidUnload() }
+                .disabled(!modelRuntime.isLoaded)
+                .font(.callout)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(p.surfaceVariant, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func voidUnload() {
+        Task {
+            guard modelRuntime.inUse == 0 else {
+                _ = modelRuntime.unloadNow()
+                return
+            }
+            // Chat inference is the only other model owner; unload through the same lease.
+            let lease: SpecialistInferenceLease?
+            if let provider = modelRuntime.leaseProvider {
+                lease = try? await provider()
+            } else {
+                lease = nil
+            }
+            _ = modelRuntime.unloadNow()
+            if let lease {
+                await Task.detached { try? await lease.resume() }.value
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func historyCard(_ p: QuenderinPalette) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Recent transcripts", systemImage: "clock.arrow.circlepath")
+                .font(.headline)
+                .foregroundStyle(p.onSurface)
+            Toggle("Keep recent transcripts", isOn: Binding(
+                get: { transcripts.enabled },
+                set: { transcripts.setEnabled($0); copyNotice = nil }
+            ))
+            .font(.callout)
+            Text(transcripts.enabled
+                 ? "\(transcripts.entries.count) kept on this device · newest first · up to 20."
+                 : "History is off. Dictation still works; transcripts are not kept.")
+                .font(.footnote)
+                .foregroundStyle(p.onSurfaceVariant)
+            HStack(spacing: 12) {
+                Button("Copy last transcript") { copyLastTranscript() }
+                    .disabled(transcripts.lastText == nil)
+                if !transcripts.entries.isEmpty {
+                    Button("Clear history", role: .destructive) {
+                        transcripts.clear()
+                        copyNotice = "Transcript history cleared."
+                    }
+                }
+            }
+            .font(.callout)
+            if let copyNotice {
+                Text(copyNotice)
+                    .font(.footnote)
+                    .foregroundStyle(p.onSurfaceVariant)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(p.surfaceVariant, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func copyLastTranscript() {
+        guard let text = transcripts.lastText else { return }
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        _ = NSPasteboard.general.setString(text, forType: .string)
+        #elseif canImport(UIKit)
+        UIPasteboard.general.string = text
+        #endif
+        copyNotice = "Copied the last transcript."
     }
 
     private func install(_ model: SpeechModel) {

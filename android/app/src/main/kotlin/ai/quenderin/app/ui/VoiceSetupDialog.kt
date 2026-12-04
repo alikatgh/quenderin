@@ -2,18 +2,31 @@ package ai.quenderin.app.ui
 
 import ai.quenderin.app.R
 import ai.quenderin.app.voice.SpeechModelDownloads
+import ai.quenderin.app.voice.SpeechModelRuntime
+import ai.quenderin.app.voice.TranscriptHistoryStore
 import ai.quenderin.app.voice.speechCatalog
 import ai.quenderin.core.InstalledSpeechModel
 import ai.quenderin.core.NativeSpeechBridge
+import ai.quenderin.core.SpecialistInferenceLease
 import ai.quenderin.core.SpeechModel
+import ai.quenderin.core.SpeechUnloadTimeout
 import ai.quenderin.core.VoiceSpeechModels
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,6 +48,7 @@ import ai.quenderin.app.ModelDownloadWorker
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -140,8 +154,15 @@ internal fun rememberVoiceModelSetup(): VoiceModelSetup {
 @Composable
 internal fun VoiceSetupDialog(setup: VoiceModelSetup, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { SpeechModelRuntime.configure(context) }
     val model = setup.recommended
     val hasRecommended = setup.installed.any { it.model.id == model?.id }
+    var showUnloadTimeout by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf(TranscriptHistoryStore.load(context)) }
+    var historyNotice by remember { mutableStateOf<String?>(null) }
+    val copied = stringResource(R.string.voice_history_copied)
+    val cleared = stringResource(R.string.voice_history_cleared)
     AlertDialog(
         onDismissRequest = { if (!setup.busy) onDismiss() },
         title = { Text(stringResource(R.string.settings_voice)) },
@@ -184,6 +205,89 @@ internal fun VoiceSetupDialog(setup: VoiceModelSetup, onDismiss: () -> Unit) {
                 }
                 if (!setup.engineAvailable) Text(stringResource(R.string.voice_engine_missing))
                 setup.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                HorizontalDivider()
+                Text(stringResource(R.string.voice_memory_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (SpeechModelRuntime.state.loaded) stringResource(R.string.voice_memory_loaded)
+                    else stringResource(R.string.voice_memory_not_loaded),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(stringResource(R.string.voice_memory_timeout), style = MaterialTheme.typography.bodyMedium)
+                    Box {
+                        TextButton(onClick = { showUnloadTimeout = true }) {
+                            Text(SpeechModelRuntime.state.timeout.label)
+                        }
+                        DropdownMenu(expanded = showUnloadTimeout, onDismissRequest = { showUnloadTimeout = false }) {
+                            SpeechUnloadTimeout.entries.forEach { timeout ->
+                                DropdownMenuItem(
+                                    text = { Text(timeout.label) },
+                                    onClick = {
+                                        showUnloadTimeout = false
+                                        SpeechModelRuntime.setTimeout(context, timeout)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                TextButton(
+                    enabled = SpeechModelRuntime.state.loaded,
+                    onClick = {
+                        scope.launch {
+                            var lease: SpecialistInferenceLease? = null
+                            try {
+                                if (SpeechModelRuntime.state.inUse == 0) {
+                                    withContext(Dispatchers.IO) {
+                                        lease = runCatching { SpeechModelRuntime.leaseProvider?.invoke() }.getOrNull()
+                                    }
+                                }
+                                SpeechModelRuntime.unloadNow()
+                            } finally {
+                                val acquired = lease
+                                if (acquired != null) {
+                                    withContext(NonCancellable + Dispatchers.IO) { runCatching { acquired.resume() } }
+                                }
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.voice_memory_unload)) }
+                HorizontalDivider()
+                Text(stringResource(R.string.voice_history_title), style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = history.enabled,
+                        onCheckedChange = { enabled ->
+                            history = TranscriptHistoryStore.setEnabled(context, enabled)
+                            historyNotice = null
+                        },
+                    )
+                    Text(stringResource(R.string.voice_history_keep))
+                }
+                Text(
+                    if (history.enabled) stringResource(R.string.voice_history_count, history.entries.size)
+                    else stringResource(R.string.voice_history_off),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row {
+                    TextButton(
+                        enabled = history.lastText != null,
+                        onClick = {
+                            val text = history.lastText ?: return@TextButton
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("Quenderin transcript", text))
+                            historyNotice = copied
+                        },
+                    ) { Text(stringResource(R.string.voice_history_copy)) }
+                    TextButton(
+                        enabled = history.entries.isNotEmpty(),
+                        onClick = {
+                            history = TranscriptHistoryStore.clear(context)
+                            historyNotice = cleared
+                        },
+                    ) { Text(stringResource(R.string.voice_history_clear)) }
+                }
+                historyNotice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Text(stringResource(R.string.voice_stays_local), style = MaterialTheme.typography.bodySmall)
             }
         },

@@ -296,18 +296,65 @@ class VoiceDictationTest {
     }
 
     @Test
-    fun twoMinuteCapWarnsAtOneHundredTenSeconds() {
-        val start = 1_000_000L
-        assertEquals(0, VoiceTiming.elapsedSeconds(start, start + 999))
-        assertEquals(3, VoiceTiming.elapsedSeconds(start, start + 3_400))
-        assertFalse(VoiceTiming.shouldAutoStop(start, start + 119_999))
-        assertTrue(VoiceTiming.shouldAutoStop(start, start + 120_000))
-        assertNull(VoiceTiming.nearLimitWarning(109))
-        assertEquals("10 seconds left before the recording stops.", VoiceTiming.nearLimitWarning(110))
-        assertEquals("1 second left before the recording stops.", VoiceTiming.nearLimitWarning(119))
-        assertNull(VoiceTiming.nearLimitWarning(120))
-        assertEquals("0:07", VoiceTiming.formatElapsed(7))
-        assertEquals("2:05", VoiceTiming.formatElapsed(125))
+    fun quickTapKeepsRecordingAndTheNextPressStops() {
+        val gesture = VoiceGesture()
+        assertEquals(VoiceGestureAction.START, gesture.press(1_000))
+        assertEquals(VoiceGestureAction.KEEP, gesture.release(1_000 + VoiceGesture.DEFAULT_HOLD_THRESHOLD_MS - 1))
+        assertTrue(gesture.isRecording)
+        assertTrue(gesture.isHandsFree)
+        assertEquals(VoiceGestureAction.STOP, gesture.press(5_000))
+        assertFalse(gesture.isRecording)
+    }
+
+    @Test
+    fun heldReleaseStopsPushToTalk() {
+        val gesture = VoiceGesture()
+        assertEquals(VoiceGestureAction.START, gesture.press(2_000))
+        assertEquals(VoiceGestureAction.STOP, gesture.release(2_000 + VoiceGesture.DEFAULT_HOLD_THRESHOLD_MS))
+        assertFalse(gesture.isRecording)
+    }
+
+    @Test
+    fun gestureThresholdIsConfigurable() {
+        val gesture = VoiceGesture(holdThresholdMs = 80)
+        assertEquals(VoiceGestureAction.START, gesture.press(0))
+        assertEquals(VoiceGestureAction.KEEP, gesture.release(79))
+        gesture.reset()
+        assertEquals(VoiceGestureAction.START, gesture.press(0))
+        assertEquals(VoiceGestureAction.STOP, gesture.release(80))
+    }
+
+    @Test
+    fun assistiveActivationTogglesRegardlessOfHoldTime() {
+        val gesture = VoiceGesture()
+        assertEquals(VoiceGestureAction.START, gesture.toggle())
+        assertTrue(gesture.isHandsFree)
+        assertEquals(VoiceGestureAction.STOP, gesture.toggle())
+        assertFalse(gesture.isRecording)
+        assertEquals(VoiceGestureAction.CANCEL, gesture.cancel())
+    }
+
+    @Test
+    fun permissionDeferralContinuesInTapToStopModeAndIgnoresTheRelease() {
+        val gesture = VoiceGesture()
+        gesture.press(0)
+        assertEquals(VoiceGestureAction.KEEP, gesture.permissionDeferred())
+        assertEquals(VoiceGestureAction.NONE, gesture.release(10))
+        assertTrue(gesture.isRecording)
+        assertEquals(VoiceGestureAction.STOP, gesture.toggle())
+    }
+
+    @Test
+    fun quickReleaseBeforeCaptureKeepsRecordingButHeldReleaseDoesNot() {
+        val quick = VoiceGesture()
+        quick.press(0)
+        assertEquals(VoiceGestureAction.KEEP, quick.release(40))
+        assertTrue(quick.isRecording)
+
+        val held = VoiceGesture()
+        held.press(0)
+        assertEquals(VoiceGestureAction.STOP, held.release(500))
+        assertFalse(held.isRecording)
     }
 
 }

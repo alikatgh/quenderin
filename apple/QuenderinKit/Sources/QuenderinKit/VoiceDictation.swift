@@ -93,6 +93,92 @@ public enum VoiceDictationCopy {
     }
 }
 
+// MARK: - Hybrid hold/tap gesture
+
+/// What the composer should do with the recorder after a gesture event. Mirrors the
+/// desktop `DictationGesture` and Android `VoiceGesture` so all clients share one rule.
+public enum VoiceGestureAction: Equatable, Sendable {
+    case start, stop, keep, none, cancel
+}
+
+/// Press starts recording. A release before the hold threshold continues in tap-to-stop
+/// mode; a longer hold stops on release. Assistive activation always toggles.
+public struct VoiceGestureMachine: Equatable, Sendable {
+    public enum State: Equatable, Sendable {
+        case idle, armed, toggled
+    }
+
+    /// Handy's default `hold_threshold_ms`.
+    public static let defaultHoldThresholdMs = 300
+
+    public let holdThresholdMs: Int
+    public private(set) var state: State = .idle
+    private var pressedAtMs: Int64?
+
+    public init(holdThresholdMs: Int = VoiceGestureMachine.defaultHoldThresholdMs) {
+        self.holdThresholdMs = max(0, holdThresholdMs)
+    }
+
+    public var isRecording: Bool { state != .idle }
+    public var isHandsFree: Bool { state == .toggled }
+
+    public mutating func press(atMs now: Int64) -> VoiceGestureAction {
+        switch state {
+        case .toggled:
+            reset()
+            return .stop
+        case .armed:
+            return .none
+        case .idle:
+            state = .armed
+            pressedAtMs = now
+            return .start
+        }
+    }
+
+    public mutating func release(atMs now: Int64) -> VoiceGestureAction {
+        guard state == .armed, let pressed = pressedAtMs else { return .none }
+        let held = now - pressed >= Int64(holdThresholdMs)
+        pressedAtMs = nil
+        if held {
+            state = .idle
+            return .stop
+        }
+        state = .toggled
+        return .keep
+    }
+
+    /// VoiceOver activation, or Return/Space on the focused control.
+    public mutating func toggle() -> VoiceGestureAction {
+        guard state != .idle else {
+            state = .toggled
+            return .start
+        }
+        reset()
+        return .stop
+    }
+
+    /// A permission prompt opened before capture began; the existing Android behaviour
+    /// continues in tap-to-stop mode when the grant arrives.
+    public mutating func permissionDeferred() -> VoiceGestureAction {
+        guard state == .armed else { return .none }
+        pressedAtMs = nil
+        state = .toggled
+        return .keep
+    }
+
+    @discardableResult
+    public mutating func cancel() -> VoiceGestureAction {
+        reset()
+        return .cancel
+    }
+
+    public mutating func reset() {
+        state = .idle
+        pressedAtMs = nil
+    }
+}
+
 // MARK: - Draft append (parity with the desktop's appendTranscript)
 
 public enum VoiceDraft {
@@ -453,6 +539,9 @@ public final class VoiceDictationController: ObservableObject {
     private let resolver: any VoiceRouteResolving
     private let transcriber: any VoiceTranscribing
     private let fileManager: FileManager
+    /// Supplied by ChatView. Loading the local speech model goes through the same exclusive
+    /// lease as the chat LLM, so dictation never fights a generation for memory.
+    public var specialistLeaseProvider: (@Sendable () async throws -> SpecialistInferenceLease)?
     private var activeRoute: VoiceTranscriptionRoute?
     private var activeFile: URL?
     private var startedAt: ContinuousClock.Instant?
@@ -647,7 +736,7 @@ public final class VoiceDictationController: ObservableObject {
     private func transcribe(file: URL, route: VoiceTranscriptionRoute, token: Int) async throws -> String {
         try Task.checkCancellation()
         do {
-            return try await transcriber.transcribe(wavURL: file, route: route)
+            return try await transcribeWithRoute(route, file: file)
         } catch {
             // One fallback only: Apple Speech can be unavailable for a locale even when its
             // recognizer exists. A local model is the next best route.
@@ -656,8 +745,34 @@ public final class VoiceDictationController: ObservableObject {
             try Task.checkCancellation()
             activeRoute = fallback
             routeLabel = fallback.label
-            return try await transcriber.transcribe(wavURL: file, route: fallback)
+            return try await transcribeWithRoute(fallback, file: file)
         }
+    }
+
+    private func transcribeWithRoute(_ route: VoiceTranscriptionRoute, file: URL) async throws -> String {
+        try Task.checkCancellation()
+        guard case .localModel = route else {
+            return try await transcriber.transcribe(wavURL: file, route: route)
+        }
+        let lease: SpecialistInferenceLease?
+        if let provider = specialistLeaseProvider {
+            lease = try await provider()
+        } else {
+            lease = nil
+        }
+        SpeechModelRuntime.shared.beginUse()
+        let result: Result<String, Error>
+        do {
+            try Task.checkCancellation()
+            result = .success(try await transcriber.transcribe(wavURL: file, route: route))
+        } catch {
+            result = .failure(error)
+        }
+        SpeechModelRuntime.shared.endUse()
+        if let lease {
+            await Task.detached { try? await lease.resume() }.value
+        }
+        return try result.get()
     }
 
     private func fail(_ error: Error) {

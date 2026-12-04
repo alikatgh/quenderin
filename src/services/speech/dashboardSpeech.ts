@@ -35,6 +35,13 @@ function speechManifest(model: HandySpeechModel): SpeechModelManifest {
     };
 }
 
+/**
+ * Desktop speech has no resident model: `transcribeSpeech` spawns the pinned transcribe.cpp
+ * service for one request and exits it (see `hexSpeechAdapter`). There is nothing to unload
+ * between recordings, so Settings exposes "not loaded" and the Unload button stays disabled.
+ * The idle-unload policy is implemented for the native Apple/Android engines, where a model
+ * can stay warm next to the chat LLM.
+ */
 export function createDashboardSpeech(options: CreateDashboardSpeechOptions = {}): SpeechRouteDependencies {
     const catalog = loadHandySpeechCatalog(options.catalog);
     const reference = new HexSpeechAdapter();

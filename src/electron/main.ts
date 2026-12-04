@@ -1,4 +1,5 @@
-import { app, BrowserWindow, Menu, Tray, globalShortcut, nativeImage, ipcMain, dialog, systemPreferences, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, Menu, Tray, clipboard, globalShortcut, nativeImage, ipcMain, dialog, systemPreferences, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import fs from 'node:fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { startDashboardServer } from '../server.js';
@@ -16,12 +17,60 @@ let visionWorkflow: ReturnType<typeof registerVisionWorkflow> | undefined;
 let quitAfterImages = false;
 let quittingImages = false;
 let backendReady: Promise<DashboardServerHandle> | undefined;
+// Newest dictation transcript, mirrored from the renderer for the tray item. Persisted
+// only while the user keeps transcript history on.
+let lastTranscript = '';
+let transcriptHistoryEnabled = true;
+const LAST_TRANSCRIPT_LIMIT = 20_000;
 // Set from startDashboardServer()'s return — the ACTUAL bound port and the per-launch auth
 // token. The old code pre-probed a port with its own all-interfaces net.createServer and threw
 // the server's return away, so the window could load the wrong port with no token, breaking all
 // WS/API auth (Q-001/Q-128/Q-130). The server binds BIND_HOST and is the single source of truth.
 let PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 let AUTH_TOKEN = '';
+
+function lastTranscriptFile(): string {
+    return path.join(app.getPath('userData'), 'voice-last-transcript.txt');
+}
+
+function loadLastTranscript(): void {
+    try {
+        lastTranscript = fs.readFileSync(lastTranscriptFile(), 'utf8').trim().slice(0, LAST_TRANSCRIPT_LIMIT);
+    } catch {
+        lastTranscript = '';
+    }
+}
+
+function persistLastTranscript(): void {
+    try {
+        if (!transcriptHistoryEnabled || !lastTranscript) {
+            fs.unlinkSync(lastTranscriptFile());
+            return;
+        }
+        fs.mkdirSync(path.dirname(lastTranscriptFile()), { recursive: true, mode: 0o700 });
+        fs.writeFileSync(lastTranscriptFile(), lastTranscript, { mode: 0o600 });
+    } catch { /* the tray still works for this session when the disk refuses */ }
+}
+
+function refreshTrayMenu(trayInstance: Tray | null = tray): void {
+    trayInstance?.setContextMenu(Menu.buildFromTemplate([
+        { label: 'Show App', click: () => mainWindow?.show() },
+        {
+            label: 'Copy last transcript',
+            enabled: transcriptHistoryEnabled && !!lastTranscript,
+            click: () => { if (transcriptHistoryEnabled && lastTranscript) clipboard.writeText(lastTranscript); },
+        },
+        { type: 'separator' },
+        { label: 'Quit', click: () => { app.quit(); } },
+    ]));
+}
+
+function isTrustedVoiceSender(event: IpcMainEvent): boolean {
+    const contents = mainWindow?.webContents;
+    const trustedUrl = `http://localhost:${PORT}/`;
+    return !!contents && event.sender === contents && event.senderFrame === contents.mainFrame
+        && event.senderFrame.url === trustedUrl && contents.getURL() === trustedUrl;
+}
 
 /** (Re)create the dashboard window. Split out from bootstrap so a macOS dock re-activate makes a
  *  fresh window WITHOUT re-booting the backend server / Tray / global shortcuts. */
@@ -98,6 +147,7 @@ async function bootstrap() {
     const { port, authToken } = backend;
     PORT = port;
     AUTH_TOKEN = authToken;
+    loadLastTranscript();
 
     imageWorkflow = registerImageWorkflow({ ipcMain, dialog, getWindow: () => mainWindow, trustedUrl: `http://localhost:${PORT}/` });
     visionWorkflow = registerVisionWorkflow({ ipcMain, dialog, getWindow: () => mainWindow, trustedUrl: `http://localhost:${PORT}/` });
@@ -120,14 +170,7 @@ async function bootstrap() {
     } catch { /* keep the empty fallback */ }
     tray = new Tray(icon);
     tray.setToolTip('Quenderin Agent');
-    tray.setContextMenu(Menu.buildFromTemplate([
-        { label: 'Show App', click: () => mainWindow?.show() },
-        {
-            label: 'Quit', click: () => {
-                app.quit();
-            }
-        }
-    ]));
+    refreshTrayMenu();
 
     // 4. Global shortcuts (registered once)
     globalShortcut.register('CommandOrControl+Option+Q', () => {
@@ -161,6 +204,21 @@ async function bootstrap() {
 }
 
 app.whenReady().then(async () => {
+    ipcMain.on('quenderin:voice:last-transcript', (event, value: unknown) => {
+        if (!isTrustedVoiceSender(event) || typeof value !== 'string'
+            || value.length > LAST_TRANSCRIPT_LIMIT || value.includes('\0')) return;
+        lastTranscript = transcriptHistoryEnabled ? value.trim() : '';
+        persistLastTranscript();
+        refreshTrayMenu();
+    });
+    ipcMain.on('quenderin:voice:history-enabled', (event, enabled: unknown) => {
+        if (!isTrustedVoiceSender(event) || typeof enabled !== 'boolean') return;
+        transcriptHistoryEnabled = enabled;
+        if (!enabled) lastTranscript = '';
+        persistLastTranscript();
+        refreshTrayMenu();
+    });
+
     // Platform-aware application menu
     const editSubmenu = [
         { role: 'undo' as const },

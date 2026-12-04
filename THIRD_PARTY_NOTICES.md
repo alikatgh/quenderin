@@ -6,7 +6,10 @@ Quenderin incorporates code from [Handy](https://github.com/cjpais/Handy) at
 commit `05efc5fc180197dc0fa9d568dd9812904b723b8b` and uses
 [@handy-computer/models](https://github.com/handy-computer/models) version `0.2.3`.
 Both are distributed under the MIT license below. Speech models have separate
-licenses shown in the model picker.
+licenses shown in the model picker. Quenderin's hybrid hold/tap gesture and
+speech-model idle-unload policy are independent implementations inspired by
+Handy's `ShortcutActivation`/`hold_threshold_ms` and `ModelUnloadTimeout`
+(`src-tauri/src/settings.rs`); no Handy source file was copied verbatim.
 
 MIT License
 

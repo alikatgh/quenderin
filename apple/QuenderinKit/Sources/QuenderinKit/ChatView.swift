@@ -526,7 +526,11 @@ public struct ChatView: View {
                 .quenderinSheetWindowCanvas()
             }
         }
-        .onAppear { syncJobSeat() }
+        .onAppear {
+            syncJobSeat()
+            voice.specialistLeaseProvider = suspendForSpecialist
+            SpeechModelRuntime.shared.leaseProvider = suspendForSpecialist
+        }
         .onChange(of: model.isGenerating) { generating in
             // A reply starting (Send, agent handoff, or a queued message) ends any live capture
             // instead of leaving a microphone open behind a disabled composer.
@@ -729,6 +733,7 @@ public struct ChatView: View {
                 onTranscript: { text in
                     guard model.conversationKey == voiceConversationKey, !model.isGenerating, !visionBusy else { return }
                     composer.draft = VoiceDraft.append(composer.draft, text)
+                    TranscriptHistoryStore.shared.record(text)
                     composerFocused = true
                 },
                 onSetup: { showVoiceSetup = true }
