@@ -13,7 +13,7 @@
   "type": "module",
   "main": "dist/src/electron/main.js",
   "scripts": {
-    "postinstall": "cd ui && npm install",
+    "postinstall": "patch-package && cd ui && npm install",
     "dashboard": "tsx src/index.ts dashboard",
     "agent": "tsx src/index.ts agent",
     "check": "npm run typecheck && npm run lint && npm run audit && npm run test:recommendation",
@@ -101,6 +101,7 @@
     "electron": "^42.11.18",
     "electron-builder": "^26.18.0",
     "eslint": "^9.0.0",
+    "patch-package": "^8.0.1",
     "tsx": "^4.23.15",
     "typescript": "^5.4.5",
     "vitest": "^4.1.12"
@@ -111,6 +112,7 @@
     "sharp": "^0.35.5",
     "node-llama-cpp": {
       "simple-git": "4.0.2"
-    }
+    },
+    "tar": "8.1.2"
   }
 }
