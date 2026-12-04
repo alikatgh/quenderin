@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>従量課金・回数制限・サーバー障害なし。</strong>",
   "wla.s4.h2": "率直な注意点",
   "wla.s4.p": "小規模モデルが誤っても最悪でログへの<em>拒否</em>にとどまります。<a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">既知の制限</a>を公開しています。",
-  "simple.update.latest.title": "Kromoss ローカル画像生成、ネイティブ Hex 音声、完全ドキュメントポータル",
+  "simple.update.latest.title": "入力欄でのローカル音声入力（ソースの更新であり、ストア版ではありません）",
   "catalog.filter.search": "モデル名・用途・量子化で絞り込み…",
   "catalog.filter.clear": "検索をクリア",
   "catalog.filter.all": "すべて (28)",

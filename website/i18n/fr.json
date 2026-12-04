@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>Zéro coût à l'usage, zéro quota ni panne serveur.</strong>",
   "wla.s4.h2": "La limite assumée",
   "wla.s4.p": "Au pire, une action est <em>refusée</em> dans votre journal plutôt qu'appliquée par erreur. Consultez <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">nos modes de défaillance</a>.",
-  "simple.update.latest.title": "Images locales Kromoss, dictée native Hex et portail de documentation",
+  "simple.update.latest.title": "Dictée locale dans la zone de saisie (mise à jour du code source, pas une version des stores)",
   "catalog.filter.search": "Filtrer par nom, usage ou quantification…",
   "catalog.filter.clear": "Effacer la recherche",
   "catalog.filter.all": "Tous (28)",

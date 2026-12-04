@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>প্রতি কাজের বিল, সীমা বা সার্ভার বিভ্রাট নেই।</strong>",
   "wla.s4.h2": "সৎ সতর্কতা",
   "wla.s4.p": "ভুল হলে তা লগে <em>প্রত্যাখ্যাত</em> হয়, ডিস্কে নয়। দেখুন <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">সব জ্ঞাত ব্যর্থতা</a>।",
-  "simple.update.latest.title": "Kromoss লোকাল ইমেজ, নেটিভ Hex স্পিচ ও সম্পূর্ণ ডকস পোর্টাল",
+  "simple.update.latest.title": "কম্পোজারে লোকাল ডিক্টেশন (সোর্স আপডেট, স্টোর রিলিজ নয়)",
   "catalog.filter.search": "নাম, কাজ বা কোয়ান্টাইজেশন দিয়ে মডেল খুঁজুন…",
   "catalog.filter.clear": "খোঁজ মুছুন",
   "catalog.filter.all": "সবগুলো (28)",

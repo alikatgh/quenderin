@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>Sem cobrança por ação, limites ou quedas.</strong>",
   "wla.s4.h2": "Ressalva honesta",
   "wla.s4.p": "No pior caso, a ação é <em>recusada</em> no registro. Veja <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">modos de falha conhecidos</a>.",
-  "simple.update.latest.title": "Imagens locais com Kromoss, voz nativa Hex e portal de documentação",
+  "simple.update.latest.title": "Ditado local no campo de mensagem (atualização do código-fonte, não uma versão das lojas)",
   "catalog.filter.search": "Filtrar modelos por nome, tarefa ou quantização…",
   "catalog.filter.clear": "Limpar busca",
   "catalog.filter.all": "Todos (28)",

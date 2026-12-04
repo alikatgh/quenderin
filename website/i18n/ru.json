@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>Без тарификации за шаги, лимитов и сбоев серверов.</strong>",
   "wla.s4.h2": "Честная оговорка",
   "wla.s4.p": "Худшее при ошибке малой модели — <em>отклонённое</em> действие в логе, а не сюрприз на диске. См. <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">список сбоев</a>.",
-  "simple.update.latest.title": "Локальная генерация Kromoss, нативная речь Hex и полный портал документации",
+  "simple.update.latest.title": "Локальная диктовка в поле ввода (обновление исходного кода, не релиз в магазинах)",
   "catalog.filter.search": "Фильтр моделей по названию, задаче или квантованию…",
   "catalog.filter.clear": "Очистить поиск",
   "catalog.filter.all": "Все (28)",

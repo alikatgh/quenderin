@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>No per-action billing, no rate limits, no outages.</strong> Run it a thousand times; it costs the same as running it once.",
   "wla.s4.h2": "The honest caveat",
   "wla.s4.p": "A smaller local model will sometimes choose a clumsy action. The difference is what happens when it does: with Quenderin, the worst case is a <em>refused</em> action in your log — never a surprise on your disk — because the safety lives in the harness, not in hoping the model is smart. We publish <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">every failure mode we know about</a>. That's the whole bet: trust is engineered, not assumed.",
-  "simple.update.latest.title": "Kromoss local images, native Hex speech, and full docs portal",
+  "simple.update.latest.title": "Local dictation in the composer (source update, not a store release)",
   "catalog.filter.search": "Filter models by name, task, or quant…",
   "catalog.filter.clear": "Clear search",
   "catalog.filter.all": "All (28)",

@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>Sin pagos por acción, límites ni caídas externas.</strong>",
   "wla.s4.h2": "La advertencia honesta",
   "wla.s4.p": "Si el modelo se equivoca, el peor caso es una acción <em>rechazada</em> en tu registro, no una sorpresa en tu disco. Publicamos <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">todos los fallos conocidos</a>.",
-  "simple.update.latest.title": "Imágenes locales con Kromoss, voz nativa Hex y portal de documentación",
+  "simple.update.latest.title": "Dictado local en el compositor (actualización del código, no una versión de tienda)",
   "catalog.filter.search": "Filtrar modelos por nombre, tarea o cuantización…",
   "catalog.filter.clear": "Borrar búsqueda",
   "catalog.filter.all": "Todos (28)",

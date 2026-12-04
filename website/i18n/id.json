@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>Tanpa biaya per aksi, batas laju, atau server down.</strong>",
   "wla.s4.h2": "Catatan jujur",
   "wla.s4.p": "Kasus terburuk hanyalah aksi <em>ditolak</em> di log, bukan kerusakan disk. Lihat <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">daftar kegagalan</a>.",
-  "simple.update.latest.title": "Gambar lokal Kromoss, suara native Hex, dan portal dokumentasi lengkap",
+  "simple.update.latest.title": "Dikte lokal di kolom pesan (pembaruan kode sumber, bukan rilis toko aplikasi)",
   "catalog.filter.search": "Filter model berdasarkan nama, tugas, atau kuantisasi…",
   "catalog.filter.clear": "Hapus pencarian",
   "catalog.filter.all": "Semua (28)",

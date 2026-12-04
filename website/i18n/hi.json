@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>प्रति-क्रिया कोई बिल नहीं, कोई दर सीमा या आउटेज नहीं।</strong> हज़ार बार चलाएँ या एक बार, लागत शून्य रहती है।",
   "wla.s4.h2": "ईमानदार चेतावनी",
   "wla.s4.p": "छोटा लोकल मॉडल कभी-कभी गलत कदम चुन सकता है। अंतर सुरक्षा घेरे का है: Quenderin में सबसे खराब स्थिति आपके लॉग में एक <em>अस्वीकृत</em> क्रिया है, डिस्क पर कोई अनचाहा बदलाव नहीं। हम <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">हर ज्ञात विफलता मोड</a> प्रकाशित करते हैं।",
-  "simple.update.latest.title": "Kromoss लोकल इमेज, नेटिव Hex स्पीच और पूरा डॉक्स पोर्टल",
+  "simple.update.latest.title": "कम्पोज़र में लोकल डिक्टेशन (सोर्स अपडेट, स्टोर रिलीज़ नहीं)",
   "catalog.filter.search": "नाम, कार्य या क्वांटाइज़ेशन से मॉडल खोजें…",
   "catalog.filter.clear": "खोज साफ़ करें",
   "catalog.filter.all": "सभी (28)",

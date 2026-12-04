@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>사용량 과금·속도 제한·서버 장애 없음.</strong>",
   "wla.s4.h2": "솔직한 단서",
   "wla.s4.p": "소형 모델이 서툰 결정을 내려도 최악의 경우는 디스크 변경이 아니라 로그에 남는 <em>거부</em>입니다. <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">알려진 실패 모드</a>를 공개합니다.",
-  "simple.update.latest.title": "Kromoss 로컬 이미지 생성, 네이티브 Hex 음성, 전체 문서 포털",
+  "simple.update.latest.title": "입력창 로컬 음성 받아쓰기 (소스 업데이트이며 스토어 릴리스가 아닙니다)",
   "catalog.filter.search": "이름, 용도 또는 양자화로 모델 필터링…",
   "catalog.filter.clear": "검색 지우기",
   "catalog.filter.all": "전체 (28)",

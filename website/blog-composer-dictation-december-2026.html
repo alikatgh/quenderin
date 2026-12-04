@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Local dictation in the Quenderin composer — Quenderin blog</title>
+<meta name="description" content="The source on main now includes an optional local speech-to-text picker on desktop and hold-or-tap dictation into the chat composer on desktop, Mac, iPhone, and Android. CI compiled it; it is not device-tested, and it is not a store release." />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+<script src="theme.js"></script>
+<link rel="canonical" href="https://quenderin.org/blog-composer-dictation-december-2026" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Quenderin" />
+<meta property="og:title" content="Local dictation in the Quenderin composer" />
+<meta property="og:description" content="The source on main now includes an optional local speech-to-text picker on desktop and hold-or-tap dictation into the chat composer on desktop, Mac, iPhone, and Android. CI compiled it; it is not device-tested, and it is not a store release." />
+<meta property="og:url" content="https://quenderin.org/blog-composer-dictation-december-2026" />
+<meta property="og:image" content="https://quenderin.org/og-image.png" />
+<meta property="article:published_time" content="2026-12-04" />
+<meta property="article:modified_time" content="2026-12-04" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="icon" href="favicon-16.png" sizes="16x16" type="image/png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="manifest" href="site.webmanifest" />
+<link rel="stylesheet" href="styles.css?v=20261124-craft" />
+<link rel="stylesheet" href="lucide-icons.css?v=20261122-polish" />
+<link rel="preload" href="fonts/chunkfive-regular.woff2" as="font" type="font/woff2" crossorigin />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Local dictation in the Quenderin composer","description":"The source on main now includes an optional local speech-to-text picker on desktop and hold-or-tap dictation into the chat composer on desktop, Mac, iPhone, and Android. CI compiled it; it is not device-tested, and it is not a store release.","datePublished":"2026-12-04","dateModified":"2026-12-04","author":{"@type":"Organization","name":"Quenderin"},"image":"https://quenderin.org/og-image.png","mainEntityOfPage":"https://quenderin.org/blog-composer-dictation-december-2026"}</script>
+<link rel="stylesheet" href="blog-illustrations.css?v=20261028" />
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="legal-header">
+  <div class="container container-wide post-header">
+    <a class="brand" href="./" aria-label="Quenderin home"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Quenderin</span></a>
+    <nav class="post-nav" aria-label="Blog">
+      <a href="docs/"><span class="qi qi-book-open" aria-hidden="true"></span>Docs</a>
+      <a href="blog">&larr; Blog</a>
+      <a href="tell-me-more">Explore the app</a>
+      <a href="https://github.com/alikatgh/quenderin" rel="noopener">GitHub</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main class="container legal" id="main">
+  <p class="eyebrow"><span class="qi qi-mic" aria-hidden="true"></span>Development update</p>
+  <h1>Local dictation in the Quenderin composer</h1>
+  <p class="legal-updated"><time datetime="2026-12-04">4 December 2026</time> &middot; Quenderin</p>
+  <p>The source on <code>main</code> now includes local speech-to-text setup on desktop and dictation into Quenderin’s own chat composers on desktop, Mac, iPhone, and Android. It landed as <a href="https://github.com/alikatgh/quenderin/pull/251" rel="noopener">#251</a> (merge <code>45d0b4a</code>), <a href="https://github.com/alikatgh/quenderin/pull/287" rel="noopener">#287</a> (merge <code>5d431bc</code>, the composer-dictation work from <a href="https://github.com/alikatgh/quenderin/pull/269" rel="noopener">#269</a> rebuilt onto <code>main</code>), and <a href="https://github.com/alikatgh/quenderin/pull/289" rel="noopener">#289</a> (merge <code>b4cda33</code>, the hold-or-tap, history, and unload work from <a href="https://github.com/alikatgh/quenderin/pull/284" rel="noopener">#284</a> rebuilt onto <code>main</code>). This is a source update. It is not a store release.</p>
+
+  <h2 id="what-landed">What landed</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#waveform"></use></svg>
+  <p>On desktop, after you choose a local language model, onboarding can offer an optional speech-to-text step. The picker lists 29 curated on-device speech models from the <a href="https://github.com/cjpais/Handy" rel="noopener">Handy</a> catalog (MIT, credited in <code>THIRD_PARTY_NOTICES.md</code>) and runs them with <code>transcribe.cpp</code>. Downloads show progress, can be paused and resumed, and are checked with SHA-256. Settings &rarr; Voice can change or remove the model later.</p>
+  <p>Dictation inserts a transcript into the Chat and Device Agent composers on desktop. The mic button and the Ctrl/&#8984;+Shift+M shortcut work only while the Quenderin window has focus. The shortcut is not global.</p>
+  <p>On Mac, iPhone, and Android the chat composer has a mic control that records on the device and puts the transcript into the draft. Recording stops at two minutes, and the control shows elapsed time and warns before the cap. On Mac and iPhone the app uses on-device Apple Speech when it is available, and otherwise offers a one-tap download of the recommended English speech model (a Hex/Parakeet model). Android downloads a local Parakeet speech model through a background download job (WorkManager).</p>
+  <p>A press starts recording. Release before 300 milliseconds and recording keeps going until your next press (tap to stop). Hold for 300 milliseconds or longer and it works as push-to-talk, stopping when you let go. VoiceOver, TalkBack, and Enter or Space on the focused desktop control always toggle. On desktop, Escape cancels, and the shortcut follows the same hold-or-tap rule.</p>
+  <p>Voice settings can keep a short on-device history of the last 20 transcripts, copy the last transcript, or clear the history. The desktop tray adds Copy last transcript when history is on and a transcript exists.</p>
+  <p>On Mac, iPhone, and Android you can unload the speech model now or after an idle timeout: Never, Immediately, 2, 5, 10, or 15 minutes, or 1 hour. The default is 5 minutes. A timer that would fire during a transcription waits until it finishes, and starting a new dictation resets it. On desktop, <code>transcribe.cpp</code> starts for each request, so the Unload control stays disabled and the settings text says why.</p>
+
+  <h2 id="limits">What this does not do</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#boundaries"></use></svg>
+  <p>Dictation goes only into Quenderin’s own composers. These merges do not paste into other apps, use the Accessibility API, or add a system-wide hotkey, an Android keyboard (IME), or an iOS keyboard extension. There is no always-on global dictation.</p>
+  <p>The source does not run a local language model over a transcript to clean up punctuation or filler words. The microphone permission prompt appears when you start a recording, not earlier.</p>
+  <p>Look and Listen and the earlier Hex / <code>transcribe.cpp</code> speech runtime were already on <code>main</code>. They are described in the <a href="blog-on-device-november-2026">9 November</a> and <a href="blog-kromoss-hex-november-2026#hex-speech">22 November</a> notes.</p>
+
+  <h2 id="verification">Verification and store status</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#evidence"></use></svg>
+  <p>CI compiled the Apple and Android apps; NOT device-tested. No simulator or device microphone capture, speech-model download, or speech inference was verified for this note. Host tests and compile jobs only. This note does not claim dictation was tried on a phone or a Mac.</p>
+  <p>This is not a store release. Nothing here uploads a build to the App Store, TestFlight, Google Play, or the desktop releases page. The last store record on <code>main</code> is the 29 November 2026 source-status note: Apple marketing 0.6.3 and Android 0.6.3 in source, iOS 0.6.2 and macOS 0.6.1 Ready for Sale on 24 November, Play closed testing 0.2.0 on 25 November. Check the live listings before naming a store version.</p>
+  <p>Still open and not on <code>main</code>: the store-copy refresh (<a href="https://github.com/alikatgh/quenderin/pull/252" rel="noopener">#252</a>), the remaining Local API notes (<a href="https://github.com/alikatgh/quenderin/pull/266" rel="noopener">#266</a>), and the earlier voice write-ups (<a href="https://github.com/alikatgh/quenderin/pull/253" rel="noopener">#253</a>, <a href="https://github.com/alikatgh/quenderin/pull/268" rel="noopener">#268</a>), which describe voice as pending and are superseded by this note. This page reaches quenderin.org only when the website is deployed.</p>
+  <p><a href="changelog#2026-12-04-composer-dictation">Read the changelog</a> or the <a href="https://github.com/alikatgh/quenderin/commits/main" rel="noopener">commit history</a>.</p>
+</main>
+</body>
+</html>

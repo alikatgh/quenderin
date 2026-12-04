@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>按次零计费、无限流、不断网宕机。</strong>跑一千次和跑一次花费完全相同。",
   "wla.s4.h2": "坦诚的前提提示",
   "wla.s4.p": "较小的本地模型有时仍可能挑出笨拙的操作方案。差异在于出错时的兜底机制：在 Quenderin 中，最坏情况也只是日志里记下一条<em>被拒绝执行</em>的操作，而绝不会在硬盘上留下意外——因为安全边界筑在执行护栏（Harness）之中，而不是寄希望于模型永远聪明。我们公开了<a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">所有已知失效模式</a>：信任靠工程设计筑牢，从不靠口头假设。",
-  "simple.update.latest.title": "Kromoss 本地生图、原生 Hex 语音与完整文档中心",
+  "simple.update.latest.title": "输入框本地语音听写（源码更新，非应用商店版本）",
   "catalog.filter.search": "按名称、用途或量化格式筛选模型…",
   "catalog.filter.clear": "清除搜索",
   "catalog.filter.all": "全部 (28)",
