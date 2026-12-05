@@ -223,8 +223,12 @@ final class CloudJourneyTests: XCTestCase {
         require(newComposer, "New Chat must recover a main window from Settings alone")
         require(app.staticTexts["Try one"], "New Chat must open an empty conversation")
         XCTAssertEqual(app.windows.containing(.textField, identifier: "Message").count, 1)
-        let savedRow = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH %@", draft)).firstMatch
+        // SidebarChatRow combines its children into one accessibility element. On macOS a
+        // combined List row can surface its title through label, value or title (and the label
+        // may lead with the avatar or follow the title), so match any of them, not a label prefix.
+        let savedRow = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ OR value CONTAINS %@ OR title CONTAINS %@", draft, draft, draft
+        )).firstMatch
         require(savedRow, "The prior saved conversation must remain in the sidebar")
         let focusedDraft = "Unsent cloud focus fixture"
         app.typeText(focusedDraft) // No click: the command must focus the new composer.
