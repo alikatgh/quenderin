@@ -6,6 +6,7 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="models/" />
+        <exclude domain="file" path="speech-models/" />
         <exclude domain="file" path="conversations/" />
         <exclude domain="file" path="approved-memories/" />
         <exclude domain="sharedpref" path="deepseek_credentials.xml" />
@@ -16,6 +17,7 @@
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="models/" />
+        <exclude domain="file" path="speech-models/" />
         <exclude domain="file" path="conversations/" />
         <exclude domain="file" path="approved-memories/" />
         <exclude domain="sharedpref" path="deepseek_credentials.xml" />

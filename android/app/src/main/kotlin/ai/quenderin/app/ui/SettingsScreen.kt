@@ -62,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -101,6 +102,10 @@ fun SettingsScreen(
     suspendForSpecialist: () -> ai.quenderin.core.SpecialistInferenceLease = { error("The app has not supplied exclusive specialist engine coordination.") },
 ) {
     val context = LocalContext.current
+    SideEffect {
+        ai.quenderin.app.voice.SpeechModelRuntime.leaseProvider = suspendForSpecialist
+        ai.quenderin.app.voice.SpeechModelRuntime.configure(context)
+    }
     val scope = rememberCoroutineScope()
     val hyMemory = remember { HyMemoryController(context, HyMemoryNativeInferencePort(context.applicationInfo.nativeLibraryDir) { HyMemoryController.availableMemoryBytes(context) }, suspendForSpecialist) }
     val step5 = remember { Step5Controller() }
@@ -111,6 +116,8 @@ fun SettingsScreen(
     // Read on entry (the tab recomposes fresh each visit); the index file is tiny.
     val conversationCount = remember(active) { persistence.loadIndex().size }
     var showPicker by remember { mutableStateOf(false) }
+    var showVoice by rememberSaveable { mutableStateOf(false) }
+    if (active && showVoice) VoiceSetupDialog(rememberVoiceModelSetup(), onDismiss = { showVoice = false })
     var page by rememberSaveable { mutableStateOf(SettingsPage.ROOT) }
     val pageState = rememberSaveableStateHolder()
     BackHandler(enabled = active && page != SettingsPage.ROOT && !showPicker) { page = SettingsPage.ROOT }
@@ -163,6 +170,8 @@ fun SettingsScreen(
                 { page = SettingsPage.MODELS }, Modifier.testTag("settings.models"))
             NativeSettingsRow(stringResource(R.string.settings_responses), stringResource(R.string.settings_responses_detail),
                 { page = SettingsPage.RESPONSES }, Modifier.testTag("settings.responses"))
+            NativeSettingsRow(stringResource(R.string.settings_voice), stringResource(R.string.settings_voice_detail),
+                { showVoice = true }, Modifier.testTag("settings.voice"))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             NativeSectionLabel(stringResource(R.string.settings_connections))
             NativeSettingsRow(stringResource(R.string.entry_deepseek_title), stringResource(R.string.entry_deepseek_detail),

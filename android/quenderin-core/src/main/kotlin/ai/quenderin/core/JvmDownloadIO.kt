@@ -48,7 +48,12 @@ class JvmHttpRangeClient(
             if (rangeHeader != null) setRequestProperty("Range", rangeHeader)
         }
 
-        val code = conn.responseCode
+        val code = try {
+            conn.responseCode
+        } catch (error: Exception) {
+            conn.disconnect()
+            throw error
+        }
         if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
             conn.disconnect()
             throw DownloadException("HTTP $code for $url")
@@ -61,7 +66,18 @@ class JvmHttpRangeClient(
         // docs/BUG_JOURNAL.md H9).
         val resumed = code == HttpURLConnection.HTTP_PARTIAL && contentRangeStartMatches(conn, expectedStart)
         val total = totalBytes(conn, resumed, expectedStart)
-        val stream = conn.inputStream
+        val stream = try {
+            conn.inputStream
+        } catch (error: Exception) {
+            conn.disconnect()
+            throw error
+        }
+        var closed = false
+        fun close() {
+            if (closed) return
+            closed = true
+            try { stream.close() } finally { conn.disconnect() }
+        }
         val body = sequence {
             val buffer = ByteArray(chunkSize)
             try {
@@ -71,11 +87,11 @@ class JvmHttpRangeClient(
                     if (n > 0) yield(buffer.copyOf(n))
                 }
             } finally {
-                stream.close()
-                conn.disconnect()
+                close()
             }
         }
-        return RangeResponse(totalBytes = total, resumed = resumed, body = body)
+        return RangeResponse(totalBytes = total, resumed = resumed, body = body,
+            isPartial = code == HttpURLConnection.HTTP_PARTIAL, onClose = ::close)
     }
 
     /** Whether a 206's `Content-Range: bytes start-end/total` actually starts at [offsetBytes]. */
