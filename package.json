@@ -63,7 +63,7 @@
     "test:ui": "cd ui && npm test"
   },
   "dependencies": {
-    "@handy-computer/models": "0.2.3",
+    "@handy-computer/models": "0.3.0",
     "@xenova/transformers": "^2.17.2",
     "commander": "^15.1.0",
     "cors": "^2.8.6",
@@ -76,7 +76,7 @@
     "pngjs": "^7.0.0",
     "tesseract.js": "^7.0.0",
     "unzipper": "^0.12.5",
-    "ws": "^8.23.0"
+    "ws": "^8.23.1"
   },
   "optionalDependencies": {
     "@picovoice/porcupine-node": "^4.0.2",
@@ -95,7 +95,7 @@
     "@types/pngjs": "^6.0.5",
     "@types/unzipper": "^0.10.11",
     "@types/ws": "^8.18.2",
-    "@typescript-eslint/eslint-plugin": "^8.73.0",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.46.2",
     "@vitest/coverage-v8": "^4.1.12",
     "electron": "^42.11.18",
