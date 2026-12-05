@@ -40,6 +40,14 @@
   <h1>What's new</h1>
   <p class="legal-updated">Updates to the app and website, newest first. See the <a href="https://github.com/alikatgh/quenderin/commits/main" rel="noopener">git history</a> for technical changes.</p>
 
+  <h2 id="2026-12-05-v0-6-4">5 December 2026 &middot; Quenderin 0.6.4: desktop release</h2>
+  <ul>
+    <li><strong>Desktop 0.6.4 is published for Windows and Linux.</strong> <a href="https://github.com/alikatgh/quenderin/releases/tag/v0.6.4" rel="noopener">v0.6.4 on GitHub Releases</a> has the Windows Setup and Portable builds and the Linux <code>.deb</code> and AppImage, built by CI from <code>b77d4b5</code>. The Windows builds are unsigned.</li>
+    <li><strong>Local dictation in the chat composer</strong> on Mac, iPhone, and Android, with hold-or-tap recording, a two-minute cap, and a local speech-to-text model picker on desktop. This is the work from the 4 December entry below.</li>
+    <li><strong>Version 0.6.4 in source for every app.</strong> Desktop 0.6.4, Android 0.6.4 (version code 9), and Apple 0.6.4 (<a href="https://github.com/alikatgh/quenderin/pull/292" rel="noopener">#292</a>, merge <code>b77d4b5</code>). The download page now lists the current store versions and desktop 0.6.4.</li>
+  </ul>
+  <p>The App Store lists Mac and iPhone as 0.6.3 on 5 December 2026; 0.6.4 reaches the stores only after App Store review and Google Play rollout, so check each listing. CI compiled the Apple and Android apps; NOT device-tested. No microphone capture, speech-model download, or speech inference has been verified on a phone or a Mac. <a href="blog-quenderin-0-6-4-december-2026">Read the 5 December note</a>.</p>
+
   <h2 id="2026-12-04-composer-dictation">4 December 2026 &middot; Local dictation in the composer (source)</h2>
   <ul>
     <li><strong>Speech-to-text picker on desktop.</strong> An optional onboarding step and Settings &rarr; Voice list 29 curated on-device speech models, with pausable downloads checked by SHA-256. Dictation uses <code>transcribe.cpp</code>, and Ctrl/&#8984;+Shift+M works only inside the Quenderin window. (<a href="https://github.com/alikatgh/quenderin/pull/251" rel="noopener">#251</a>, merge <code>45d0b4a</code>.)</li>

@@ -1,5 +1,23 @@
 # Changelog
 
+## 5 December 2026 — Quenderin 0.6.4: desktop release
+
+- Desktop 0.6.4 is published for Windows and Linux:
+  [v0.6.4](https://github.com/alikatgh/quenderin/releases/tag/v0.6.4) has the
+  Windows Setup and Portable builds and the Linux `.deb` and AppImage, built by
+  CI from `b77d4b5`. The Windows builds are unsigned.
+- Local dictation in the chat composer on Mac, iPhone, and Android (hold-or-tap,
+  two-minute cap) and the desktop speech-to-text picker, as described in the
+  4 December entry below.
+- Version 0.6.4 in source: desktop 0.6.4, Android 0.6.4 (versionCode 9), Apple
+  0.6.4 ([#292](https://github.com/alikatgh/quenderin/pull/292), merge `b77d4b5`).
+- The App Store lists Mac and iPhone as 0.6.3 on 5 December 2026. 0.6.4 reaches
+  the stores only after App Store review and Google Play rollout; check each
+  listing. CI compiled the Apple and Android apps; NOT device-tested. No
+  microphone capture, speech-model download, or speech inference has been
+  verified on a phone or a Mac.
+  [Blog note](https://quenderin.org/blog-quenderin-0-6-4-december-2026).
+
 ## 4 December 2026 — local dictation on main (source)
 
 Source on `main`, not a store release. CI compiled the Apple and Android apps; NOT device-tested. No simulator or device microphone capture, speech-model download, or speech inference was verified, and this is not a store release.
