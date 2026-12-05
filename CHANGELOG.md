@@ -1,5 +1,59 @@
 # Changelog
 
+## 5 December 2026 — Quenderin 0.6.4: desktop release
+
+- Desktop 0.6.4 is published for Windows and Linux:
+  [v0.6.4](https://github.com/alikatgh/quenderin/releases/tag/v0.6.4) has the
+  Windows Setup and Portable builds and the Linux `.deb` and AppImage, built by
+  CI from `b77d4b5`. The Windows builds are unsigned.
+- Local dictation in the chat composer on Mac, iPhone, and Android (hold-or-tap,
+  two-minute cap) and the desktop speech-to-text picker, as described in the
+  4 December entry below.
+- Version 0.6.4 in source: desktop 0.6.4, Android 0.6.4 (versionCode 9), Apple
+  0.6.4 ([#292](https://github.com/alikatgh/quenderin/pull/292), merge `b77d4b5`).
+- The App Store lists Mac and iPhone as 0.6.3 on 5 December 2026. 0.6.4 reaches
+  the stores only after App Store review and Google Play rollout; check each
+  listing. CI compiled the Apple and Android apps; NOT device-tested. No
+  microphone capture, speech-model download, or speech inference has been
+  verified on a phone or a Mac.
+  [Blog note](https://quenderin.org/blog-quenderin-0-6-4-december-2026).
+
+## 4 December 2026 — local dictation on main (source)
+
+Source on `main`, not a store release. CI compiled the Apple and Android apps; NOT device-tested. No simulator or device microphone capture, speech-model download, or speech inference was verified, and this is not a store release.
+
+- Desktop speech-to-text picker and in-window push-to-talk
+  ([#251](https://github.com/alikatgh/quenderin/pull/251), merge `45d0b4a`). Optional onboarding step and Settings →
+  Voice list 29 curated on-device speech models from the Handy catalog, run
+  with `transcribe.cpp`. Downloads are pausable and checked with SHA-256.
+  Ctrl/⌘+Shift+M dictates into the Chat and Device Agent composers while the
+  Quenderin window has focus; it is not a global shortcut.
+- Composer dictation on Mac, iPhone, and Android
+  ([#287](https://github.com/alikatgh/quenderin/pull/287), merge `5d431bc`, the work from
+  [#269](https://github.com/alikatgh/quenderin/pull/269) rebuilt onto `main`). Hold-to-talk mic in the chat
+  composer with a two-minute cap and elapsed-time warning. Apple Speech is
+  used when available, then a local Hex/Parakeet model with a one-tap
+  download; Android downloads a local Parakeet model through WorkManager.
+- Hold-or-tap, history, and idle unload
+  ([#289](https://github.com/alikatgh/quenderin/pull/289), merge `b4cda33`, the work from
+  [#284](https://github.com/alikatgh/quenderin/pull/284) rebuilt onto `main`). A press starts recording. Release
+  before 300 ms keeps recording until the next press; hold for 300 ms or
+  longer is push-to-talk. VoiceOver, TalkBack, and Enter or Space always
+  toggle. Voice settings keep the last 20 transcripts, copy the last one, or
+  clear history; the desktop tray has Copy last transcript. Mac, iPhone, and
+  Android can unload the speech model Never, Immediately, or after 2, 5, 10, or
+  15 minutes or 1 hour (default 5). Desktop starts `transcribe.cpp` per
+  request, so Unload is disabled there.
+- Not included: pasting into other apps, the Accessibility API, a global
+  hotkey, an Android keyboard (IME), an iOS keyboard extension, always-on
+  dictation, or local-LLM transcript cleanup.
+- Still open and not on `main`: store-copy refresh
+  [#252](https://github.com/alikatgh/quenderin/pull/252), remaining Local API nits [#266](https://github.com/alikatgh/quenderin/pull/266), and the
+  earlier voice write-ups [#253](https://github.com/alikatgh/quenderin/pull/253) and [#268](https://github.com/alikatgh/quenderin/pull/268), which
+  describe voice as pending and are superseded by this entry.
+- No store upload. The last store record on `main` is the 29 November
+  source-status entry below. [Blog note](https://quenderin.org/blog-composer-dictation-december-2026).
+
 ## 29 November 2026 — source status
 
 - macOS Local API on `main`: opt-in `127.0.0.1:11435`, Keychain Bearer key,
@@ -24,7 +78,8 @@
   [#200](https://github.com/alikatgh/quenderin/pull/200),
   [#139](https://github.com/alikatgh/quenderin/pull/139),
   [#138](https://github.com/alikatgh/quenderin/pull/138)).
-- Not on `main`: voice UI
+- Not on `main` as of 29 November (the voice UI landed on 4 December, see
+  the entry above): voice UI
   [#269](https://github.com/alikatgh/quenderin/pull/269),
   [#251](https://github.com/alikatgh/quenderin/pull/251),
   [#253](https://github.com/alikatgh/quenderin/pull/253),
