@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Quenderin 0.6.4: desktop release and dictation in the composer — Quenderin blog</title>
+<meta name="description" content="Quenderin 0.6.4 is published for Windows and Linux. Source versions for Mac, iPhone, and Android are 0.6.4 and include hold-or-tap dictation in the chat composer. Dictation was CI-compiled, not device-tested; store listings update only after review and rollout." />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+<script src="theme.js"></script>
+<link rel="canonical" href="https://quenderin.org/blog-quenderin-0-6-4-december-2026" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Quenderin" />
+<meta property="og:title" content="Quenderin 0.6.4: desktop release and dictation in the composer" />
+<meta property="og:description" content="Quenderin 0.6.4 is published for Windows and Linux. Source versions for Mac, iPhone, and Android are 0.6.4 and include hold-or-tap dictation in the chat composer. Dictation was CI-compiled, not device-tested; store listings update only after review and rollout." />
+<meta property="og:url" content="https://quenderin.org/blog-quenderin-0-6-4-december-2026" />
+<meta property="og:image" content="https://quenderin.org/og-image.png" />
+<meta property="article:published_time" content="2026-12-05" />
+<meta property="article:modified_time" content="2026-12-05" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="icon" href="favicon-16.png" sizes="16x16" type="image/png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="manifest" href="site.webmanifest" />
+<link rel="stylesheet" href="styles.css?v=20261124-craft" />
+<link rel="stylesheet" href="lucide-icons.css?v=20261122-polish" />
+<link rel="preload" href="fonts/chunkfive-regular.woff2" as="font" type="font/woff2" crossorigin />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Quenderin 0.6.4: desktop release and dictation in the composer","description":"Quenderin 0.6.4 is published for Windows and Linux. Source versions for Mac, iPhone, and Android are 0.6.4 and include hold-or-tap dictation in the chat composer. Dictation was CI-compiled, not device-tested; store listings update only after review and rollout.","datePublished":"2026-12-05","dateModified":"2026-12-05","author":{"@type":"Organization","name":"Quenderin"},"image":"https://quenderin.org/og-image.png","mainEntityOfPage":"https://quenderin.org/blog-quenderin-0-6-4-december-2026"}</script>
+<link rel="stylesheet" href="blog-illustrations.css?v=20261028" />
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="legal-header">
+  <div class="container container-wide post-header">
+    <a class="brand" href="./" aria-label="Quenderin home"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Quenderin</span></a>
+    <nav class="post-nav" aria-label="Blog">
+      <a href="docs/"><span class="qi qi-book-open" aria-hidden="true"></span>Docs</a>
+      <a href="blog">&larr; Blog</a>
+      <a href="tell-me-more">Explore the app</a>
+      <a href="https://github.com/alikatgh/quenderin" rel="noopener">GitHub</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main class="container legal" id="main">
+  <p class="eyebrow"><span class="qi qi-mic" aria-hidden="true"></span>Release note</p>
+  <h1>Quenderin 0.6.4: desktop release and dictation in the composer</h1>
+  <p class="legal-updated"><time datetime="2026-12-05">5 December 2026</time> &middot; Quenderin</p>
+  <p>Quenderin 0.6.4 is out for Windows and Linux. The same version number is in the source for Mac, iPhone, and Android, together with the local dictation described in the <a href="blog-composer-dictation-december-2026">4 December note</a>. The version bump landed as <a href="https://github.com/alikatgh/quenderin/pull/292" rel="noopener">#292</a> (merge <code>b77d4b5</code>).</p>
+
+  <h2 id="desktop">Desktop: published</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#waveform"></use></svg>
+  <p><a href="https://github.com/alikatgh/quenderin/releases/tag/v0.6.4" rel="noopener">Quenderin v0.6.4</a> was published on 5 December 2026 on GitHub Releases, built by CI from <code>b77d4b5</code>. It has the Windows Setup and Portable builds and the Linux <code>.deb</code> and AppImage. The Windows builds are unsigned, so Windows may show an unrecognized-app prompt. The <a href="download">download page</a> links to the latest release.</p>
+
+  <h2 id="dictation">What is new: local dictation in the composer</h2>
+  <p>On Mac, iPhone, and Android the chat composer has a mic control that records on the device and puts the transcript into your draft. A press starts recording. Release before 300 milliseconds and recording continues until your next press. Hold for 300 milliseconds or longer and it works as push-to-talk. Recording stops at two minutes. On desktop, an optional speech-to-text picker lists 29 on-device speech models, and the mic button and Ctrl/&#8984;+Shift+M work while the Quenderin window has focus. Transcripts stay on the device.</p>
+  <p>Dictation goes only into Quenderin&rsquo;s own composers. There is no pasting into other apps, no system-wide hotkey, no keyboard extension, and no always-on dictation.</p>
+
+  <h2 id="stores">Mac, iPhone, and Android</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#evidence"></use></svg>
+  <p>The source is at Apple marketing version 0.6.4 and Android 0.6.4 (version code 9). Store listings change only after App Store review and Google Play rollout. On 5 December 2026 the App Store lists Mac and iPhone as <strong>0.6.3</strong>, so 0.6.4 is not what you get from the store until Apple approves it. Check each listing for the version you will receive.</p>
+
+  <h2 id="verification">Verification</h2>
+  <p>CI compiled the Apple and Android apps; NOT device-tested. No simulator or device microphone capture, speech-model download, or speech inference has been verified, so this note does not claim dictation was tried on a phone or a Mac. The desktop installers were built and published by CI; they were not run on a Windows or Linux machine for this note.</p>
+  <p>Read the <a href="changelog#2026-12-05-v0-6-4">changelog entry</a> or the <a href="https://github.com/alikatgh/quenderin/releases/tag/v0.6.4" rel="noopener">release page</a>.</p>
+</main>
+</body>
+</html>
