@@ -1,0 +1,5 @@
+0.6.3 builds on the approved 0.6.2 (iOS) and 0.6.1 (Mac) app. It adds experimental catalog entries for local image generation (Kromoss, with an optional 8-step mode) and on-device speech recognition, plus engine and dependency updates. Source 5e7b4d16ea2ed5be555fcdf5d3e5fa7ae872a063.
+
+No Quenderin account is required. Choose and download a small compatible model over Wi-Fi for ordinary local chat. No model download or server provisioning starts automatically. An experimental catalog entry is a manual engine choice, not tested inference. DeepSeek, My computer, and Step 5 are the same optional destinations as before; each sends data only after the person chooses it.
+
+Hosted compilation and unit checks passed for this source. This build is not tested full-weight inference, and no simulator or physical device was run for this submission. The App Store is not offered in France while an encryption filing is pending.

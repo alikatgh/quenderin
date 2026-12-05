@@ -1,0 +1,3 @@
+Quenderin 0.6.3 updates the on-device engines and model catalogs, including experimental entries for local image generation (Kromoss, with an optional 8-step mode) and on-device speech recognition.
+
+Experimental entries are manual choices. They are not tested inference, and nothing is downloaded until you choose a model. Local models stay on the device, and no Quenderin account is needed. Optional remote destinations are unchanged and send data only when you choose them.
