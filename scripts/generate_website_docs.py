@@ -356,6 +356,7 @@ PAGES: tuple[DocPage, ...] = (
         sources=(
             "SECURITY.md",
             "docs/legal/privacy-policy.md",
+            "docs/EXPORT_COMPLIANCE.md",
             "docs/releases/2026-10-28-native-060/encryption-technical-summary.md",
             "docs/audits/2026-06-16-store-compliance-audit.md",
         ),
