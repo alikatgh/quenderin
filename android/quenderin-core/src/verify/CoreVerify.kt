@@ -1400,6 +1400,78 @@ fun main() {
     check("sha256 matches the NIST 'abc' test vector",
         ModelIntegrity.sha256Hex("abc".toByteArray()) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
 
+    // --- Hugging Face open GGUF search (port of Apple HuggingFaceModelSearch) ---
+    check("HF search parses hits, gating and the exact community label", run {
+        val hits = HuggingFaceCatalog.parseSearch("""
+        [
+          {"id":"bartowski/Meta-Llama-3.1-8B-Instruct-GGUF","downloads":271546,"gated":false,"likes":12,"tags":["gguf","text-generation"],"pipeline_tag":"text-generation"},
+          {"id":"meta-llama/Llama-3.1-8B-Instruct","downloads":9000000,"gated":"manual"}
+        ]
+        """.trimIndent())
+        hits.size == 2 && hits[0].downloads == 271546L && !hits[0].gated && hits[1].gated &&
+            hits[0].hubUrl == "https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF" &&
+            hits[0].detailBlurb == "~8B-class · text generation · community GGUF (not Quenderin-vetted)" &&
+            hits[0].copy(gated = true).detailBlurb.endsWith(HuggingFaceCatalog.GATED_LABEL)
+    })
+    check("HF quants keep only GGUF, prefer LFS size/sha and encode the filename", run {
+        val quants = HuggingFaceCatalog.parseQuants("acme/Model-GGUF", """
+        {"siblings":[
+          {"rfilename":"README.md","size":1200},
+          {"rfilename":"Model-Q4_K_M.gguf","size":10,"lfs":{"oid":"abc123","size":4700000000}},
+          {"rfilename":"Split-00001-of-00002.gguf","lfs":{"oid":"x","size":1}}
+        ]}
+        """.trimIndent())
+        quants.size == 1 && quants[0].sizeBytes == 4_700_000_000L && quants[0].sha256 == "abc123" &&
+            quants[0].quant == "Q4_K_M" &&
+            quants[0].downloadUrl == "https://huggingface.co/acme/Model-GGUF/resolve/main/Model-Q4_K_M.gguf?download=true" &&
+            HuggingFaceCatalog.searchUrl("llama 3") ==
+            "https://huggingface.co/api/models?search=llama%203&filter=gguf&sort=downloads&direction=-1&limit=25" &&
+            HuggingFaceCatalog.downloadUrl("acme/Model-GGUF", "model (v2)-Q4_K_M.gguf")
+                ?.endsWith("model%20(v2)-Q4_K_M.gguf?download=true") == true
+    })
+    check("HF repo/filename validation blocks traversal and non-GGUF", run {
+        HuggingFaceCatalog.isValidRepo("bartowski/Meta-Llama-3.1-8B-Instruct-GGUF") &&
+            !HuggingFaceCatalog.isValidRepo("owner") && !HuggingFaceCatalog.isValidRepo("owner/Model/extra") &&
+            !HuggingFaceCatalog.isValidRepo("-owner/model") &&
+            HuggingFaceCatalog.isValidFilename("Model-Q4_K_M.gguf") &&
+            !HuggingFaceCatalog.isValidFilename("../evil.gguf") &&
+            !HuggingFaceCatalog.isValidFilename("dir/evil.gguf") &&
+            !HuggingFaceCatalog.isValidFilename("model.safetensors") &&
+            HuggingFaceCatalog.downloadUrl("a/b", "../m.gguf") == null
+    })
+    check("HF quant labels and param estimates match the Apple rules", run {
+        HuggingFaceCatalog.quantLabel("foo-iq4_nl.gguf") == "IQ4_NL" &&
+            HuggingFaceCatalog.quantLabel("plain-model.gguf") == "GGUF" &&
+            HuggingFaceCatalog.estimatedParams("Meta-Llama-3.1-8B-Instruct") == 8.0 &&
+            HuggingFaceCatalog.estimatedParams("Llama-3.2-1B-Instruct") == 1.0 &&
+            HuggingFaceCatalog.estimatedParams("MaziyarPanahi/Mistral-Large-Instruct-2411-GGUF") == 123.0 &&
+            HuggingFaceCatalog.estimatedParams("Phi-3-mini-4k-instruct-GGUF") == 3.8 &&
+            HuggingFaceCatalog.estimatedParams("Qwen3.6-35B-A3B-GGUF") == 35.0
+    })
+    check("HF local filenames are repo-namespaced and byte-bounded", run {
+        val normal = HuggingFaceCatalog.safeLocalFilename("owner/Repo-GGUF", "m-Q4_K_M.gguf")
+        val long = HuggingFaceCatalog.safeLocalFilename("a".repeat(300), "m".repeat(300) + ".gguf")
+        normal == "owner_Repo-GGUF__m-Q4_K_M.gguf" && long.toByteArray(Charsets.UTF_8).size <= 200 &&
+            long.endsWith(".gguf")
+    })
+    check("HF GGUF integrity requires magic, exact size and optional sha256", run {
+        val payload = ModelIntegrity.GGUF_MAGIC + ByteArray(32) { (it % 5).toByte() }
+        val sha = ModelIntegrity.sha256Hex(payload)
+        val file = java.io.File.createTempFile("quenderin-hf-gguf", ".gguf")
+        try {
+            file.writeBytes(payload)
+            val good = GGUFIntegrity.verify(file, payload.size.toLong(), sha)
+            val badMagic = GGUFIntegrity.verify(payload.copyOf().also { it[0] = 0x4E.toByte() }, payload.size.toLong(), sha)
+            val badSize = GGUFIntegrity.verify(file, payload.size.toLong() + 1, sha)
+            val badSha = GGUFIntegrity.verify(file, payload.size.toLong(), "0".repeat(64))
+            good.valid && good.magicValid && good.sizeValid && good.sha256Valid == true &&
+                !badMagic.valid && !badMagic.magicValid && !badSize.valid && !badSize.sizeValid &&
+                !badSha.valid && badSha.sha256Valid == false
+        } finally {
+            file.delete()
+        }
+    })
+
     // --- Support contact (Generative-AI "report this response" mailto; twin of Swift) ---
     check("report mailto targets the support address", run {
         val uri = SupportContact.reportMailtoUri("hello", "chat")
