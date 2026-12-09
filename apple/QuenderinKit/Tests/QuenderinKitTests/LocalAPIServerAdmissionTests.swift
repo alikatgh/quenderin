@@ -101,7 +101,7 @@ final class LocalAPIServerAdmissionTests: XCTestCase {
         // The fixture replies are smaller than 4 KiB and the server closes the write side.
         client.receive(minimumIncompleteLength: 4096, maximumLength: 4096) { @Sendable data, _, _, error in
             response.withLock {
-                if let error, data == nil {
+                if let error, data?.isEmpty != false {
                     $0 = .failure(error)
                 } else {
                     $0 = .success(data ?? Data())
