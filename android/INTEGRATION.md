@@ -30,6 +30,7 @@ the highest uploaded code across tracks. See the
 | `quenderin-core` (Kotlin brain) | Portable source and fixture tests | `kotlinc` verification and `:quenderin-core:test` |
 | Prism/Muse source identity | Build-time gate | `prepare_prism_runtime.py verify` and CMake's provenance check |
 | Image runtime and package identity | Build and final-package gates | `build_android_diffusion.sh` seals the private runtime; `verify_diffusion_android_package.py` checks APK/AAB bytes, dependency closure and 16 KiB alignment |
+| Speech runtime and package identity | Build and final-package gates | `build_android_speech.sh` seals the private Hex/transcribe.cpp runtime (no model weights); `verify_speech_android_package.py` checks APK/AAB bytes, dependency closure and 16 KiB alignment |
 | Noise/JNA SDK and package identity | Hosted build and final-package gates | `native_sdk.py build --platform android` runs in hosted Linux x86_64 GitHub Actions; `native_sdk.py verify-package` checks Noise/JNA bytes, `arm64-v8a`, 16 KiB ELF alignment for every `.so`, and stored APK ZIP alignment |
 | `jni/llama_jni.cpp` and Compose app | Hosted compilation gate | CI builds `assembleDebug` and `bundleRelease` with prepared Prism, image, and Noise/JNA runtimes |
 | Signed Google Play update | Separate release step | Requires the package's registered upload key and Play Console acceptance |
@@ -77,6 +78,7 @@ llama.cpp stays C/C++; `jni/llama_jni.cpp` is the only glue (twin of the Swift a
    quenderin_diffusion_work="/absolute/new/android-diffusion"
    quenderin_remote_sdk="/absolute/new/remote-android-sdk"
    bash scripts/build_android_diffusion.sh "$quenderin_diffusion_work"
+   bash scripts/build_android_speech.sh "$quenderin_speech_work"
    # Hosted Linux x86_64 GitHub Actions only (requires GITHUB_ACTIONS=true, CI=true,
    # and the NDK linux-x86_64 prebuilt toolchain):
    rustup toolchain install 1.90.0 --profile minimal
@@ -99,6 +101,7 @@ llama.cpp stays C/C++; `jni/llama_jni.cpp` is the only glue (twin of the Swift a
      -Pquenderin.runtime=prism \
      -Pquenderin.llamaDir="$quenderin_root/android/jni/llama.cpp" \
      -Pquenderin.diffusionLibDir="$quenderin_diffusion_work/jniLibs" \
+     -Pquenderin.speechLibDir="$quenderin_speech_work/jniLibs" \
      -Pquenderin.remoteCryptoDir="$quenderin_remote_sdk"
    ./gradlew :quenderin-core:test --no-daemon --console=plain
    ```
