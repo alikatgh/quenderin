@@ -224,10 +224,14 @@ final class CloudJourneyTests: XCTestCase {
         require(app.staticTexts["Try one"], "New Chat must open an empty conversation")
         XCTAssertEqual(app.windows.containing(.textField, identifier: "Message").count, 1)
         // SidebarChatRow combines its children into one accessibility element. On macOS a
-        // combined List row can surface its title through label, value or title (and the label
-        // may lead with the avatar or follow the title), so match any of them, not a label prefix.
-        let savedRow = app.descendants(matching: .any).matching(NSPredicate(
-            format: "label CONTAINS %@ OR value CONTAINS %@ OR title CONTAINS %@", draft, draft, draft
+        // combined List row can surface its title through label or title (and the label may lead
+        // with the avatar or follow the title), so match CONTAINS rather than a label prefix.
+        // Only string-typed attributes use CONTAINS: `value` can be an NSNumber (switches,
+        // scrollers), and CONTAINS on a non-string raises, so value is matched with == instead.
+        // Scope the search to the main window so the open Settings window cannot satisfy it.
+        let newMain = app.windows.containing(.textField, identifier: "Message").firstMatch
+        let savedRow = newMain.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ OR title CONTAINS %@ OR value == %@", draft, draft, draft
         )).firstMatch
         require(savedRow, "The prior saved conversation must remain in the sidebar")
         let focusedDraft = "Unsent cloud focus fixture"
