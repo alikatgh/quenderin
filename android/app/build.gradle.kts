@@ -181,6 +181,9 @@ gradle.taskGraph.whenReady {
     if (releaseTasks.isNotEmpty() && runtimeName == "prism" && diffusionLibDir == null) {
         throw GradleException("This release requires the verified isolated image runtime; prepare it with scripts/build_android_diffusion.sh and pass -Pquenderin.diffusionLibDir.")
     }
+    if (releaseTasks.isNotEmpty() && runtimeName == "prism" && speechLibDir == null) {
+        throw GradleException("This release requires the verified on-device speech runtime; prepare it with scripts/build_android_speech.sh and pass -Pquenderin.speechLibDir.")
+    }
     if (releaseTasks.isNotEmpty() && runtimeName == "prism" && !nativeRemoteCrypto) {
         throw GradleException("This release requires the verified Noise/JNA SDK; prepare it with native/remote-crypto/tools/native_sdk.py and pass -Pquenderin.remoteCryptoDir.")
     }

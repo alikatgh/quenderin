@@ -77,6 +77,26 @@ class AndroidSpeechPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'source identity'):
             self.with_package(stamp_update=lambda s: s.update(revision='0' * 40), package=False)
 
+    def test_wrong_abi_hex_or_stamp_version_is_rejected(self):
+        for change in ({'abiVersion': 2}, {'hexRevision': '0' * 40}, {'version': 2}):
+            with self.assertRaisesRegex(ValueError, 'source identity'):
+                self.with_package(stamp_update=lambda s, c=change: s.update(c), package=False)
+
+    def test_tampered_library_bytes_fail_checksum(self):
+        with self.assertRaisesRegex(ValueError, 'checksum'):
+            self.with_package(stamp_update=lambda s: s['files'].update({'libquenderin_speech_jni.so': '0' * 64}),
+                              package=False)
+
+    def test_missing_or_stale_jni_bridge_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'Missing'):
+            self.with_package(lambda files: files.pop('libquenderin_speech_jni.so'))
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            self.with_package(lambda files: files.update({'libquenderin_speech_jni.so': elf(('libc.so',))}), bundle=True)
+
+    def test_nested_packaged_library_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'nested'):
+            self.with_package(lambda files: files.update({'extra/libquenderin_speech.so': elf()}))
+
     def test_shared_stl_policy_is_rejected(self):
         with self.assertRaisesRegex(ValueError, 'dependency policy'):
             self.with_package(stamp_update=lambda s: s.update(androidStl='c++_shared'), package=False)
@@ -101,6 +121,17 @@ class AndroidSpeechBuildScriptTests(unittest.TestCase):
                      'verify-library', 'verify_speech_android_package.py', '--strip-unneeded'):
             self.assertIn(flag, text)
         self.assertNotIn('verify-model', text)  # never fetches model weights
+
+    def test_release_gradle_requires_speech_runtime(self):
+        gradle = (ROOT / 'android/app/build.gradle.kts').read_text()
+        self.assertIn('runtimeName == "prism" && speechLibDir == null', gradle)
+        self.assertIn('scripts/build_android_speech.sh', gradle)
+
+    def test_speech_cmake_keeps_symbols_private_and_16k_aligned(self):
+        cmake = (ROOT / 'native/speech/CMakeLists.txt').read_text()
+        for flag in ('--version-script', '--exclude-libs,ALL', '-Bsymbolic', 'max-page-size=16384',
+                     'common-page-size=16384', 'quenderin_speech_jni'):
+            self.assertIn(flag, cmake)
 
     def run_build(self, *args, env=None):
         merged = {k: v for k, v in os.environ.items() if k != 'ANDROID_NDK_HOME'}
