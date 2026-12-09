@@ -389,7 +389,7 @@
   "dl.eyebrow": "Install on your device",
   "dl.h1": "Download Quenderin",
   "dl.intro": "Free native apps for Mac and iPhone, desktop previews for Windows and Linux, and an Android closed beta. No account or subscription required.",
-  "dl.ver.note": "<strong>Store build note (5 Dec):</strong> Mac and iPhone on the App Store are currently version <strong>0.6.3</strong>. Version <strong>0.6.4</strong>, with dictation in the chat composer, is not live until Apple approves it, so check the listing for the version you will get. Desktop <strong>0.6.4</strong> for Windows and Linux is on <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>. <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>Read the 0.6.4 note</a>.",
+  "dl.ver.note": "<strong>Store build note (9 Dec):</strong> Mac and iPhone on the App Store are now version <strong>0.6.4</strong>, with dictation in the chat composer. Apple approved 0.6.4 on 6 December 2026; check the listing for the version you will get. Desktop <strong>0.6.4</strong> for Windows and Linux is on <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>. <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>Read the 0.6.4 note</a>.",
   "dl.apple.h2": "Mac and iPhone",
   "dl.apple.lead": "Native SwiftUI apps signed on the App Store. Download a quantized GGUF model once, then chat offline.",
   "dl.mac.desc": "Native Mac app built in SwiftUI. Write, learn, and run local models on Apple Silicon or Intel.",
