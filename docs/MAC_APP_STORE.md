@@ -12,9 +12,10 @@ It is **free** (Apple’s 30% is irrelevant for a free listing). Goal: branding 
 | GitHub Releases | Windows + Linux installers only | Yes (desktop-release workflow) |
 
 iOS uses the same bundle id / universal-style identity where configured:
-`ai.quenderin.Quenderin`. Version **0.2.0** (build **2**).
+`ai.quenderin.Quenderin`. The source version and build settings are in
+`apple/QuenderinApp/project.yml` (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`).
 
-Last updated: 2026-07-09
+Last updated: 2026-11-28
 
 ---
 

@@ -373,15 +373,49 @@ def apply_source_patch(source: Path) -> dict:
             shutil.rmtree(staging)  # This invocation created and exclusively owns the staging directory.
 
 
+# Empty values reset inherited headers and helpers. actions/checkout stores this
+# job's token as http.https://github.com/.extraheader. GitHub rejects that token for
+# every other repository, including the public Prism source, and git then prompts for
+# a username. A hosted runner has no terminal, so the prompt fails before the pinned
+# revision is fetched.
+PUBLIC_GIT_OVERRIDES = (
+    "credential.helper=",
+    "core.askPass=",
+    "http.extraheader=",
+    "http.https://github.com/.extraheader=",
+)
+
+
+def public_git_env() -> dict[str, str]:
+    """Drop credentials that belong to this repository, not the public Prism source."""
+    env = os.environ.copy()
+    for name in ("GITHUB_TOKEN", "GH_TOKEN", "GIT_ASKPASS", "SSH_ASKPASS"):
+        env.pop(name, None)
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
+def public_git_command(args: list[str]) -> list[str]:
+    command = ["git"]
+    for item in PUBLIC_GIT_OVERRIDES:
+        command.extend(("-c", item))
+    command.extend(args)
+    return command
+
+
+def public_git(args: list[str]) -> None:
+    subprocess.run(public_git_command(args), check=True, env=public_git_env())
+
+
 def fetch(destination: Path) -> dict:
     # Never reset, update, clean or replace a pre-existing checkout or path.
     if destination.exists() or destination.is_symlink():
         raise ValueError("Destination already exists; verify it or choose a new empty path")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "clone", "--config", "core.autocrlf=false", "--depth", "1", "--single-branch", "--branch",
-                    LOCK["branch"], LOCK["repository"], str(destination)], check=True)
-    subprocess.run(["git", "-C", str(destination), "fetch", "--depth", "1", "origin", LOCK["revision"]], check=True)
-    subprocess.run(["git", "-C", str(destination), "checkout", "--detach", LOCK["revision"]], check=True)
+    public_git(["clone", "--config", "core.autocrlf=false", "--depth", "1", "--single-branch", "--branch",
+                LOCK["branch"], LOCK["repository"], str(destination)])
+    public_git(["-C", str(destination), "fetch", "--depth", "1", "origin", LOCK["revision"]])
+    public_git(["-C", str(destination), "checkout", "--detach", LOCK["revision"]])
     return apply_source_patch(destination)
 
 
