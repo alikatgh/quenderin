@@ -6,9 +6,15 @@ it does not build Android/native code, change the Play upload key, upload anythi
 or read `android/keystore.properties`. The separate replacement-key generator below
 is for the user's explicitly authorized upload-key reset preparation.
 
-The expected upload certificate SHA-256 is
-`8B:38:F4:E5:85:88:3A:B7:37:F2:91:8F:49:90:BA:40:17:67:A0:39:37:EB:2A:68:72:88:BD:E3:E9:49:CF:3D`.
-The existing private keystore location and alias remain unverified. On 2026-10-28,
+The pinned upload certificate SHA-256 is
+`88:0A:CA:18:0C:19:3B:CB:D6:70:F1:AF:DD:C2:B0:E1:5E:95:F7:55:77:18:05:E4:70:AA:5E:75:38:4F:8B:6F`
+(SHA-1 `A5:34:0E:4D:EF:C0:9B:A6:06:AB:14:CC:CF:F8:31:52:BA:05:02:6E`).
+Play recorded this certificate as active when the upload key reset activated on
+2026-11-11T13:57:55Z. The previous upload certificate
+`8B:38:F4:E5:85:88:3A:B7:37:F2:91:8F:49:90:BA:40:17:67:A0:39:37:EB:2A:68:72:88:BD:E3:E9:49:CF:3D`
+was retired on that date. Confirm the fingerprint in Play Console
+(App integrity, Upload key certificate) before uploading a signed bundle.
+The private keystore for the retired certificate was never verified. On 2026-10-28,
 the user explicitly authorized a bounded search and a replacement upload key if
 the original could not be found. The bounded follow-up located no usable key;
 repository and `github-pages` environment Actions secret counts were both zero.
@@ -111,13 +117,15 @@ Do not choose an app signing key upgrade or create another app record.
 
 Record the reset receipt and the effective date/time Google displays or confirms.
 The current official help does not specify a guaranteed completion interval; do
-not promise a fixed 48-hour wait. Verify the effective **upload certificate**
-fingerprint in Play against the new receipt before enabling it in the signer.
-Only after that verification, update the public `CERT_SHA256` pin and its focused
-tests to the confirmed certificate. The current pin stays unchanged during key
-generation and reset preparation, so the signer intentionally rejects the new key
-until that separate change is verified. Then use the signing command below with
-the new `.p12` location, alias `quenderin-upload`, and the same password twice.
+not promise a fixed 48-hour wait. The signer pin is the upload certificate Play
+activated on 2026-11-11T13:57:55Z. A later replacement still needs the same check:
+verify the effective **upload certificate** fingerprint in Play against the new
+receipt before changing the public `CERT_SHA256` pin and its focused tests.
+Key generation does not change that pin, and the generator rejects a public
+certificate whose SHA-256 already equals it, so the signer keeps accepting only
+the pinned certificate until that separate change. Then use the signing command
+below with the new `.p12` location, alias `quenderin-upload`, and the same password
+twice.
 
 Official references: [Google's upload-key reset procedure](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en),
 [upload key versus app signing key](https://developer.android.com/studio/publish/app-signing#reset-upload-key).

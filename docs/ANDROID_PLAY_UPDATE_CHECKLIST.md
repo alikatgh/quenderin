@@ -9,16 +9,20 @@ preparing the update for Play.
 ## Repository preparation
 
 - [ ] **Signer certificate pin.** The [bundle signer](../tools/android-release/sign_aab.py)
-      pins the older upload certificate (`8B:38:F4:E5…`). The 22 November 2026
-      [release record](RELEASE.md) documents the reset certificate
-      (`88:0A:CA:18…`). Wait for Albert to reconfirm the full active upload
-      certificate SHA-256 in Play Console. Then update the public pin, the
+      pins the active Play upload certificate SHA-256
+      `88:0A:CA:18:0C:19:3B:CB:D6:70:F1:AF:DD:C2:B0:E1:5E:95:F7:55:77:18:05:E4:70:AA:5E:75:38:4F:8B:6F`
+      (SHA-1 `A5:34:0E:4D:EF:C0:9B:A6:06:AB:14:CC:CF:F8:31:52:BA:05:02:6E`),
+      matching the 22 November 2026 [release record](RELEASE.md). The previous
+      upload certificate (`8B:38:F4:E5…`) was retired when the upload key reset
+      activated on 2026-11-11T13:57:55Z. Albert should confirm this fingerprint
+      in Play Console (App integrity, Upload key certificate) before a signed
+      bundle is uploaded. The
       [signer test expectation](../tools/android-release/test_generate_upload_key.py)
-      and [signer README](../tools/android-release/README.md) together. Keep
-      the upload key and credentials in the established private signing setup.
+      and [signer README](../tools/android-release/README.md) use the same pin.
+      Keep the upload key and credentials in the established private signing setup.
 - [ ] **Version and AAB.** Keep the package ID `ai.quenderin.app`. The
-      [Gradle source](../android/app/build.gradle.kts) declares `0.6.3`,
-      version code `8`, and compile/target SDK 36. Use code 8 only if it is
+      [Gradle source](../android/app/build.gradle.kts) declares `0.6.4`,
+      version code `9`, and compile/target SDK 36. Use code 9 only if it is
       unused and greater than the highest code uploaded across all Play
       tracks. If a bump is needed, align the Gradle version, release notes,
       and [candidate workflow](../.github/workflows/android-beta-candidate.yml)
