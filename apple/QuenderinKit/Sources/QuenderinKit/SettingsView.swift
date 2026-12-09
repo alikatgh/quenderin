@@ -15,6 +15,7 @@ public struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var scheme
     @State private var showPicker = false
+    @State private var showVoice = false
     @State private var installedModels: [InstalledModel] = []
     @State private var totalModelBytes: Int64 = 0
     @State private var pendingModelDelete: InstalledModel?
@@ -69,6 +70,7 @@ public struct SettingsView: View {
     private enum Pane: String, CaseIterable, Identifiable {
         case model = "Model"
         case appearance = "Appearance"
+        case voice = "Voice"
         case agent = "Agent"
         case step5 = "Step 5"
         case vision = "Still image"
@@ -80,6 +82,7 @@ public struct SettingsView: View {
             switch self {
             case .model: return "cpu"
             case .appearance: return "paintbrush"
+            case .voice: return "mic"
             case .agent: return "sparkles"
             case .step5: return "server.rack"
             case .vision: return "photo.viewfinder"
@@ -114,6 +117,7 @@ public struct SettingsView: View {
             .onChange(of: pane) { newPane in
                 if newPane == .agent { reloadAgentActivity() }
             }
+            .sheet(isPresented: $showVoice) { VoiceSetupSheet() }
             .sheet(isPresented: $showPicker) {
                 NavigationStack {
                     // Reuses the fitness-aware picker (disables models that won't fit, explains why).
@@ -129,6 +133,14 @@ public struct SettingsView: View {
                 }
                 .quenderinSheetWindowCanvas()
             }
+    }
+
+    private var voiceSection: some View {
+        Section("Voice") {
+            Button { showVoice = true } label: {
+                Label("Dictation and speech models", systemImage: "mic")
+            }
+        }
     }
 
     @ViewBuilder
@@ -153,6 +165,8 @@ public struct SettingsView: View {
                     modelBehaviourSection
                     routingSection
                     localAPISection
+                case .voice:
+                    voiceSection
                 case .appearance:
                     appearancePreviewSection
                     appearanceSection
@@ -188,6 +202,7 @@ public struct SettingsView: View {
             speedSection
             modelSection
             modelBehaviourSection
+            voiceSection
             routingSection
             appearancePreviewSection
             appearanceSection

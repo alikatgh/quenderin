@@ -15,10 +15,11 @@ class ConversationCoordinator(
     persistence: ConversationPersistence,
     now: () -> Long = { System.currentTimeMillis() },
     makeId: () -> String = { UUID.randomUUID().toString() },
+    private val drafts: MutableMap<String, ConversationDraft> = HashMap(),
+    initialConversationId: String? = null,
     var onChange: (List<ConversationSummary>) -> Unit = {},
 ) {
     private val manager = ConversationManager(persistence, now, makeId)
-    private val drafts = HashMap<String, ConversationDraft>()
     fun draft(id: String?): ConversationDraft = synchronized(drafts) { drafts[id] ?: ConversationDraft() }
     fun saveDraft(id: String?, text: String, documents: List<AttachedDocument>) {
         if (id == null) return
@@ -87,10 +88,10 @@ class ConversationCoordinator(
     init {
         manager.pruneEmptyConversations()   // GC blank rows left by the old create-immediately startNew()
         manager.refreshPreviews()   // backfill snippets for indexes written before `preview` existed
-        // Pick up where you left off: restore the most recent conversation, or start fresh.
-        val recent = manager.list().firstOrNull()
-        if (recent != null) {
-            chat.restore(manager.open(recent.id))
+        // An Activity recreation can restore an unsent draft before it has a history row.
+        val initialId = initialConversationId ?: manager.list().firstOrNull()?.id
+        if (initialId != null) {
+            chat.restore(manager.open(initialId))
             savedCount = chat.messages.size
             savedRevision = chat.transcriptRevision
         } else {

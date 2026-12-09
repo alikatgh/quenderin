@@ -53,7 +53,8 @@
     "candidateCode": 5,
     "candidateCodeAvailable": true,
     "signingStatus": "Existing private upload key not established by console access; canonical local signing configuration absent.",
-    "uploadCertificateSHA256": "8B:38:F4:E5:85:88:3A:B7:37:F2:91:8F:49:90:BA:40:17:67:A0:39:37:EB:2A:68:72:88:BD:E3:E9:49:CF:3D"
+    "uploadCertificateSHA256": "8B:38:F4:E5:85:88:3A:B7:37:F2:91:8F:49:90:BA:40:17:67:A0:39:37:EB:2A:68:72:88:BD:E3:E9:49:CF:3D",
+    "uploadCertificateStatus": "Observed on 2026-10-19. Retired when the Play upload key reset activated on 2026-11-11T13:57:55Z."
   },
   "verificationLimits": "No local weights, simulator or physical-device runs authorized. App Store signing, build selection, submission and availability require their own evidence.",
   "hostChecks": {

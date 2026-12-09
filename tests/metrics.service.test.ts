@@ -22,6 +22,7 @@ let currentHome: string;
 
 // Import AFTER vi.mock so the service module picks up the mocked os.
 const { MetricsService } = await import('../src/services/metrics.service.js');
+const { default: logger } = await import('../src/utils/logger.js');
 type HabitLog = import('../src/services/metrics.service.js').HabitLog;
 type AgentMetrics = import('../src/services/metrics.service.js').AgentMetrics;
 
@@ -71,6 +72,28 @@ describe('MetricsService.appendHabitLog', () => {
     afterEach(async () => {
         // currentHome is always a fresh mkdtemp path under os.tmpdir(); safe to remove.
         await fs.rm(currentHome, { recursive: true, force: true });
+    });
+
+    it('logs a bootstrap failure instead of leaving the create unhandled', async () => {
+        const rejections: unknown[] = [];
+        const onRejection = (reason: unknown) => { rejections.push(reason); };
+        process.on('unhandledRejection', onRejection);
+        const access = vi.spyOn(fs, 'access').mockRejectedValue(Object.assign(new Error('gone'), { code: 'ENOENT' }));
+        const write = vi.spyOn(fs, 'writeFile').mockRejectedValue(Object.assign(new Error('gone'), { code: 'ENOENT' }));
+        const logged = vi.spyOn(logger, 'error').mockImplementation(() => {});
+        try {
+            new MetricsService();
+            await vi.waitFor(() => {
+                expect(logged).toHaveBeenCalled();
+            });
+            await new Promise(resolve => setImmediate(resolve));
+            expect(rejections).toEqual([]);
+        } finally {
+            access.mockRestore();
+            write.mockRestore();
+            logged.mockRestore();
+            process.off('unhandledRejection', onRejection);
+        }
     });
 
     it('persists a HabitLog as NDJSON that can be read back via getHabits', async () => {

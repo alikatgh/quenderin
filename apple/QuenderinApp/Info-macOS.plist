@@ -44,5 +44,9 @@
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Quenderin's on-device assistant uses Apple Events to work other apps for you — only for tools you turn on, only with macOS's own per-app permission, and nothing leaves your Mac.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Quenderin records audio when you dictate into chat and transcribes it on this computer.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Quenderin uses on-device speech recognition when you dictate into chat. Audio and transcripts stay on this Mac.</string>
 </dict>
 </plist>
