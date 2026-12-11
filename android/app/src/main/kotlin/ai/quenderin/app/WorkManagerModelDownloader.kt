@@ -11,6 +11,9 @@ import ai.quenderin.core.ModelEntry
 import ai.quenderin.core.ModelArtifacts
 import ai.quenderin.core.ModelIntegrity
 import ai.quenderin.core.DiskSpace
+import ai.quenderin.core.NetworkStatus
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.content.Context
 import java.io.File
 import androidx.work.Constraints
@@ -176,5 +179,23 @@ class WorkManagerModelDownloader(
      *  the `.part` for a future resume, and the polling loop above surfaces the typed cancel. */
     fun cancel(model: ModelEntry) {
         WorkManager.getInstance(context).cancelUniqueWork("download:${model.id}")
+    }
+}
+
+/**
+ * Q-583: map the device's active connection to the core's [NetworkStatus] so the download gate can
+ * refuse a large cellular pull. Uses the NetworkCapabilities API (API 23+): anything with internet
+ * that isn't cellular (Wi-Fi, Ethernet) is treated as unmetered → WIFI; a positive cellular transport
+ * → CELLULAR (gated); no active/internet-capable network → NONE.
+ */
+internal fun currentNetworkStatus(context: Context): NetworkStatus {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        ?: return NetworkStatus.NONE
+    val network = cm.activeNetwork ?: return NetworkStatus.NONE
+    val caps = cm.getNetworkCapabilities(network) ?: return NetworkStatus.NONE
+    return when {
+        !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> NetworkStatus.NONE
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkStatus.CELLULAR
+        else -> NetworkStatus.WIFI
     }
 }

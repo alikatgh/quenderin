@@ -27,6 +27,7 @@ import ai.quenderin.core.Quantization
 import ai.quenderin.core.Role
 import ai.quenderin.core.RouteDecision
 import ai.quenderin.core.SupportContact
+import ai.quenderin.core.VoiceDraft
 import ai.quenderin.core.isFlagged
 import java.io.File
 import android.content.Intent
@@ -92,11 +93,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -147,7 +150,9 @@ fun ChatScreen(
     modelPreparationMessage: String? = null,
     captureLocalTurnIntent: () -> ai.quenderin.core.LocalTurnIntent = { ai.quenderin.core.LocalTurnIntent(0, null, true) },
     prepareAutomaticTurn: (ai.quenderin.core.AutomaticChatRequest, Boolean, Boolean, String?, ai.quenderin.core.LocalTurnIntent, () -> Boolean) -> ai.quenderin.core.PreparedLocalTurn? = { _, _, _, _, _, _ -> ai.quenderin.core.PreparedLocalTurn(model) { true } },
+    suspendForSpecialist: () -> ai.quenderin.core.SpecialistInferenceLease = { error("The app has not supplied exclusive specialist engine coordination.") },
 ) {
+    SideEffect { ai.quenderin.app.voice.SpeechModelRuntime.leaseProvider = suspendForSpecialist }
     val scope = rememberCoroutineScope()
     val chat = coordinator.chat
     // The conversation list (ChatTab) owns the coordinator and its `summaries`; this screen only
@@ -171,10 +176,11 @@ fun ChatScreen(
     // Queued attachments for the next send — extracted at pick time (twin of iOS ChatView).
     var pendingDocuments by remember(draftOwner) { mutableStateOf(coordinator.draft(draftOwner).documents) }
     var attachmentNotice by remember(draftOwner) { mutableStateOf<String?>(null) }
-    fun stashVisibleDraft() {
-        // During the final admission hop, the visible composer may already be blank while the
-        // unsent draft is still retained by its conversation. Do not replace it with that blank.
-        if (!busy || input.isNotEmpty() || pendingDocuments.isNotEmpty()) coordinator.saveDraft(draftOwner, input, pendingDocuments)
+    // Save edits as they happen. Navigation must never write a composer that still displays
+    // a turn the generation worker has already admitted.
+    fun editDraft(text: String) {
+        input = text
+        coordinator.saveDraft(draftOwner, text, pendingDocuments)
     }
     // Router suggestion for the drafted FIRST message (twin of iOS ChatView.routeSuggestion).
     var routeSuggestionDismissed by remember { mutableStateOf(false) }
@@ -208,12 +214,15 @@ fun ChatScreen(
         val entry = installedModels.firstOrNull { it.id == decision.modelId } ?: return@remember null
         decision to entry
     }
+    // TODO(vision-in-chat): When ai.quenderin.core.FeatureFlags.visionInChatAvailable(...) becomes
+    // true after physical Galaxy S23 full-weight verification (see docs/VISION_IN_CHAT.md), route
+    // attached still images + prompts through VisionController / VisionEngine with memory gating
+    // and the exclusive specialist lease. Disabled today; keep existing document picker behavior.
     val pickDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         val attachmentOwner = draftOwner
-        coordinator.saveDraft(attachmentOwner, input, pendingDocuments)
         scope.launch(Dispatchers.IO) {
             val name = runCatching {
                 context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -230,9 +239,7 @@ fun ChatScreen(
             withContext(Dispatchers.Main.immediate) {
                 when (result) {
                     is DocumentTextExtractor.Extraction.Document -> {
-                        val draft = coordinator.draft(attachmentOwner)
-                        val nextDocuments = draft.documents + result.document
-                        coordinator.saveDraft(attachmentOwner, draft.text, nextDocuments)
+                        val nextDocuments = coordinator.appendDraftDocument(attachmentOwner, result.document)
                         if (attachmentOwner == coordinator.currentId) { pendingDocuments = nextDocuments; attachmentNotice = null }
                     }
                     is DocumentTextExtractor.Extraction.Rejected -> {
@@ -274,7 +281,7 @@ fun ChatScreen(
     // never changes — a size-only key would never re-fire and the growing bubble scrolls off the bottom.
     // The scroll target accounts for the always-present DayDivider at LazyColumn index 0 (line ~164), so
     // the last item index is messages.size + (busy?1:0); the old count-1 stopped one row short.
-    LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length ?: 0, busy) {
+    LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length ?: 0, messages.lastOrNull()?.thinking?.length ?: 0, busy) {
         val lastIndex = messages.size + if (busy) 1 else 0
         if (lastIndex > 0) listState.animateScrollToItem(lastIndex)
     }
@@ -291,10 +298,9 @@ fun ChatScreen(
             model = model,
             conversationTitle = conversationTitle,
             hasMessages = messages.isNotEmpty(),
-            onBack = { stashVisibleDraft(); chat.invalidatePreparedTurns(); onBack() },
+            onBack = { chat.invalidatePreparedTurns(); onBack() },
             onTitleClick = { showProfile = true },
             onNew = {
-                stashVisibleDraft()
                 val previousOwner = draftOwner
                 // New chat abandons an in-flight reply before startNew persists the old transcript;
                 // it is not an explicit Stop, so a half-streamed answer is never saved as finished.
@@ -355,7 +361,7 @@ fun ChatScreen(
             val firstTurn = !coordinator.hasOrdinaryTurn
             val messageCountBeforeSend = chat.messages.size
             val request = ai.quenderin.core.AutomaticChatRequest(text, docs, chat.messages)
-            if (useDraft) coordinator.saveDraft(conversationID, text, docs)
+            if (useDraft) coordinator.saveDraft(conversationID, input, docs)
             val admission = chat.captureTurnAdmission {
                 captureLocalTurnIntent() == intent && coordinator.currentId == conversationID && coordinator.lifecycleRevision == lifecycleRevision
             }
@@ -368,22 +374,28 @@ fun ChatScreen(
                         }
                     } ?: throw ai.quenderin.core.EngineNotLoadedException()
                     if (!prepared.accepts() || coordinator.lifecycleRevision != lifecycleRevision) throw ai.quenderin.core.AutomaticSelectionChangedException()
-                    if (useDraft) { input = ""; pendingDocuments = emptyList(); attachmentNotice = null; routeSuggestionDismissed = false }
                     withContext(Dispatchers.IO) { chat.withSelectedModel(prepared.model.id) {
                         if (!prepared.accepts() || coordinator.lifecycleRevision != lifecycleRevision) throw ai.quenderin.core.AutomaticSelectionChangedException()
                         check(!automaticEnabled || chat.pendingChatFits(prepared.model, request)) { "This pending turn does not fit the selected model's actual context. Your draft is kept." }
                         chat.send(text, docs, prepared.model, admission = admission, isCancelled = { !myJob.isActive }, onAdmitted = {
-                            if (useDraft) coordinator.saveDraft(conversationID, "", emptyList())
+                            if (useDraft) {
+                                coordinator.consumeDraft(conversationID, docs)
+                                scope.launch {
+                                    if (sendJob == myJob && coordinator.currentId == conversationID &&
+                                        coordinator.lifecycleRevision == lifecycleRevision) {
+                                        val draft = coordinator.draft(conversationID)
+                                        input = draft.text
+                                        pendingDocuments = draft.documents
+                                        attachmentNotice = null
+                                        routeSuggestionDismissed = false
+                                    }
+                                }
+                            }
                             coordinator.recordLocalAdmission(prepared.model.id, automaticEnabled, conversationID)
                         })
                     } }
                     chat.preparationError?.let { reason ->
                         if (sendJob == myJob) sendError = reason
-                        if (useDraft && chat.messages.size == messageCountBeforeSend) {
-                            input = text
-                            pendingDocuments = docs
-                            coordinator.saveDraft(conversationID, text, docs)
-                        }
                     }
                 } catch (t: Throwable) {
                     if (t is kotlinx.coroutines.CancellationException) {
@@ -392,8 +404,6 @@ fun ChatScreen(
                         }
                         throw t
                     }
-                    if (sendJob == myJob && useDraft && coordinator.currentId == conversationID && coordinator.lifecycleRevision == lifecycleRevision &&
-                        chat.messages.size == messageCountBeforeSend) { input = text; pendingDocuments = docs; coordinator.saveDraft(conversationID, text, docs) }
                     Log.e("Quenderin", "chat.send failed", t)
                     if (sendJob == myJob) sendError = t.message?.takeIf { it.isNotBlank() }
                         ?: "${t.javaClass.simpleName}: generation failed"
@@ -424,7 +434,7 @@ fun ChatScreen(
                 onStarter = { starter ->
                     // Paste-ready prompts end with ":\n\n" — fill composer. Others send now.
                     if (starter.prompt.endsWith(":\n\n") || starter.prompt.endsWith(":\n")) {
-                        input = starter.prompt
+                        editDraft(starter.prompt)
                     } else {
                         sendCurrent(starter.prompt)
                     }
@@ -490,7 +500,7 @@ fun ChatScreen(
                         // user turn via sendCurrent — chat.send always appends).
                         val lastUser = messages.lastOrNull { it.role == Role.USER }?.text
                         sendError = null
-                        if (!lastUser.isNullOrBlank()) input = lastUser
+                        if (!lastUser.isNullOrBlank()) editDraft(lastUser)
                     },
                     enabled = !busy,
                 ) {
@@ -583,8 +593,7 @@ fun ChatScreen(
                             )
                             TextButton(
                                 onClick = {
-                                    pendingDocuments = pendingDocuments.filter { it.name != doc.name }
-                                    coordinator.saveDraft(draftOwner, input, pendingDocuments)
+                                    pendingDocuments = coordinator.removeDraftDocument(draftOwner, doc.name)
                                 },
                                 modifier = Modifier.semantics { contentDescription = removeDesc },
                             ) {
@@ -600,11 +609,20 @@ fun ChatScreen(
             }
         }
 
+        val voiceOwner = draftOwner
         Composer(
             input = input,
             busy = busy,
+            voiceOwner = voiceOwner,
             canSendWithAttachments = pendingDocuments.isNotEmpty(),
-            onInput = { input = it; coordinator.saveDraft(draftOwner, it, pendingDocuments) },
+            onInput = { editDraft(it) },
+            onVoiceTranscript = { text ->
+                if (!busy && voiceOwner == draftOwner && voiceOwner == coordinator.currentId) {
+                    val next = VoiceDraft.append(input, text)
+                    input = next
+                    coordinator.saveDraft(voiceOwner, next, pendingDocuments)
+                }
+            },
             // image/* is intentional: picker accepts photos so DocumentTextExtractor can refuse
             // with an honest vision-not-yet message (not a silent "file type not supported" from SAF).
             onAttach = {
@@ -939,15 +957,39 @@ private fun MessageBubble(msg: ChatMessage) {
                                 style = MaterialTheme.typography.bodyLarge,
                             )
                         } else {
-                            // Rewrite old "I cannot fulfill… use the Agent" walls to guided education.
-                            val shown = ActionIntent.displayAssistantText(
-                                msg.text,
-                                java.util.Locale.getDefault().language,
-                            )
-                            AssistantResponseText(
-                                text = shown,
-                                color = colors.onAssistantBubble,
-                            )
+                            val thinking = msg.thinking
+                            if (!thinking.isNullOrEmpty()) {
+                                var thinkingExpanded by remember(msg.id) { mutableStateOf(false) }
+                                TextButton(
+                                    onClick = { thinkingExpanded = !thinkingExpanded },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                                ) {
+                                    Text(
+                                        if (thinkingExpanded) "Hide thinking" else "Thinking",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.assistantTimestamp,
+                                    )
+                                }
+                                if (thinkingExpanded) {
+                                    Text(
+                                        text = thinking,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onAssistantBubble.copy(alpha = 0.85f),
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    )
+                                }
+                            }
+                            if (msg.text.isNotEmpty() || thinking.isNullOrEmpty()) {
+                                // Rewrite old "I cannot fulfill… use the Agent" walls to guided education.
+                                val shown = ActionIntent.displayAssistantText(
+                                    msg.text,
+                                    java.util.Locale.getDefault().language,
+                                )
+                                AssistantResponseText(
+                                    text = shown,
+                                    color = colors.onAssistantBubble,
+                                )
+                            }
                         }
                     }
                 }
@@ -1146,91 +1188,108 @@ private fun EmptyState(
 private fun Composer(
     input: String,
     busy: Boolean,
+    voiceOwner: String?,
     canSendWithAttachments: Boolean = false,
     onInput: (String) -> Unit,
+    onVoiceTranscript: (String) -> Unit,
     onAttach: () -> Unit = {},
     onSend: () -> Unit,
     onStop: () -> Unit,
 ) {
-    val enabled = !busy && LocalDestinationActive.current
+    val destinationActive = LocalDestinationActive.current
+    val enabled = !busy && destinationActive
     val messageLabel = stringResource(R.string.chat_composer_placeholder)
-    Row(
+    var voiceStatus by remember(voiceOwner) { mutableStateOf<String?>(null) }
+    Column(
         Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Attach (paperclip) — geometry-stable 34dp circle, twin of iOS ChatView attach control.
-        val attachDesc = stringResource(R.string.chat_attach_file)
-        Box(
-            Modifier
-                .size(34.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-                .semantics { contentDescription = attachDesc }
-                .combinedClickable(
-                    enabled = enabled,
-                    onClick = onAttach,
-                    onLongClick = {},
-                ),
-            contentAlignment = Alignment.Center,
+        voiceStatus?.let { VoiceStatusLine(it) }
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("＋", style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(8.dp))
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = QuenderinShapes.pill,
-            modifier = Modifier.weight(1f),
-        ) {
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                if (input.isEmpty()) {
-                    Text(
-                        messageLabel,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clearAndSetSemantics {},
-                    )
-                }
-                BasicTextField(
-                    value = input,
-                    onValueChange = onInput,
+            // Attach (paperclip) — geometry-stable 34dp circle, twin of iOS ChatView attach control.
+            val attachDesc = stringResource(R.string.chat_attach_file)
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                    .semantics { contentDescription = attachDesc }
+                    .combinedClickable(
+                        enabled = enabled,
+                        onClick = onAttach,
+                        onLongClick = {},
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("＋", style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(8.dp))
+            key(voiceOwner) {
+                VoiceComposerButton(
                     enabled = enabled,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().testTag("chat.composer").semantics { contentDescription = messageLabel },
+                    onTranscript = onVoiceTranscript,
+                    onStatus = { voiceStatus = it },
                 )
             }
-        }
-        Spacer(Modifier.width(8.dp))
-        // While generating, the same circular button becomes Stop (cancels the reply). Geometry is
-        // identical in both states (48dp, CircleShape) — only the icon, colour, and action change, so the
-        // button never resizes. When idle it's Send, dimmed until there's text or attachments.
-        val canSend = enabled && (input.isNotBlank() || canSendWithAttachments)
-        val active = busy || canSend
-        val sendDesc = stringResource(R.string.chat_send)
-        val stopDesc = stringResource(R.string.chat_stop)
-        // Sendable state is signalled by COLOUR only (primary → 40% alpha) — never geometry.
-        // UI_DESIGN_RULES §1: state must not drive transform/scale, so the button stays a fixed 48dp.
-        Box(
-            Modifier
-                .size(48.dp)
-                .testTag("chat.send")
-                .background(
-                    if (active) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                    CircleShape,
-                )
-                .semantics { contentDescription = if (busy) stopDesc else sendDesc }
-                .combinedClickable(
-                    enabled = active,
-                    onClick = { if (busy) onStop() else onSend() },
-                    onLongClick = {},
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (busy) StopIcon(MaterialTheme.colorScheme.onPrimary) else SendIcon(MaterialTheme.colorScheme.onPrimary)
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = QuenderinShapes.pill,
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    if (input.isEmpty()) {
+                        Text(
+                            messageLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
+                    }
+                    BasicTextField(
+                        value = input,
+                        onValueChange = onInput,
+                        enabled = destinationActive,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.fillMaxWidth().testTag("chat.composer").semantics { contentDescription = messageLabel },
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            // While generating, the same circular button becomes Stop (cancels the reply). Geometry is
+            // identical in both states (48dp, CircleShape) — only the icon, colour, and action change, so the
+            // button never resizes. When idle it's Send, dimmed until there's text or attachments.
+            val canSend = enabled && (input.isNotBlank() || canSendWithAttachments)
+            val active = busy || canSend
+            val sendDesc = stringResource(R.string.chat_send)
+            val stopDesc = stringResource(R.string.chat_stop)
+            // Sendable state is signalled by COLOUR only (primary → 40% alpha) — never geometry.
+            // UI_DESIGN_RULES §1: state must not drive transform/scale, so the button stays a fixed 48dp.
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .testTag("chat.send")
+                    .background(
+                        if (active) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                        CircleShape,
+                    )
+                    .semantics { contentDescription = if (busy) stopDesc else sendDesc }
+                    .combinedClickable(
+                        enabled = active,
+                        onClick = { if (busy) onStop() else onSend() },
+                        onLongClick = {},
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (busy) StopIcon(MaterialTheme.colorScheme.onPrimary) else SendIcon(MaterialTheme.colorScheme.onPrimary)
+            }
         }
     }
 }

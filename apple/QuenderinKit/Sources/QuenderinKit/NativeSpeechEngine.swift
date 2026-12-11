@@ -1,7 +1,201 @@
 import Foundation
+import Combine
 #if canImport(QuenderinSpeech)
 import QuenderinSpeech
 #endif
+
+// MARK: - Speech model lifetime
+
+/// Handy's ModelUnloadTimeout choices. The default mirrors Handy's five minutes.
+public enum SpeechUnloadTimeout: Int, CaseIterable, Sendable, Identifiable {
+    case never = -1
+    case immediately = 0
+    case twoMinutes = 2
+    case fiveMinutes = 5
+    case tenMinutes = 10
+    case fifteenMinutes = 15
+    case oneHour = 60
+
+    public var id: Int { rawValue }
+
+    public var seconds: TimeInterval? {
+        rawValue < 0 ? nil : TimeInterval(rawValue) * 60
+    }
+
+    public var label: String {
+        switch self {
+        case .never: return "Never"
+        case .immediately: return "Immediately"
+        case .twoMinutes: return "After 2 minutes"
+        case .fiveMinutes: return "After 5 minutes"
+        case .tenMinutes: return "After 10 minutes"
+        case .fifteenMinutes: return "After 15 minutes"
+        case .oneHour: return "After 1 hour"
+        }
+    }
+}
+
+public enum SpeechLifecycleEvent: Equatable, Sendable {
+    case needsLoad
+    case loaded
+    case scheduled(TimeInterval)
+    case unloaded
+    case deferred
+    case none
+}
+
+/// Pure idle-unload state. Times are seconds from an injected monotonic source so the tests
+/// do not sleep. The native library loads weights per transcription today; this state is the
+/// common gate the composer, Settings button and chat-model lease agree on.
+public struct SpeechModelLifecycleState: Equatable, Sendable {
+    public private(set) var loaded = false
+    public var timeout: SpeechUnloadTimeout = .fiveMinutes
+    public private(set) var inUse = 0
+    public private(set) var pendingUnload = false
+    private var deadline: TimeInterval?
+
+    public init(timeout: SpeechUnloadTimeout = .fiveMinutes) {
+        self.timeout = timeout
+    }
+
+    public var isLoaded: Bool { loaded }
+
+    public mutating func beginUse(now: TimeInterval) -> SpeechLifecycleEvent {
+        deadline = nil
+        inUse += 1
+        guard !loaded else { return .loaded }
+        loaded = true
+        return .needsLoad
+    }
+
+    public mutating func endUse(now: TimeInterval) -> SpeechLifecycleEvent {
+        if inUse > 0 { inUse -= 1 }
+        guard inUse == 0 else { return .none }
+        if pendingUnload {
+            pendingUnload = false
+            return unloadNow()
+        }
+        guard let seconds = timeout.seconds else {
+            deadline = nil
+            return .none
+        }
+        if seconds == 0 { return unloadNow() }
+        deadline = now + seconds
+        return .scheduled(seconds)
+    }
+
+    public mutating func timerFired(now: TimeInterval) -> SpeechLifecycleEvent {
+        if inUse > 0 {
+            pendingUnload = true
+            return .none
+        }
+        guard let deadline, now >= deadline else { return .none }
+        self.deadline = nil
+        return unloadNow()
+    }
+
+    public mutating func unloadNow() -> SpeechLifecycleEvent {
+        if inUse > 0 {
+            pendingUnload = true
+            return .deferred
+        }
+        deadline = nil
+        pendingUnload = false
+        guard loaded else { return .none }
+        loaded = false
+        return .unloaded
+    }
+
+    public mutating func setTimeout(_ timeout: SpeechUnloadTimeout, now: TimeInterval) -> SpeechLifecycleEvent {
+        self.timeout = timeout
+        guard loaded, inUse == 0 else { return .none }
+        deadline = nil
+        guard let seconds = timeout.seconds else { return .none }
+        if seconds == 0 { return unloadNow() }
+        deadline = now + seconds
+        return .scheduled(seconds)
+    }
+}
+
+/// Main-actor wrapper that schedules the idle timer. The speech recorder and Settings share
+/// this so "Unload model" always acts on the same state.
+@MainActor
+public final class SpeechModelRuntime: ObservableObject {
+    public static let shared = SpeechModelRuntime()
+
+    @Published public private(set) var state: SpeechModelLifecycleState
+    /// Set by the chat screen: unloading the speech model must not fight a chat generation.
+    public var leaseProvider: (@Sendable () async throws -> SpecialistInferenceLease)?
+    private var timer: Task<Void, Never>?
+    private let defaults: UserDefaults
+
+    public var isLoaded: Bool { state.isLoaded }
+    public var timeout: SpeechUnloadTimeout { state.timeout }
+    public var inUse: Int { state.inUse }
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        let stored = defaults.object(forKey: "speechUnloadMinutes") as? Int
+        self.state = SpeechModelLifecycleState(timeout: stored.flatMap(SpeechUnloadTimeout.init(rawValue:)) ?? .fiveMinutes)
+    }
+
+    /// Returns true when the caller should load the model before transcribing.
+    @discardableResult
+    public func beginUse() -> Bool {
+        cancelTimer()
+        return state.beginUse(now: now) == .needsLoad
+    }
+
+    public func endUse() {
+        handle(state.endUse(now: now))
+    }
+
+    /// The Settings button and the tray action. Returns true when the state was released.
+    public func unloadNow() -> Bool {
+        let event = state.unloadNow()
+        if event == .deferred { return false }
+        return completeUnload(event)
+    }
+
+    public func setTimeout(_ timeout: SpeechUnloadTimeout) {
+        defaults.set(timeout.rawValue, forKey: "speechUnloadMinutes")
+        if timeout == .never { cancelTimer() }
+        handle(state.setTimeout(timeout, now: now))
+    }
+
+    private func handle(_ event: SpeechLifecycleEvent) {
+        switch event {
+        case .scheduled(let seconds): schedule(after: seconds)
+        case .unloaded: cancelTimer()
+        default: break
+        }
+    }
+
+    @discardableResult
+    private func completeUnload(_ event: SpeechLifecycleEvent) -> Bool {
+        guard event == .unloaded else { return false }
+        cancelTimer()
+        return true
+    }
+
+    private func schedule(after seconds: TimeInterval) {
+        cancelTimer()
+        timer = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            self.timer = nil
+            let event = self.state.timerFired(now: self.now)
+            if event == .unloaded { self.cancelTimer() }
+        }
+    }
+
+    private func cancelTimer() {
+        timer?.cancel()
+        timer = nil
+    }
+
+    private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+}
 
 public struct SpeechSegmentResult: Codable, Sendable, Equatable {
     public let startMs: Int
@@ -114,7 +308,8 @@ public final class NativeSpeechEngine: SpeechTranscriptionEngine, @unchecked Sen
             return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<SpeechTranscriptionResult, Error>) in
                 queue.async { [self] in
                     let result: Result<SpeechTranscriptionResult, Error> = Result {
-                        try self.transcribeSync(request)
+                        let file = request.directory.appendingPathComponent(request.model.localFilename ?? "")
+                        return try SpeechModelFileUse.reading(file) { try self.transcribeSync(request) }
                     }
                     continuation.resume(with: result)
                 }

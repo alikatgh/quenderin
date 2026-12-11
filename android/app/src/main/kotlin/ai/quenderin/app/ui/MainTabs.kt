@@ -34,6 +34,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ai.quenderin.core.ConversationDraft
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -89,11 +93,36 @@ fun MainTabs(
             tab = next
         }
     }
-    // "Deep thinking" preference — off by default (fast, direct replies). Mirrored onto the real engine so
-    // the generation path reads it; a no-op for the mock/scripted engines.
-    var deepThinking by remember { mutableStateOf(engine.thinkingEnabled()) }
-    LaunchedEffect(deepThinking) { engine.setThinkingEnabled(deepThinking) }
-    val modelsDir = java.io.File(androidx.compose.ui.platform.LocalContext.current.filesDir, "models")
+    // Persisted Model behaviour preferences — defaults match today's behaviour (OFF / AUTO / false).
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val behaviourPrefs = remember { appContext.getSharedPreferences("quenderin", android.content.Context.MODE_PRIVATE) }
+    var thinkingMode by remember {
+        mutableStateOf(
+            ai.quenderin.core.ThinkingMode.fromRawValue(behaviourPrefs.getString("thinkingMode", null) ?: "")
+                ?: engine.thinkingMode()
+        )
+    }
+    var contextLength by remember {
+        mutableStateOf(
+            ai.quenderin.core.ContextLengthChoice.fromRawValue(behaviourPrefs.getString("contextLength", null) ?: "")
+                ?: engine.contextLengthChoice()
+        )
+    }
+    var replyAsJson by remember { mutableStateOf(behaviourPrefs.getBoolean("replyAsJSON", false)) }
+    LaunchedEffect(thinkingMode) {
+        engine.setThinkingMode(thinkingMode)
+        behaviourPrefs.edit().putString("thinkingMode", thinkingMode.rawValue).apply()
+    }
+    LaunchedEffect(contextLength) {
+        engine.setContextLengthChoice(contextLength)
+        behaviourPrefs.edit().putString("contextLength", contextLength.rawValue).apply()
+    }
+    LaunchedEffect(replyAsJson) {
+        engine.setChatGrammar(if (replyAsJson) ai.quenderin.core.JSONOutputGrammar.ANY_JSON_OBJECT else null)
+        behaviourPrefs.edit().putBoolean("replyAsJSON", replyAsJson).apply()
+    }
+    val deepThinking = thinkingMode.allowsThinking
+    val modelsDir = java.io.File(appContext.filesDir, "models")
     LaunchedEffect(engine) {
         ai.quenderin.core.RoleSeat.ask = { id, text ->
             ai.quenderin.core.CheckerRun.ask(id, text, engine) { ai.quenderin.core.CheckerRun.installed(modelsDir, it) }
@@ -150,7 +179,7 @@ fun MainTabs(
                             persistence = conversations,
                             onSelectModel = onSelectModel,
                             deepThinking = deepThinking,
-                            onDeepThinkingChange = { deepThinking = it },
+                            onDeepThinkingChange = { on -> thinkingMode = if (on) ai.quenderin.core.ThinkingMode.SHOW else ai.quenderin.core.ThinkingMode.OFF },
                             onOpenAgent = { selectTab(1) },
                             automaticEnabled = automaticEnabled,
                             automaticDescription = automaticDescription,
@@ -176,7 +205,13 @@ fun MainTabs(
                             persistence = conversations,
                             onSelectModel = onSelectModel,
                             deepThinking = deepThinking,
-                            onDeepThinkingChange = { deepThinking = it },
+                            onDeepThinkingChange = { on -> thinkingMode = if (on) ai.quenderin.core.ThinkingMode.SHOW else ai.quenderin.core.ThinkingMode.OFF },
+                            thinkingMode = thinkingMode,
+                            onThinkingModeChange = { thinkingMode = it },
+                            contextLength = contextLength,
+                            onContextLengthChange = { contextLength = it },
+                            replyAsJson = replyAsJson,
+                            onReplyAsJsonChange = { replyAsJson = it },
                             automaticEnabled = automaticEnabled,
                             onAutomaticChange = onAutomaticChange,
                             automaticDescription = automaticDescription,
@@ -223,33 +258,37 @@ private fun ChatTab(
     captureLocalTurnIntent: () -> ai.quenderin.core.LocalTurnIntent = { ai.quenderin.core.LocalTurnIntent(0, null, true) },
     prepareAutomaticTurn: (ai.quenderin.core.AutomaticChatRequest, Boolean, Boolean, String?, ai.quenderin.core.LocalTurnIntent, () -> Boolean) -> ai.quenderin.core.PreparedLocalTurn? = { _, _, _, _, _, _ -> ai.quenderin.core.PreparedLocalTurn(model) { true } },
 ) {
-    val coordinator = remember { ConversationCoordinator(ChatModel(engine), persistence) }
-    var summaries by remember { mutableStateOf(coordinator.summaries) }
-    // First-open after onboarding: skip the empty Chats list (a dead end) and land in a blank
-    // chat with starter chips. Returning users with saved threads still see the list.
-    var inConversation by remember {
-        mutableStateOf(coordinator.summaries.isEmpty())
+    // Keep drafts (including attachments) in memory across Activity recreation. The engine and
+    // microphone still belong to the current Activity and composer.
+    val retained: LocalChatDraftState = viewModel()
+    val coordinator = remember(engine, persistence) {
+        ConversationCoordinator(
+            ChatModel(engine), persistence,
+            drafts = retained.drafts,
+            initialConversationId = retained.conversationId,
+        )
     }
-    LaunchedEffect(coordinator) {
-        coordinator.onChange = { summaries = it }
-        if (coordinator.summaries.isEmpty() && !inConversation) {
-            coordinator.startNew()
-            inConversation = true
-        } else if (coordinator.summaries.isEmpty() && inConversation) {
-            // Ensure an open conversation exists for the empty-state starters.
-            coordinator.startNew()
+    var summaries by remember(coordinator) { mutableStateOf(coordinator.summaries) }
+    val inConversation = retained.inConversation ?: summaries.isEmpty()
+    DisposableEffect(coordinator) {
+        retained.conversationId = coordinator.currentId
+        coordinator.onChange = {
+            summaries = it
+            retained.conversationId = coordinator.currentId
         }
+        retained.inConversation = inConversation
+        onDispose { coordinator.onChange = {} }
     }
 
     BackHandler(enabled = LocalDestinationActive.current && inConversation) {
         coordinator.persist()
-        inConversation = false
+        retained.inConversation = false
     }
     if (inConversation) {
         ChatScreen(
             coordinator = coordinator,
             model = model,
-            onBack = { coordinator.persist(); inConversation = false },
+            onBack = { coordinator.persist(); retained.inConversation = false },
             onSelectModel = onSelectModel,
             deepThinking = deepThinking,
             onDeepThinkingChange = onDeepThinkingChange,
@@ -259,16 +298,23 @@ private fun ChatTab(
             modelPreparationMessage = modelPreparationMessage,
             captureLocalTurnIntent = captureLocalTurnIntent,
             prepareAutomaticTurn = prepareAutomaticTurn,
+            suspendForSpecialist = engine::suspendForSpecialist,
         )
     } else {
         ConversationListScreen(
             summaries = summaries,
             model = model,
-            onOpen = { id -> coordinator.open(id); inConversation = true },
-            onNew = { coordinator.startNew(); inConversation = true },
+            onOpen = { id -> coordinator.open(id); retained.inConversation = true },
+            onNew = { coordinator.startNew(); retained.inConversation = true },
             onDelete = { id -> coordinator.delete(id) },
         )
     }
+}
+
+internal class LocalChatDraftState : ViewModel() {
+    val drafts = HashMap<String, ConversationDraft>()
+    var conversationId: String? = null
+    var inConversation by mutableStateOf<Boolean?>(null)
 }
 
 /**

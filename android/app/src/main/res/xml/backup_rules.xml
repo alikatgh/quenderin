@@ -7,6 +7,7 @@
        in data_extraction_rules.xml. Optional Step 5 sends are a separate consented flow. -->
 <full-backup-content>
     <exclude domain="file" path="models/" />
+    <exclude domain="file" path="speech-models/" />
     <exclude domain="file" path="conversations/" />
     <exclude domain="file" path="approved-memories/" />
     <exclude domain="sharedpref" path="deepseek_credentials.xml" />

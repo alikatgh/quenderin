@@ -83,6 +83,11 @@ class NativeSpeechEngine : SpeechTranscriptionEngine {
                 "Speech prompt must be at most 8,192 bytes without NUL."
             }
         }
+        val modelFile = File(request.directory, requireNotNull(request.model.localFilename))
+        return SpeechModelFileUse.reading(modelFile) { transcribeWithModel(request, modelFile) }
+    }
+
+    private fun transcribeWithModel(request: SpeechTranscriptionRequest, modelFile: File): SpeechTranscriptionResult {
         synchronized(lock) {
             check(!running) { "A speech transcription is already running." }
             running = true
@@ -102,7 +107,6 @@ class NativeSpeechEngine : SpeechTranscriptionEngine {
                     NativeSpeechBridge.cancel(handle)
                 }
             }
-            val modelFile = File(request.directory, requireNotNull(request.model.localFilename))
             val vadFile = request.vad?.let { File(request.directory, it.localFilename) }
             val vocabTerms = request.formatting.vocabulary
                 .map { it.term.trim() }

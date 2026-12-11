@@ -59,7 +59,7 @@ import { MODEL_CATALOG, modelPath, checkMemoryForModel, gpuOffloadFits, type Mod
 import { stripControlTokens, stripControlTokensWithOptions } from "../utils/stripControlTokens.js";
 import { getPresetById, type Preset } from "./presets.js";
 import { buildToolPrompt, maxToolCallsPerResponse } from "./tools/registry.js";
-import { hasToolCalls, parseToolCalls, stripToolCalls, formatToolResults } from "./tools/toolLoop.js";
+import { hasToolCalls, parseToolCalls, stripToolCalls, formatToolResults, ToolCallStreamFilter } from "./tools/toolLoop.js";
 import { executeToolCalls } from "./tools/handlers.js";
 import { buildNativeChatFunctions } from "./tools/nativeFunctions.js";
 import { getHardwareProfile } from "../utils/hardware.js";
@@ -282,7 +282,8 @@ function selectPinnedOrBestModel(
 export class LlmService extends EventEmitter implements ILlmProvider {
     private unregisterWorkload: () => void;
     private disposal: Promise<void> = Promise.resolve();
-    private parkedChatHistory: { modelId: string; presetId: string; history: any } | null = null;
+    private parkedChatHistory: { modelId: string; presetId: string; plainChat: boolean; history: any } | null = null;
+    private chatSessionPlain = false;
     private modelInstance: LlamaModel | null = null;
     private contextInstance: LlamaContext | null = null;
     private initPromise: Promise<{ model: LlamaModel, context: LlamaContext }> | null = null;
@@ -292,6 +293,7 @@ export class LlmService extends EventEmitter implements ILlmProvider {
     private nativeAborts = new Set<AbortController>();
     private nativeInitializations = new Set<Promise<unknown>>();
     private isDownloading: boolean = false;
+    private activeDownloadModelId: string | null = null;
     private generalChatSession: LlamaChatSession | null = null;
     /** The engine handle from getLlama() — retained ONLY so shutdown() can dispose the
      *  Metal/GPU device before exit (see shutdown's doc comment). */
@@ -390,6 +392,10 @@ export class LlmService extends EventEmitter implements ILlmProvider {
     /** The pinned/auto-selected model id — lets the catalog endpoint mark the active row (r9 H1). */
     public getActiveModelId(): string {
         return this.activeModelId;
+    }
+
+    public getActiveDownloadModelId(): string | null {
+        return this.isDownloading ? this.activeDownloadModelId : null;
     }
 
     /** Create a LlamaChatSession using the dynamically imported class */
@@ -694,7 +700,7 @@ export class LlmService extends EventEmitter implements ILlmProvider {
         if (this.generalChatSession?.getChatHistory) {
             const encoded = JSON.stringify(this.generalChatSession.getChatHistory());
             if (Buffer.byteLength(encoded) > 1024 * 1024) throw new Error('The current conversation cannot be suspended within its memory bound.');
-            this.parkedChatHistory = { modelId: this.loadedModelId ?? this.activeModelId, presetId: this.activePreset.id, history: JSON.parse(encoded) };
+            this.parkedChatHistory = { modelId: this.loadedModelId ?? this.activeModelId, presetId: this.activePreset.id, plainChat: this.chatSessionPlain, history: JSON.parse(encoded) };
         }
         this.unloadModel();
         await this.disposal;
@@ -1270,12 +1276,16 @@ export class LlmService extends EventEmitter implements ILlmProvider {
             return;
         }
         this.isDownloading = true;
+        this.activeDownloadModelId = entry.id;
         if ('artifacts' in entry) {
             try {
                 await installMultipartModel(entry, path.dirname(modelPath(entry.id)), fraction =>
                     this.emit('model_download_progress', { progress: Math.min(100, fraction * 100), modelId: entry.id }));
                 this.emit('model_download_progress', { progress: 100, modelId: entry.id });
-            } finally { this.isDownloading = false; }
+            } finally {
+                this.isDownloading = false;
+                this.activeDownloadModelId = null;
+            }
             return;
         }
 
@@ -1308,6 +1318,7 @@ export class LlmService extends EventEmitter implements ILlmProvider {
                     await verifyModelIntegrity(dest, entry.sha256);
                     this.emit('model_download_progress', { progress: 100, modelId: entry.id });
                     this.isDownloading = false;
+                    this.activeDownloadModelId = null;
                     // Clean up stale metadata
                     if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
                     return;
@@ -1344,6 +1355,8 @@ export class LlmService extends EventEmitter implements ILlmProvider {
         if (diskLowMessage) {
             // Q-287: a definitive low-disk result must ABORT — previously it only emitted the event
             // and fell through, downloading multiple GB into a low-disk condition.
+            this.isDownloading = false;
+            this.activeDownloadModelId = null;
             logger.warn(`[LLM] ${diskLowMessage}`);
             this.emit('action_required', { code: 'DISK_SPACE_LOW', title: 'Insufficient Disk Space', message: diskLowMessage });
             const err = new Error(diskLowMessage);
@@ -1390,6 +1403,7 @@ export class LlmService extends EventEmitter implements ILlmProvider {
                     fs.renameSync(staging, dest);
                     if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
                     this.isDownloading = false;
+                    this.activeDownloadModelId = null;
                     return;
                 }
             }
@@ -1516,12 +1530,14 @@ export class LlmService extends EventEmitter implements ILlmProvider {
             if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
 
             this.isDownloading = false;
+            this.activeDownloadModelId = null;
 
         } catch (error) {
             logger.error("Model download pipeline failed:", error);
             // DON'T delete partial file — keep it for resume on next attempt
             // But do keep the metadata file so we can resume
             this.isDownloading = false;
+            this.activeDownloadModelId = null;
             throw error;
         }
     }
@@ -1720,10 +1736,12 @@ export class LlmService extends EventEmitter implements ILlmProvider {
         // protocol below remains the fallback for older bindings (and stays the mobile twins'
         // wire format, pinned by the tool-format parity vectors).
         const jais = this.isJaisSelected() || this.isPublisherSelected();
-        const useNativeFunctions = !jais && !opts?.plainChat &&
+        const plainChat = opts?.plainChat === true;
+        const useNativeFunctions = !jais && !plainChat &&
             typeof _llamaBindings?.defineChatSessionFunction === 'function';
 
         const ensureSession = () => {
+            if (this.chatSessionPlain !== plainChat) this.disposeChatSession();
             // NO periodic amnesia reset. The old code disposed the session every MAX_CHAT_TURNS
             // (≈20) turns — total conversation memory loss the user could feel. node-llama-cpp's
             // built-in contextShift keeps an overflowing session alive with the SYSTEM PROMPT
@@ -1744,7 +1762,7 @@ export class LlmService extends EventEmitter implements ILlmProvider {
                 // short directive remains: small models often IMITATE a function call as plain text
                 // instead of emitting the wrapper's real call syntax (live-caught on a 1B) — telling
                 // them not to measurably improves trigger reliability at a ~20-token cost.
-                const basePrompt = opts?.plainChat || jais
+                const basePrompt = plainChat || jais
                     ? this.activePreset.systemPrompt
                     : useNativeFunctions
                         ? `${this.activePreset.systemPrompt}\n\nWhen a calculation, conversion, file read, or lookup is needed, call the corresponding provided function. Never write an imitation of a function call as text.`
@@ -1754,8 +1772,10 @@ export class LlmService extends EventEmitter implements ILlmProvider {
                     contextSequence: context.getSequence(),
                     systemPrompt: fullSystemPrompt
                 });
+                this.chatSessionPlain = plainChat;
                 const parked = this.parkedChatHistory;
-                if (parked && parked.modelId === this.loadedModelId && parked.presetId === this.activePreset.id) {
+                if (parked && parked.plainChat === plainChat &&
+                    parked.modelId === this.loadedModelId && parked.presetId === this.activePreset.id) {
                     this.generalChatSession.setChatHistory(parked.history);
                 }
                 this.parkedChatHistory = null;
@@ -1804,6 +1824,7 @@ export class LlmService extends EventEmitter implements ILlmProvider {
             // allowance, the calls eat the user-visible response budget and the final answer arrives
             // truncated or empty (live-caught: a looping 1B ended with "" at maxTokens).
             const functionCallAllowance = useNativeFunctions ? 96 * maxToolCallsPerResponse() : 0;
+            let toolFilter = plainChat ? new ToolCallStreamFilter() : undefined;
             const promptOptions = {
                 maxTokens: responseMaxTokens + functionCallAllowance + (jais ? 256 : 0),
                 temperature: this.activePreset.temperature,
@@ -1815,7 +1836,9 @@ export class LlmService extends EventEmitter implements ILlmProvider {
                 budgets: { thoughtTokens: jais ? 256 : opts?.thoughtTokens ?? CHAT_THOUGHT_TOKEN_BUDGET },
                 ...(nativeFunctions ? { functions: nativeFunctions } : {}),
                 onTextChunk: onToken ? (chunk: string) => {
-                    const clean = stripControlTokensWithOptions(chunk, { trim: false });
+                    const clean = stripControlTokensWithOptions(toolFilter ? toolFilter.feed(chunk) : chunk, {
+                        trim: false, preserveToolMarkup: plainChat,
+                    });
                     if (!clean) return;
 
                     if (firstTokenTime === null) firstTokenTime = performance.now();
@@ -1842,6 +1865,7 @@ export class LlmService extends EventEmitter implements ILlmProvider {
                     this.disposeChatSession();
                     ensureSession();
                     this.tokenBuffer = '';
+                    if (plainChat) toolFilter = new ToolCallStreamFilter();
                     firstTokenTime = null;
                     tokenCount = 0;
                     response = await this.promptWithTimeout(
@@ -1857,6 +1881,16 @@ export class LlmService extends EventEmitter implements ILlmProvider {
                 }
             }
 
+            if (toolFilter && onToken) {
+                const tail = stripControlTokensWithOptions(toolFilter.flush(), { trim: false, preserveToolMarkup: true });
+                if (tail) {
+                    if (firstTokenTime === null) firstTokenTime = performance.now();
+                    tokenCount++;
+                    this.tokenBuffer += tail;
+                    onToken(tail);
+                }
+            }
+
             // ─── Tool Call Processing (XML fallback path only) ──────────────
             // With native functions the library already ran the call/result loop inside prompt()
             // and the response is final text. The XML loop below serves older bindings.
@@ -1864,8 +1898,11 @@ export class LlmService extends EventEmitter implements ILlmProvider {
             // (use tool A's result to decide a call to tool B); the old single round stripped that
             // second call instead of running it. Bounded by MAX_TOOL_ROUNDS so a model that keeps
             // emitting tool calls can't loop forever — after the cap, any remaining markup is stripped.
-            const MAX_TOOL_ROUNDS = useNativeFunctions || jais ? 0 : 3;
-            let finalResponse = stripControlTokens(response.trim());
+            const MAX_TOOL_ROUNDS = plainChat || useNativeFunctions || jais ? 0 : 3;
+            const plainResponse = plainChat
+                ? (() => { const filter = new ToolCallStreamFilter(); return filter.feed(response) + filter.flush(); })()
+                : response;
+            let finalResponse = stripControlTokensWithOptions(plainResponse, { preserveToolMarkup: plainChat });
 
             for (let round = 0; round < MAX_TOOL_ROUNDS && hasToolCalls(finalResponse); round++) {
                 const calls = parseToolCalls(finalResponse);
@@ -1903,7 +1940,7 @@ export class LlmService extends EventEmitter implements ILlmProvider {
             }
             // Hit the round cap (or a non-empty parse) with tool markup still present → strip it so the
             // user never sees raw tool-call JSON as the answer.
-            if (hasToolCalls(finalResponse)) finalResponse = stripToolCalls(finalResponse);
+            if (!plainChat && hasToolCalls(finalResponse)) finalResponse = stripToolCalls(finalResponse);
 
             // Without a streaming callback nothing incremented tokenCount, so meta reported
             // "0 tokens @ 0 tok/s" for a real answer (the CLI's non-streamed path, the smoke

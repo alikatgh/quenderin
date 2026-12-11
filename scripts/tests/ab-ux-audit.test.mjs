@@ -122,7 +122,7 @@ test('Variant B enforces scannable prose, brand palette tokens, zero glassmorphi
 
     // 4. All top-level marketing/legal/blog HTML pages: <=650-char <p>, theme.js, theme-toggle, unified styles cache-buster, zero analytics
     const topPages = readdirSync(websiteDir).filter((f) => f.endsWith('.html'));
-    assert.equal(topPages.length, 37);
+    assert.equal(topPages.length, 40);
     for (const file of topPages) {
         const html = readFileSync(path.join(websiteDir, file), 'utf8');
         const stats = paragraphStats(html);

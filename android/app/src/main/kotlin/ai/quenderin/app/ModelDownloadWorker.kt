@@ -1,6 +1,11 @@
 package ai.quenderin.app
 
 import ai.quenderin.core.DownloadCancelledException
+import ai.quenderin.app.voice.speechCatalog
+import ai.quenderin.core.DownloadPolicy
+import ai.quenderin.core.ModelDownloadProgress
+import ai.quenderin.core.SpeechModelDownloader
+import ai.quenderin.core.VoiceSpeechModels
 import ai.quenderin.core.DownloadStore
 import ai.quenderin.core.JvmFileSink
 import ai.quenderin.core.JvmHttpRangeClient
@@ -22,6 +27,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -44,6 +50,7 @@ class ModelDownloadWorker(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val modelId = inputData.getString(KEY_MODEL_ID)
             ?: return@withContext Result.failure(errorData("missing model id"))
+        if (inputData.getBoolean(KEY_SPEECH, false)) return@withContext downloadSpeech(modelId)
         val model = ModelCatalog.entry(modelId)
             ?: return@withContext Result.failure(errorData("unknown model id: $modelId"))
         try { ModelArtifacts.validate(model) } catch (t: IllegalArgumentException) {
@@ -115,12 +122,40 @@ class ModelDownloadWorker(
         }
     }
 
-    private fun foregroundInfo(fraction: Double, label: String, verificationText: String? = null): ForegroundInfo {
+    private suspend fun downloadSpeech(modelId: String): Result {
+        val context = applicationContext
+        return try {
+            val model = VoiceSpeechModels.recommended(speechCatalog(context), "en")
+            if (model == null || model.id != modelId) return Result.failure(errorData(context.getString(R.string.voice_catalog_error)))
+            if (isStopped) return Result.retry()
+            setForeground(foregroundInfo(0.0, model.label, notificationId = SPEECH_NOTIFICATION_ID))
+            val downloader = SpeechModelDownloader(VoiceSpeechModels.directory(context.filesDir))
+            val path = downloader.install(model, DownloadPolicy.WIFI_ONLY, { currentNetworkStatus(context) },
+                isStopped = { isStopped }) { progress ->
+                val verifying = progress is ModelDownloadProgress.Verifying
+                val fraction = (progress as? ModelDownloadProgress.Downloading)?.fraction ?: 1.0
+                setProgressAsync(workDataOf(KEY_PROGRESS to fraction, KEY_STAGE to if (verifying) "verifying" else "downloading"))
+                val message = if (verifying) context.getString(R.string.voice_verifying) else null
+                val manager = context.getSystemService(NotificationManager::class.java)
+                manager.notify(SPEECH_NOTIFICATION_ID, buildNotification(fraction, model.label, message))
+            }
+            Result.success(workDataOf(KEY_PATH to path.absolutePath))
+        } catch (_: DownloadCancelledException) {
+            Result.retry()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.failure(errorData(error.localizedMessage ?: context.getString(R.string.voice_download_failed)))
+        }
+    }
+
+    private fun foregroundInfo(fraction: Double, label: String, verificationText: String? = null,
+                               notificationId: Int = NOTIFICATION_ID): ForegroundInfo {
         val notification = buildNotification(fraction, label, verificationText)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
-            ForegroundInfo(NOTIFICATION_ID, notification)
+            ForegroundInfo(notificationId, notification)
         }
     }
 
@@ -134,7 +169,7 @@ class ModelDownloadWorker(
         val pct = (fraction * 100).toInt().coerceIn(0, 100)
         return NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setContentTitle(if (verificationText != null) applicationContext.getString(R.string.download_verification_title, label)
-                else "Downloading $label")
+                else applicationContext.getString(R.string.voice_downloading_model, label))
             .setContentText(verificationText ?: "$pct%")
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
@@ -189,6 +224,7 @@ class ModelDownloadWorker(
 
     companion object {
         const val KEY_MODEL_ID = "model_id"
+        const val KEY_SPEECH = "speech"
         const val KEY_VERIFY_ONLY = "verify_only"
         const val KEY_STAGE = "stage"
         const val KEY_VERIFIED_FILES = "verified_files"
@@ -196,6 +232,7 @@ class ModelDownloadWorker(
         const val KEY_PATH = "path"
         const val KEY_ERROR = "error"
         private const val CHANNEL_ID = "model_downloads"
+        private const val SPEECH_NOTIFICATION_ID = 0x6465
         private const val NOTIFICATION_ID = 0x6464
     }
 }

@@ -54,3 +54,23 @@ const vision: VisionWorkflowAPI = {
     },
 };
 contextBridge.exposeInMainWorld('quenderinVision', vision);
+
+// Newest transcript for the tray's "Copy last transcript" item. The main process
+// validates the sender and length before retaining anything.
+contextBridge.exposeInMainWorld('quenderinVoice', {
+    setLastTranscript: (text: unknown) => {
+        if (typeof text !== 'string' || text.length > 20_000 || text.includes('\0')) return;
+        ipcRenderer.send('quenderin:voice:last-transcript', text);
+    },
+    setHistoryEnabled: (enabled: unknown) => {
+        if (typeof enabled !== 'boolean') return;
+        ipcRenderer.send('quenderin:voice:history-enabled', enabled);
+    },
+});
+
+if (process.platform === 'darwin') {
+    contextBridge.exposeInMainWorld('quenderinMicrophone', {
+        status: () => ipcRenderer.invoke('quenderin:microphone:status'),
+        request: () => ipcRenderer.invoke('quenderin:microphone:request'),
+    });
+}

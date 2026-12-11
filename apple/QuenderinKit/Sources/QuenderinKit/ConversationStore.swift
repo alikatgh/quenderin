@@ -32,15 +32,24 @@ public struct ConversationStore: Sendable {
         let role: String
         let text: String
         let documents: [AttachedDocument]?
+        let thinking: String?
+        let thinkingReviewed: Bool?
 
         init(_ message: ChatMessage) {
             role = message.role.rawValue
             text = message.text
             documents = message.documents.isEmpty ? nil : message.documents
+            thinking = message.thinkingReviewed ? OutputCheck.storedThinking(message.thinking, for: message.text) : nil
+            thinkingReviewed = thinking == nil ? nil : true
         }
 
         var chatMessage: ChatMessage? {
-            ChatMessage.Role(rawValue: role).map { ChatMessage(role: $0, text: text, documents: documents ?? []) }
+            ChatMessage.Role(rawValue: role).map {
+                let reviewed = thinkingReviewed == true ? OutputCheck.storedThinking(thinking, for: text) : nil
+                var message = ChatMessage(role: $0, text: text, documents: documents ?? [], thinking: reviewed)
+                message.thinkingReviewed = reviewed != nil
+                return message
+            }
         }
     }
 }

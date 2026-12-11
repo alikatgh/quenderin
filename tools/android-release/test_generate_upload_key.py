@@ -103,7 +103,7 @@ class GenerationTests(unittest.TestCase):
         self.assertNotIn(self.password, json.dumps(receipt))
         self.assertNotIn(str(self.root), json.dumps(receipt))
         self.assertEqual(generator.signing.CERT_SHA256, original_pin)
-        self.assertEqual(original_pin, "8b38f4e585883ab737f2918f4990ba401767a03937eb2a687288bde3e949cf3d")
+        self.assertEqual(original_pin, "880aca180c193bcbd670f1afddc2b0e15e95f755771805e470aa5e75384f8b6f")
 
     def test_generator_never_reads_even_synthetic_keystore_bytes(self):
         original = Path.read_bytes

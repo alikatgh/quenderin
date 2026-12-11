@@ -66,6 +66,22 @@ struct GenerationCancelLedger: Sendable, Equatable {
 /// > Important: targets the llama.cpp C API circa late-2024/2025. Pin a commit and adjust
 /// > signatures if the API has drifted.
 public actor LlamaEngine: InferenceEngine {
+    /// Keep at least three quarters of small contexts available for the prompt.
+    /// Mirrors the native Android prompt clamp.
+    static func promptTokenLimit(contextTokens: Int, maxTokens: Int) -> Int {
+        let reserve = min(contextTokens / 4, max(256, maxTokens))
+        return contextTokens - reserve
+    }
+
+    static func promptTokens(_ tokens: [Int32], limit: Int, requiresFullPrompt: Bool) throws -> [Int32] {
+        guard tokens.count > limit else { return tokens }
+        if requiresFullPrompt {
+            throw InferenceError.generationFailed(reason: "The full prompt exceeds the available context.")
+        }
+        let head = limit / 2
+        return Array(tokens.prefix(head)) + Array(tokens.suffix(limit - head))
+    }
+
 
     /// Perf line per generation (prefill / decode / worst inter-token gap) — docs/INFERENCE_SLO.md.
     /// Read it with `log stream --predicate 'subsystem == "org.quenderin" && category == "inference"'`.
@@ -86,6 +102,9 @@ public actor LlamaEngine: InferenceEngine {
     /// Device app-memory budget (GB); `n_ctx` is sized from this + the model's footprint at load so
     /// the KV cache doesn't OOM memory-tight phones (M1 + footprint-aware).
     private let deviceBudgetGB: Double
+    /// User's preferred context length choice (applied on the next `load`). Default `.auto` matches
+    /// existing device-budget sizing.
+    private var preferredContextLength: ContextLengthChoice
 
     /// Completion reason for the "Continue" affordance. `capState` is a `let` lock so the
     /// nonisolated `runGeneration` can record a reason without touching actor-isolated state.
@@ -95,14 +114,15 @@ public actor LlamaEngine: InferenceEngine {
     }
     private let capState = OSAllocatedUnfairLock(initialState: CapSnapshot())
 
-    /// The honest reasons the pinned loop can distinguish. EOG and context exhaustion are both
-    /// non-budget completions (NOT_HIT); cancellation/unavailability are UNKNOWN.
-    enum CapReason: Sendable { case budget, eog, contextExhausted, cancelled, unavailable }
+    /// The termination reasons the pinned loop can distinguish.
+    enum CapReason: Sendable { case budget, eog, contextExhausted, decodeFailed, cancelled, unavailable }
 
     static func capStatus(for reason: CapReason) -> ChatCapStatus {
         switch reason {
         case .budget: return .hit
-        case .eog, .contextExhausted: return .notHit
+        case .eog: return .notHit
+        case .contextExhausted: return .contextExhausted
+        case .decodeFailed: return .decodeFailed
         case .cancelled, .unavailable: return .unknown
         }
     }
@@ -136,9 +156,10 @@ public actor LlamaEngine: InferenceEngine {
     private let cancelState = OSAllocatedUnfairLock(initialState: GenerationCancelLedger())
     #endif
 
-    public init(deviceBudgetGB: Double = 4.0, performance: InferencePerformanceCallback? = nil) {
+    public init(deviceBudgetGB: Double = 4.0, performance: InferencePerformanceCallback? = nil, contextLengthChoice: ContextLengthChoice = .auto) {
         self.performance = performance
         self.deviceBudgetGB = deviceBudgetGB
+        self.preferredContextLength = contextLengthChoice
     }
 
     public func loadedModelID() async -> String? { loaded }
@@ -146,6 +167,34 @@ public actor LlamaEngine: InferenceEngine {
     /// The real `n_ctx` of the loaded context — an actor-property read, so it never waits on
     /// `nativeLock` (a decode in flight can't stall the chat layer asking for the window size).
     public func loadedContextTokens() async -> Int? { loadedNCtx }
+
+    public func contextLengthChoice() async -> ContextLengthChoice { preferredContextLength }
+
+    public func setContextLengthChoice(_ choice: ContextLengthChoice) async {
+        guard preferredContextLength != choice else { return }
+        preferredContextLength = choice
+        // Unloaded cached execution profiles reflect the previous context-length choice;
+        // drop them while retaining the currently loaded model's live receipt.
+        if let loaded {
+            effectiveProfiles.removeAll { $0.modelID != loaded }
+        } else {
+            effectiveProfiles.removeAll()
+        }
+    }
+
+    public func chatPromptStartsInsideThinking(system: String, history: [ChatMessage], options: GenerationOptions) async -> Bool {
+        guard loaded != nil, !loadedSpecialist, !loadedBeam, !loadedMuse else { return false }
+        let effectiveThinking: ThinkingMode = options.gbnfGrammar != nil ? .off : options.thinkingMode
+        guard effectiveThinking.allowsThinking else { return false }
+        #if canImport(llama)
+        guard let parts = buildChatPromptParts(system: system, history: history, thinkingMode: effectiveThinking) else {
+            return false
+        }
+        return ThinkingMode.promptEndsInsideThinking(parts.prompt, withoutAssistantPrefix: parts.withoutAssistant)
+        #else
+        return false
+        #endif
+    }
 
     public func chatCapStatus() async -> ChatCapStatus {
         capState.withLock { $0.status }
@@ -156,9 +205,10 @@ public actor LlamaEngine: InferenceEngine {
     public func loadedExecutionProfile(system: String, history: [ChatMessage], options: GenerationOptions) async -> InferenceExecutionProfile? {
         guard let id = loaded, let receipt = effectiveProfiles.last(where: { $0.modelID == id }) else { return nil }
         #if canImport(llama)
+        let effectiveThinking: ThinkingMode = options.gbnfGrammar != nil ? .off : options.thinkingMode
         let prompt = loadedBeam ? BeamChatPrompt.build(system: system, history: history)
             : loadedMuse ? MuseChatPrompt.build(system: system, history: history)
-            : (buildChatPrompt(system: system, history: history) ?? flatTranscriptPrompt(system: system, history: history))
+            : (buildChatPrompt(system: system, history: history, thinkingMode: effectiveThinking) ?? flatTranscriptPrompt(system: system, history: history))
         let muse = loadedMuse, beam = loadedBeam, hy = loadedSpecialist
         let request = try? await ModelArtifactSet.inBackground {
             self.expectedRequestProfile(prompt: prompt, addBOS: !muse && !beam && !hy)
@@ -179,7 +229,42 @@ public actor LlamaEngine: InferenceEngine {
     }
     #endif
 
+    nonisolated private func plannedContextTokens(
+        for entry: ModelEntry,
+        specialist: Bool,
+        contextLengthChoice: ContextLengthChoice,
+        cacheType: KVCacheType
+    ) -> Int {
+        let effectiveChoice: ContextLengthChoice = specialist ? .auto : contextLengthChoice
+        var contextCap: Int? = nil
+        if ModelRuntimeSupport.isBonsai(entry) { contextCap = min(contextCap ?? Int.max, ModelRuntimeSupport.bonsaiMaxContextTokens) }
+        if ModelRuntimeSupport.isMuse(entry) { contextCap = min(contextCap ?? Int.max, ModelRuntimeSupport.museMaxContextTokens) }
+        if ModelRuntimeSupport.isBeam(entry) { contextCap = min(contextCap ?? Int.max, 4096) }
+        if specialist { contextCap = min(contextCap ?? Int.max, 4096) }
+        return ContextWindow.resolveForLoad(
+            choice: effectiveChoice,
+            appBudgetGB: deviceBudgetGB,
+            modelWeightsGB: entry.ramGB,
+            kvCacheType: cacheType,
+            maxContextTokens: contextCap
+        )
+    }
+
     public func load(model entry: ModelEntry, at fileURL: URL) async throws {
+        try await load(model: entry, at: fileURL, cancellation: nil)
+    }
+
+    public func loadCancellable(model entry: ModelEntry, at fileURL: URL) async throws {
+        let cancelled = OSAllocatedUnfairLock(initialState: false)
+        try await withTaskCancellationHandler {
+            try await load(model: entry, at: fileURL, cancellation: { cancelled.withLock { $0 } })
+        } onCancel: {
+            cancelled.withLock { $0 = true }
+        }
+    }
+
+    private func load(model entry: ModelEntry, at fileURL: URL, cancellation: (@Sendable () -> Bool)?) async throws {
+        if cancellation?() == true { throw CancellationError() }
         resetCapStatus()
         // Before file IO, cancellation, or releasing the current working model.
         guard ModelRuntimeSupport.supports(entry) else {
@@ -200,6 +285,12 @@ public actor LlamaEngine: InferenceEngine {
         #endif
         // llama.cpp loads a split model through its first shard; verify every sibling first.
         try await ModelArtifactSet.inBackground { try InferencePerformanceIdentity.verifyInstalled(entry, firstFile: fileURL) }
+        if cancellation?() == true { throw CancellationError() }
+        let ctxChoice = preferredContextLength
+        let plannedKV = KVCachePolicy.recommend(appBudgetGB: deviceBudgetGB, modelWeightsGB: entry.ramGB)
+        guard plannedContextTokens(for: entry, specialist: false, contextLengthChoice: ctxChoice, cacheType: plannedKV) > 0 else {
+            throw InferenceError.loadFailed(reason: "Not enough memory for a context window at this setting.")
+        }
         #if canImport(llama)
         cancelState.withLock { $0.cancelAll() }   // stop any running generation before we free the context
         loadedPerformance = nil
@@ -212,13 +303,14 @@ public actor LlamaEngine: InferenceEngine {
             }
         }
         let loadStarted = ContinuousClock.now
-        loadedNCtx = try loadLocked(entry: entry, path: fileURL.path)
+        loadedNCtx = try loadLocked(entry: entry, path: fileURL.path, contextLengthChoice: ctxChoice, cancellation: cancellation)
         loaded = entry.id
         if let artifact = InferencePerformanceIdentity.verifiedArtifact(entry, firstFile: fileURL) {
             loadedPerformance = (entry, artifact, Self.ms(ContinuousClock.now - loadStarted), loadedEnvironmentID)
             effectiveProfiles.removeAll { $0.modelID == entry.id }
             effectiveProfiles.append(.init(modelID: entry.id, artifactSHA256: artifact, runtimeID: InferencePerformanceRuntime.id,
-                backendID: InferencePerformanceIdentity.backendID, environmentID: loadedEnvironmentID, contextTokens: loadedNCtx ?? 0))
+                backendID: InferencePerformanceIdentity.backendID, environmentID: loadedEnvironmentID, contextTokens: loadedNCtx ?? 0,
+                contextLengthChoice: ctxChoice))
             if effectiveProfiles.count > 64 { effectiveProfiles.removeFirst(effectiveProfiles.count - 64) }
         }
         loadedMuse = ModelRuntimeSupport.isMuse(entry)
@@ -313,9 +405,10 @@ public actor LlamaEngine: InferenceEngine {
         guard loaded != nil else { throw InferenceError.modelNotLoaded }
         guard !loadedSpecialist else { throw InferenceError.generationFailed(reason: "This specialist requires its dedicated workflow.") }
         #if canImport(llama)
+        let effectiveThinking: ThinkingMode = options.gbnfGrammar != nil ? .off : options.thinkingMode
         let prompt = loadedBeam ? BeamChatPrompt.build(system: system, history: history)
             : loadedMuse ? MuseChatPrompt.build(system: system, history: history)
-            : (buildChatPrompt(system: system, history: history)
+            : (buildChatPrompt(system: system, history: history, thinkingMode: effectiveThinking)
             ?? flatTranscriptPrompt(system: system, history: history))   // model exposes no template
         return try await startGeneration(prompt: prompt, options: options)
         #else
@@ -385,7 +478,11 @@ public actor LlamaEngine: InferenceEngine {
     /// transcript). For "thinking" models (template gates `enable_thinking`/`<think>`), an empty
     /// think block is closed right after the assistant turn so replies are direct — Android parity
     /// (default thinking OFF). Reads the model pointer under `nativeLock`.
-    nonisolated private func buildChatPrompt(system: String, history: [ChatMessage]) -> String? {
+    nonisolated private func buildChatPrompt(system: String, history: [ChatMessage], thinkingMode: ThinkingMode = .off) -> String? {
+        buildChatPromptParts(system: system, history: history, thinkingMode: thinkingMode)?.prompt
+    }
+
+    nonisolated private func buildChatPromptParts(system: String, history: [ChatMessage], thinkingMode: ThinkingMode = .off) -> (prompt: String, withoutAssistant: String)? {
         nativeLock.lock()
         defer { nativeLock.unlock() }
         guard let model, let tmplC = llama_model_chat_template(model, nil) else { return nil }
@@ -406,30 +503,35 @@ public actor LlamaEngine: InferenceEngine {
         }
         guard !msgs.isEmpty else { return nil }
 
-        var capacity = msgs.reduce(512) { $0 + (($1.content.map { strlen($0) }) ?? 0) + 64 } * 2
-        var buf = [CChar](repeating: 0, count: capacity)
-        var n = msgs.withUnsafeBufferPointer { ptr in
-            llama_chat_apply_template(tmplC, ptr.baseAddress, msgs.count, true, &buf, Int32(capacity))
-        }
-        if n > Int32(capacity) {   // buffer too small — grow once and retry (mirrors the JNI)
-            capacity = Int(n)
-            buf = [CChar](repeating: 0, count: capacity)
-            n = msgs.withUnsafeBufferPointer { ptr in
-                llama_chat_apply_template(tmplC, ptr.baseAddress, msgs.count, true, &buf, Int32(capacity))
+        func applyTemplate(addAssistant: Bool) -> String? {
+            var capacity = msgs.reduce(512) { $0 + (($1.content.map { strlen($0) }) ?? 0) + 64 } * 2
+            var buf = [CChar](repeating: 0, count: capacity)
+            var n = msgs.withUnsafeBufferPointer { ptr in
+                llama_chat_apply_template(tmplC, ptr.baseAddress, msgs.count, addAssistant, &buf, Int32(capacity))
             }
+            if n > Int32(capacity) {   // buffer too small — grow once and retry (mirrors the JNI)
+                capacity = Int(n)
+                buf = [CChar](repeating: 0, count: capacity)
+                n = msgs.withUnsafeBufferPointer { ptr in
+                    llama_chat_apply_template(tmplC, ptr.baseAddress, msgs.count, addAssistant, &buf, Int32(capacity))
+                }
+            }
+            guard n > 0 else { return nil }
+            return String(decoding: buf.prefix(Int(n)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
         }
-        guard n > 0 else { return nil }
-        var result = String(decoding: buf.prefix(Int(n)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
+
+        let withoutAssistant = applyTemplate(addAssistant: false) ?? ""
+        guard var result = applyTemplate(addAssistant: true) else { return nil }
 
         // No-think: close an empty <think> block after the assistant turn (Qwen3's
-        // enable_thinking=false behaviour); normalize whether the template already opened one.
-        if tmpl.contains("enable_thinking") || tmpl.contains("<think>") {
-            let lastOpen = result.range(of: "<think>", options: .backwards)
-            let lastClose = result.range(of: "</think>", options: .backwards)
-            let openUnclosed = lastOpen != nil && (lastClose == nil || lastClose!.lowerBound < lastOpen!.lowerBound)
+        // enable_thinking=false behaviour); normalize whether the template already opened one
+        // (including non-empty pre-opened assistant prefixes) while ignoring literal tags in
+        // earlier user messages.
+        if ThinkingMode.shouldCloseThinkBlock(mode: thinkingMode, template: tmpl) {
+            let openUnclosed = ThinkingMode.promptEndsInsideThinking(result, withoutAssistantPrefix: withoutAssistant)
             result += openUnclosed ? "\n</think>\n\n" : "<think>\n\n</think>\n\n"
         }
-        return result
+        return (result, withoutAssistant)
     }
 
     /// The native load, under `nativeLock` (synchronous → manual lock is allowed here, unlike the
@@ -437,9 +539,16 @@ public actor LlamaEngine: InferenceEngine {
     /// failure, leaving `model`/`context`/`vocab` nil so the engine reports "not loaded".
     /// Returns the `n_ctx` the context was created with, for `loadedContextTokens()` (the caller
     /// stores it on the actor — this nonisolated helper can't write actor state itself).
-    nonisolated private func loadLocked(entry: ModelEntry, path: String, specialist: Bool = false, cancellation: (@Sendable () -> Bool)? = nil) throws -> Int {
+    nonisolated private func loadLocked(entry: ModelEntry, path: String, specialist: Bool = false, contextLengthChoice: ContextLengthChoice = .auto, cancellation: (@Sendable () -> Bool)? = nil) throws -> Int {
         nativeLock.lock()
         defer { nativeLock.unlock() }
+
+        // Size the context before freeing the previous model or allocating weights.
+        let kvCacheType = KVCachePolicy.recommend(appBudgetGB: deviceBudgetGB, modelWeightsGB: entry.ramGB)
+        var nctx = plannedContextTokens(for: entry, specialist: specialist, contextLengthChoice: contextLengthChoice, cacheType: kvCacheType)
+        guard nctx > 0 else {
+            throw InferenceError.loadFailed(reason: "Not enough memory for a context window at this setting.")
+        }
 
         if let c = context { llama_free(c) }
         contextCancellation?.release(); contextCancellation = nil
@@ -511,11 +620,16 @@ public actor LlamaEngine: InferenceEngine {
         #endif
 
         guard let m = llama_model_load_from_file(path, modelParams) else {
+            if cancellation?() == true { throw CancellationError() }
             throw InferenceError.loadFailed(reason: "llama_model_load_from_file returned null for \(entry.filename)")
+        }
+        if cancellation?() == true {
+            llama_model_free(m)
+            throw CancellationError()
         }
 
         var ctxParams = llama_context_default_params()
-        if let box = loadCancellation {
+        if specialist, let box = loadCancellation {
             ctxParams.abort_callback = { data in
                 guard let data else { return true }
                 return Unmanaged<NativeLoadCancellation>.fromOpaque(data).takeUnretainedValue().cancelled()
@@ -529,17 +643,6 @@ public actor LlamaEngine: InferenceEngine {
         // llama.cpp — pin the behavior instead of trusting a default that has changed before.
         // (LlamaFlashAttentionTests pins the enum contract against framework bumps.)
         ctxParams.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO
-        // KV-cache dtype from the headroom after weights: tight phones get a q8_0 cache (~half the
-        // per-token memory, near-lossless), which the cache-aware n_ctx then turns into ~2× context.
-        let kvCacheType = KVCachePolicy.recommend(appBudgetGB: deviceBudgetGB, modelWeightsGB: entry.ramGB)
-        // n_ctx from the real app-memory budget, this model's footprint, AND the cache dtype
-        // (footprint-aware M1): a 1B gets a big context, a 7B on the same phone is capped tight.
-        var nctx = ContextWindow.recommend(
-            appBudgetGB: deviceBudgetGB, modelWeightsGB: entry.ramGB, kvCacheType: kvCacheType)
-        if ModelRuntimeSupport.isBonsai(entry) { nctx = min(nctx, ModelRuntimeSupport.bonsaiMaxContextTokens) }
-        if ModelRuntimeSupport.isMuse(entry) { nctx = min(nctx, ModelRuntimeSupport.museMaxContextTokens) }
-        if ModelRuntimeSupport.isBeam(entry) { nctx = min(nctx, 4096) }
-        if specialist { nctx = min(nctx, 4096) }
         ctxParams.n_ctx = UInt32(nctx)
         // Bound the logical and physical prefill batches, as on Android. Native calls
         // can then return to the Stop check every 512 tokens, instead of 2048.
@@ -566,7 +669,7 @@ public actor LlamaEngine: InferenceEngine {
         ctxParams.n_threads_batch = threads
 
         var ctxOrNil = llama_init_from_model(m, ctxParams)
-        if ctxOrNil == nil && kvCacheType == .q8_0 {
+        if ctxOrNil == nil && kvCacheType == .q8_0 && cancellation?() != true {
             // A quantized V-cache needs Flash Attention; on a model where AUTO resolved to
             // disabled, init fails. Retry with f16 KV (more memory, always valid) rather than
             // failing the whole load on exactly the memory-tight devices that picked q8_0.
@@ -576,10 +679,11 @@ public actor LlamaEngine: InferenceEngine {
             // nativeLoadedNCtx).
             ctxParams.type_k = GGML_TYPE_F16
             ctxParams.type_v = GGML_TYPE_F16
-            nctx = ContextWindow.recommend(
-                appBudgetGB: deviceBudgetGB, modelWeightsGB: entry.ramGB, kvCacheType: .f16)
-            if ModelRuntimeSupport.isBonsai(entry) { nctx = min(nctx, ModelRuntimeSupport.bonsaiMaxContextTokens) }
-            if specialist || ModelRuntimeSupport.isBeam(entry) { nctx = min(nctx, 4096) }
+            nctx = plannedContextTokens(for: entry, specialist: specialist, contextLengthChoice: contextLengthChoice, cacheType: .f16)
+            guard nctx > 0 else {
+                llama_model_free(m)
+                throw InferenceError.loadFailed(reason: "Not enough memory for an f16 context window at this setting.")
+            }
             ctxParams.n_ctx = UInt32(nctx)
             ctxParams.n_batch = min(ctxParams.n_batch, UInt32(nctx))
             ctxParams.n_ubatch = ctxParams.n_batch
@@ -587,19 +691,26 @@ public actor LlamaEngine: InferenceEngine {
         }
         guard let ctx = ctxOrNil else {
             llama_model_free(m)
+            if cancellation?() == true { throw CancellationError() }
             throw InferenceError.loadFailed(reason: "llama_init_from_model returned null")
         }
 
+        let newVocab = llama_model_get_vocab(m)
+        if !specialist && cancellation?() != true { warmUpLocked(context: ctx, vocab: newVocab) }
+        if cancellation?() == true {
+            llama_free(ctx)
+            llama_model_free(m)
+            throw CancellationError()
+        }
         loadedEnvironmentID = InferencePerformanceIdentity.environment(context: nctx,
             cacheType: ctxParams.type_k == GGML_TYPE_Q8_0 ? "q8_0" : "f16", threads: baseThreads,
             gpuLayers: modelParams.n_gpu_layers, cpuExperts: !specialist && isMoE && plan.experts == .cpu,
             batch: Int(ctxParams.n_batch))
         model = m
         context = ctx
-        if let box = loadCancellation { contextCancellation = box.retain() }
-        vocab = llama_model_get_vocab(m)
+        if specialist, let box = loadCancellation { contextCancellation = box.retain() }
+        vocab = newVocab
         cachedTokens = []   // fresh context ⇒ empty KV cache
-        if !specialist { warmUpLocked(context: ctx, vocab: llama_model_get_vocab(m)) }
         return nctx
     }
 
@@ -680,8 +791,7 @@ public actor LlamaEngine: InferenceEngine {
         // user's actual question (the prompt ends with it); the dropped middle is what a context
         // this size could never hold anyway. Reserve headroom so the reply has room to decode.
         let nCtx = Int(llama_n_ctx(context))
-        let reserve = max(256, min(options.maxTokens, nCtx / 4))
-        let promptLimit = max(16, nCtx - reserve)
+        let promptLimit = Self.promptTokenLimit(contextTokens: nCtx, maxTokens: options.maxTokens)
         let newTokens: [llama_token]
         if hy && rawTokens.count + options.maxTokens > nCtx {
             continuation.finish(throwing: InferenceError.generationFailed(reason: "Selected conversation exceeds the specialist context budget."))
@@ -691,26 +801,31 @@ public actor LlamaEngine: InferenceEngine {
             continuation.finish(throwing: InferenceError.generationFailed(reason: "Beam conversation exceeds the available context; start a shorter chat."))
             return
         }
-        if rawTokens.count > promptLimit {
-            let head = promptLimit / 2
-            newTokens = Array(rawTokens.prefix(head)) + Array(rawTokens.suffix(promptLimit - head))
-        } else {
-            newTokens = rawTokens
+        do {
+            newTokens = try Self.promptTokens(rawTokens, limit: promptLimit, requiresFullPrompt: options.requiresFullPrompt)
+        } catch {
+            continuation.finish(throwing: error)
+            return
         }
 
         // 2) Sampler chain from the request options (penalties → top-p → temperature → dist).
         // The repetition penalty is what keeps Q2-class small models from looping the same
         // paragraph verbatim (docs/BUG_JOURNAL.md 2026-07-03). Kotlin twin: jni sampler chain.
         let sampler = llama_sampler_chain_init(llama_sampler_chain_default_params())
+        defer { llama_sampler_free(sampler) }
         // GBNF-constrained decoding (opt-in): masks every token that can't continue the grammar,
-        // so e.g. an agent decision CANNOT be prose. FIRST in the chain — top-p/temperature then
-        // renormalize over the legal set only (top-p before grammar could keep only illegal
-        // tokens). A grammar string that fails to parse returns NULL — skip it and decode
-        // unconstrained (mirrors the desktop's null-grammar fallback) rather than crash.
-        if let gbnf = options.gbnfGrammar, let v = vocab {
-            if let grammarSampler = llama_sampler_init_grammar(v, gbnf, "root") {
-                llama_sampler_chain_add(sampler, grammarSampler)
+        // so e.g. an agent decision or structured JSON response CANNOT violate the grammar.
+        // FIRST in the chain — top-p/temperature then renormalize over the legal set only.
+        // If native grammar initialization returns NULL, fail the request explicitly instead of
+        // silently continuing unconstrained and violating the requested output format.
+        if let gbnf = options.gbnfGrammar {
+            guard !gbnf.isEmpty, let v = vocab, let grammarSampler = llama_sampler_init_grammar(v, gbnf, "root") else {
+                continuation.finish(throwing: InferenceError.generationFailed(
+                    reason: "Grammar-constrained decoding could not be initialized for the requested grammar."
+                ))
+                return
             }
+            llama_sampler_chain_add(sampler, grammarSampler)
         }
         #if QUENDERIN_LLAMA_PENALTIES_VOCAB
         llama_sampler_chain_add(sampler, llama_sampler_init_penalties(
@@ -728,7 +843,6 @@ public actor LlamaEngine: InferenceEngine {
         llama_sampler_chain_add(sampler, llama_sampler_init_top_p(Float(options.topP), 1))
         llama_sampler_chain_add(sampler, llama_sampler_init_temp(Float(options.temperature)))
         llama_sampler_chain_add(sampler, llama_sampler_init_dist(UInt32(truncatingIfNeeded: LLAMA_DEFAULT_SEED)))
-        defer { llama_sampler_free(sampler) }
 
         // 3) Decode prompt, then sample one token at a time.
         //
@@ -941,7 +1055,7 @@ public actor LlamaEngine: InferenceEngine {
         let capReason: CapReason
         if hy { capReason = .unavailable }
         else if cancelled() { capReason = .cancelled }
-        else if fatalDecode { capReason = .unavailable }
+        else if fatalDecode { capReason = .decodeFailed }
         else if let endedByCapReason { capReason = endedByCapReason }
         else { capReason = produced >= options.maxTokens ? .budget : .eog }
         capState.withLock {

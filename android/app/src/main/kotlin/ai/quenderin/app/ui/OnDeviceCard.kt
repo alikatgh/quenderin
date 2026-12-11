@@ -1,5 +1,7 @@
 package ai.quenderin.app.ui
 
+import ai.quenderin.app.R
+
 import ai.quenderin.core.DeskResult
 import ai.quenderin.core.DeviceFacts
 import ai.quenderin.core.FileModelStorage
@@ -26,9 +28,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,6 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -107,6 +113,7 @@ internal fun OnDeviceCard(
     var serverAddress by remember { mutableStateOf("") }
     var toolNote by remember { mutableStateOf("") }
     var perceptionNote by remember { mutableStateOf("") }
+    var perceptionBusy by remember { mutableStateOf<String?>(null) }
     val installed = remember(chatModel.id) {
         val dir = java.io.File(context.filesDir, "models")
         runCatching { ModelManager(FileModelStorage(dir), chatModel.id).installed().map { it.model } }.getOrDefault(emptyList())
@@ -126,6 +133,24 @@ internal fun OnDeviceCard(
         RoleSeat.selectChecker(current.checkerModelId)
         if (!RoleSeat.perceptionOpen) RoleSeat.perceptionModelId = current.perceptionModelId
     }
+    if (page == JobPage.PERCEPTION) DisposableEffect(Unit) {
+        onDispose { PerceptionSeat.close() }
+    }
+
+    fun runPerception(kind: String, sample: () -> String) {
+        if (perceptionBusy != null) return
+        PerceptionSeat.open(roles.perceptionModelId)
+        perceptionBusy = kind
+        perceptionNote = context.getString(R.string.perception_loading)
+        scope.launch {
+            try {
+                perceptionNote = withContext(Dispatchers.IO) { sample() }
+            } finally {
+                perceptionBusy = null
+            }
+        }
+    }
+
     fun refresh() { revision += 1 }
     fun assign(role: ModelRole, modelId: String?) {
         book.assign(conversationId, role, modelId, chatModel.id)
@@ -292,26 +317,26 @@ internal fun OnDeviceCard(
                         }
                         JobPage.PERCEPTION -> {
                             Text(roleTitle(ModelRole.PERCEPTION, roles, names), style = MaterialTheme.typography.bodyMedium)
-                            Text("This screen is the only place photos and speech load. Chat did not load them.", style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.perception_sample_detail), style = MaterialTheme.typography.bodySmall)
                             Text(OnDeviceCopy.PERCEPTION_RUNS, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = {
-                                val modelId = roles.perceptionModelId
-                                scope.launch {
-                                    perceptionNote = withContext(Dispatchers.IO) {
-                                        PerceptionSeat.open(modelId)
-                                        PerceptionSeat.look("sample")
-                                    }
+                            TextButton(
+                                enabled = perceptionBusy == null,
+                                onClick = { runPerception("look") { PerceptionSeat.look("sample") } },
+                            ) {
+                                if (perceptionBusy == "look") {
+                                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                                 }
-                            }) { Text(OnDeviceCopy.LOOK) }
-                            TextButton(onClick = {
-                                val modelId = roles.perceptionModelId
-                                scope.launch {
-                                    perceptionNote = withContext(Dispatchers.IO) {
-                                        PerceptionSeat.open(modelId)
-                                        PerceptionSeat.listen("clip")
-                                    }
+                                Text(OnDeviceCopy.LOOK)
+                            }
+                            TextButton(
+                                enabled = perceptionBusy == null,
+                                onClick = { runPerception("listen") { PerceptionSeat.listen("clip") } },
+                            ) {
+                                if (perceptionBusy == "listen") {
+                                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                                 }
-                            }) { Text(OnDeviceCopy.LISTEN) }
+                                Text(OnDeviceCopy.LISTEN)
+                            }
                             if (perceptionNote.isNotEmpty()) Text(perceptionNote, style = MaterialTheme.typography.bodySmall)
                             Text(OnDeviceCopy.NOT_INFERENCE, style = MaterialTheme.typography.bodySmall)
                         }

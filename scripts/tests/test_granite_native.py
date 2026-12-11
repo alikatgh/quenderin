@@ -41,11 +41,11 @@ class GraniteNativeTests(unittest.TestCase):
     @unittest.skipUnless(platform.system() == 'Darwin' and shutil.which('swiftc'), 'Swift host compiler unavailable')
     def test_actual_swift_proof_import_metadata_and_client(self):
         root = self.scratch(); core = ROOT / 'apple/QuenderinKit/Sources/QuenderinKit'
-        run(['swiftc', '-swift-version', '6', '-module-cache-path', root / 'cache', core / 'Granite41.swift', core / 'GraniteNativeEngine.swift', core / 'GraniteChatView.swift', core / 'GGUFModelMetadata.swift', core / 'ModelIntegrity.swift', core / 'ModelArtifactReceipts.swift', ROOT / 'scripts/tests/fixtures/granite-native/client.swift', '-o', root / 'verify'])
+        run(['swiftc', '-swift-version', '6', '-module-cache-path', root / 'cache', core / 'Granite41.swift', core / 'GraniteNativeEngine.swift', core / 'GraniteChatView.swift', core / 'GGUFModelMetadata.swift', core / 'ModelIntegrity.swift', core / 'ModelArtifactReceipts.swift', ROOT / 'scripts/tests/fixtures/granite-native/client.swift', '-o', root / 'verify'], timeout=300)
         self.assertIn('PASS: Swift actual Granite', run([root / 'verify', root], 10))
     @unittest.skipUnless(shutil.which('kotlinc') and shutil.which('kotlin'), 'Kotlin host compiler unavailable')
     def test_actual_kotlin_core_proof_import_and_metadata(self):
         root = self.scratch(); core = ROOT / 'android/quenderin-core/src/main/kotlin/ai/quenderin/core'
-        run(['kotlinc', *sorted(core.glob('*.kt')), ROOT / 'android/quenderin-core/src/verify/GraniteVerify.kt', '-d', root / 'verify.jar'])
+        run(['kotlinc', *sorted(core.glob('*.kt')), ROOT / 'android/quenderin-core/src/verify/GraniteVerify.kt', '-d', root / 'verify.jar'], timeout=300)
         self.assertIn('PASS: Kotlin actual Granite', run(['kotlin', '-classpath', root / 'verify.jar', 'ai.quenderin.core.GraniteVerifyKt', root], 10))
 if __name__ == '__main__': unittest.main()

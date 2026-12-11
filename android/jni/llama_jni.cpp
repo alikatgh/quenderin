@@ -229,7 +229,8 @@ jstring make_jstring(JNIEnv* env, const std::string& s) { return quenderin::jni:
 std::string generate(LlamaHandle* h, const std::string& prompt, int max_tokens,
                      JNIEnv* env, jobject sink, jobject thiz, bool& failed,
                      llama_sampler* override_sampler = nullptr,
-                     quenderin::GenerationPerformance* performance = nullptr) {
+                     quenderin::GenerationPerformance* performance = nullptr,
+                     bool requires_full_prompt = false) {
     const llama_vocab* vocab = llama_model_get_vocab(h->model);
     h->hitTokenCap = false;
 
@@ -238,8 +239,9 @@ std::string generate(LlamaHandle* h, const std::string& prompt, int max_tokens,
     LOGI("generate: prompt_bytes=%zu tokens=%zu max_tokens=%d cached=%zu", prompt.size(), newTokens.size(), max_tokens, h->cached.size());
     if (newTokens.empty()) return std::string();
     if (h->specialist && (max_tokens != 512 || newTokens.size() + 512 > llama_n_ctx(h->ctx))) { failed = true; return {}; }
-    const int beam_limit = (int)llama_n_ctx(h->ctx) - std::max(256, std::min(max_tokens, (int)llama_n_ctx(h->ctx) / 4));
-    if (h->beam && ((int)newTokens.size() > beam_limit)) { failed = true; return {}; }
+    if (h->beam && (int)newTokens.size() > quenderin::promptTokenLimit((int)llama_n_ctx(h->ctx), max_tokens)) {
+        failed = true; return {};
+    }
 
 
     jmethodID on_token = nullptr;
@@ -305,7 +307,8 @@ std::string generate(LlamaHandle* h, const std::string& prompt, int max_tokens,
     llama_sampler* active_sampler = override_sampler ? override_sampler : h->sampler;
     bool hitCap = false;
     std::string result = quenderin::generateWithKVReuse(h->ctx, vocab, active_sampler, newTokens, max_tokens,
-                                                         h->cached, emit, cancelled, &failed, thermalPoll, &hitCap, performance);
+                                                         h->cached, emit, cancelled, &failed, thermalPoll, &hitCap, performance,
+                                                         requires_full_prompt);
     h->hitTokenCap = hitCap;
     LOGI("generate: done failed=%d hitCap=%d out_bytes=%zu", (int) failed, (int) hitCap, result.size());
     return result;
@@ -347,12 +350,78 @@ std::vector<std::string> splitOn(const std::string& s, char sep) {
 
 // Turn the structured conversation into the prompt string the model was actually TRAINED on, using its
 // OWN chat template embedded in the GGUF (llama_model_chat_template) via llama_chat_apply_template — e.g.
+bool hasUnclosedThinkTag(const std::string& text) {
+    size_t lastOpen = text.rfind("<think>");
+    if (lastOpen == std::string::npos) return false;
+    size_t lastClose = text.rfind("</think>");
+    return lastClose == std::string::npos || lastClose < lastOpen;
+}
+
+bool promptEndsInsideThinking(const std::string& prompt, const std::string& withoutAssistant) {
+    if (!withoutAssistant.empty() && prompt.size() > withoutAssistant.size() &&
+        prompt.compare(0, withoutAssistant.size(), withoutAssistant) == 0) {
+        return hasUnclosedThinkTag(prompt.substr(withoutAssistant.size()));
+    }
+    if (prompt.empty()) return false;
+    static const char* const kTurnMarkers[] = {
+        "<|im_start|>assistant",
+        "<|im_end|>",
+        "<|start_header_id|>assistant<|end_header_id|>",
+        "<|eot_id|>",
+        "<start_of_turn>model",
+        "<start_of_turn>assistant",
+        "<end_of_turn>",
+        "<｜Assistant｜>",
+        "<|Assistant|>",
+        "<|assistant|>",
+        "<|end|>",
+        "[/INST]",
+        "</s>",
+        "\nAssistant:",
+        "\nassistant:",
+        "\rAssistant:",
+        "\rassistant:",
+    };
+    size_t boundaryEnd = std::string::npos;
+    for (const char* marker : kTurnMarkers) {
+        size_t len = std::strlen(marker);
+        size_t idx = prompt.rfind(marker);
+        if (idx != std::string::npos) {
+            size_t end = idx + len;
+            if (boundaryEnd == std::string::npos || end > boundaryEnd) boundaryEnd = end;
+        }
+    }
+    static const char* const kLeadingMarkers[] = {"Assistant:", "assistant:"};
+    for (const char* marker : kLeadingMarkers) {
+        size_t len = std::strlen(marker);
+        if (prompt.size() >= len && prompt.compare(0, len, marker) == 0) {
+            if (boundaryEnd == std::string::npos || len > boundaryEnd) boundaryEnd = len;
+        }
+    }
+    if (boundaryEnd != std::string::npos) {
+        return hasUnclosedThinkTag(prompt.substr(boundaryEnd));
+    }
+    size_t start = 0;
+    while (start < prompt.size() && (prompt[start] == ' ' || prompt[start] == '\t' ||
+                                     prompt[start] == '\n' || prompt[start] == '\r')) {
+        ++start;
+    }
+    const char* openTag = "<think>";
+    constexpr size_t openTagLen = 7;
+    if (prompt.size() - start < openTagLen || prompt.compare(start, openTagLen, openTag) != 0) {
+        return false;
+    }
+    return hasUnclosedThinkTag(prompt.substr(start));
+}
+
 // Qwen's `<|im_start|>…<|im_end|>`, Llama-3's `<|start_header_id|>…<|eot_id|>`. This is what makes the model
 // answer as an assistant AND emit its end-of-turn token, so generation STOPS after a short reply instead
 // of running to max_tokens (the multi-second-per-reply slowness). `payload` is role\x1Ftext records joined
 // by \x1E (system first). Falls back to a plain "User:/Assistant:" prompt if the model has no template.
-std::string buildChatPrompt(llama_model* model, const std::string& payload, bool& templated, bool disableThinking) {
+std::string buildChatPrompt(llama_model* model, const std::string& payload, bool& templated, bool disableThinking,
+                            bool* startsInsideThinkingOut = nullptr) {
     templated = false;
+    if (startsInsideThinkingOut) *startsInsideThinkingOut = false;
     std::vector<std::pair<std::string, std::string>> msgs;
     for (const auto& rec : splitOn(payload, '\x1E')) {
         if (rec.empty()) continue;
@@ -380,28 +449,33 @@ std::string buildChatPrompt(llama_model* model, const std::string& payload, bool
         for (const auto& m : msgs) cm.push_back({m.first.c_str(), m.second.c_str()});
         size_t est = 512;
         for (const auto& m : msgs) est += m.first.size() + m.second.size();
-        std::vector<char> buf(est * 2);
-        int32_t n = llama_chat_apply_template(tmpl, cm.data(), cm.size(), true, buf.data(), (int32_t) buf.size());
-        if (n > (int32_t) buf.size()) {              // buffer too small — grow once and retry
-            buf.resize(n);
-            n = llama_chat_apply_template(tmpl, cm.data(), cm.size(), true, buf.data(), n);
-        }
-        if (n > 0) {
-            std::string result(buf.data(), (size_t) n);
+        auto applyTmpl = [&](bool addAss) -> std::string {
+            std::vector<char> buf(est * 2);
+            int32_t n = llama_chat_apply_template(tmpl, cm.data(), cm.size(), addAss, buf.data(), (int32_t) buf.size());
+            if (n > (int32_t) buf.size()) {
+                buf.resize(n);
+                n = llama_chat_apply_template(tmpl, cm.data(), cm.size(), addAss, buf.data(), n);
+            }
+            return n > 0 ? std::string(buf.data(), (size_t) n) : std::string();
+        };
+        std::string withoutAssistant = applyTmpl(false);
+        std::string result = applyTmpl(true);
+        if (!result.empty()) {
             // Turn OFF extended reasoning for "thinking" models (Qwen3, DeepSeek-R1). By default they emit
             // a long <think>…</think> chain BEFORE the answer — on a phone that's tens of seconds per reply
             // AND the user reads raw reasoning instead of the response. Closing an EMPTY think block right
             // after the assistant turn makes the model answer directly (Qwen3's `enable_thinking=false`
             // behaviour). Detected by the model's template gating <think>/enable_thinking; other models are
-            // untouched. Normalize whether or not the applied template already opened a <think>.
+            // untouched. Normalize whether or not the applied template already opened a <think> (including
+            // non-empty pre-opened assistant prefixes) while ignoring literal tags in earlier user messages.
             std::string t(tmpl);
             if (disableThinking &&
                 (t.find("enable_thinking") != std::string::npos || t.find("<think>") != std::string::npos)) {
-                size_t lastOpen = result.rfind("<think>");
-                size_t lastClose = result.rfind("</think>");
-                bool openUnclosed = lastOpen != std::string::npos &&
-                                    (lastClose == std::string::npos || lastClose < lastOpen);
+                bool openUnclosed = promptEndsInsideThinking(result, withoutAssistant);
                 result += openUnclosed ? "\n</think>\n\n" : "<think>\n\n</think>\n\n";
+            }
+            if (startsInsideThinkingOut) {
+                *startsInsideThinkingOut = promptEndsInsideThinking(result, withoutAssistant);
             }
             templated = true;
             return result;
@@ -480,11 +554,12 @@ Java_ai_quenderin_core_LlamaEngine_nativeSupportsBonsai(JNIEnv* /*env*/, jclass 
 }
 
 JNIEXPORT jlong JNICALL
-Java_ai_quenderin_core_LlamaEngine_nativeLoad(JNIEnv* env, jobject thiz,
+Java_ai_quenderin_core_LlamaEngine_nativeLoadWithF16Retry(JNIEnv* env, jobject thiz,
                                               jstring model_path, jint context_tokens, jint threads,
                                               jint kv_cache_quant, jfloat temperature, jfloat top_p,
                                               jint gpu_layers, jstring native_lib_dir,
-                                              jboolean verified_muse, jboolean verified_beam, jboolean verified_hy, jboolean verified_granite) {
+                                              jboolean verified_muse, jboolean verified_beam, jboolean verified_hy, jboolean verified_granite,
+                                              jint f16_retry_context) {
     // The app's nativeLibraryDir, where Gradle unpacked the ggml CPU-variant backends
     // (libggml-cpu-android_armv*.so). Loaded once; ggml scores them against the live CPU and
     // registers the best (e.g. armv8.6 DOTPROD+I8MM on an S23) — the fast matmul kernels a single
@@ -622,18 +697,16 @@ Java_ai_quenderin_core_LlamaEngine_nativeLoad(JNIEnv* env, jobject thiz,
         cp.type_v = GGML_TYPE_Q8_0;
     }
     llama_context* ctx = llama_init_from_model(model, cp);
-    if (!ctx && kv_cache_quant == 1) {
+    if (!ctx && kv_cache_quant == 1 && f16_retry_context != 0) {
         // Quantized V-cache without Flash Attention support → init fails. Retry with f16 KV (more
         // memory, always valid) rather than failing the load on exactly the memory-tight devices
         // that picked q8_0. Twin of iOS LlamaEngine.loadLocked's fallback.
         LOGE("context init failed with q8_0 KV cache — retrying with f16 (model likely lacks flash-attention support)");
         cp.type_k = GGML_TYPE_F16;
         cp.type_v = GGML_TYPE_F16;
-        // n_ctx above was sized in Kotlin assuming Q8_0's cheaper per-token cost
-        // (KVCachePolicy.kt Q8_0.relativeCostPerToken = 0.53); f16 costs ~1/0.53 more per token, so
-        // shrink n_ctx by that same ratio here or the f16 retry roughly doubles its memory budget on
-        // exactly the memory-tight devices this sizing exists to protect.
-        cp.n_ctx = std::max<uint32_t>(512, (uint32_t) (cp.n_ctx * 0.53f));
+        // Manual sizing supplies the f16 budget directly. Auto keeps the historical ratio.
+        cp.n_ctx = f16_retry_context > 0 ? static_cast<uint32_t>(f16_retry_context)
+            : std::max<uint32_t>(512, static_cast<uint32_t>(cp.n_ctx * 0.53f));
         cp.n_batch  = std::min<uint32_t>(cp.n_batch, cp.n_ctx);
         cp.n_ubatch = cp.n_batch;
         ctx = llama_init_from_model(model, cp);
@@ -686,6 +759,18 @@ Java_ai_quenderin_core_LlamaEngine_nativeLoad(JNIEnv* env, jobject thiz,
     return reinterpret_cast<jlong>(h);
 }
 
+JNIEXPORT jlong JNICALL
+Java_ai_quenderin_core_LlamaEngine_nativeLoad(JNIEnv* env, jobject thiz,
+                                              jstring model_path, jint context_tokens, jint threads,
+                                              jint kv_cache_quant, jfloat temperature, jfloat top_p,
+                                              jint gpu_layers, jstring native_lib_dir,
+                                              jboolean verified_muse, jboolean verified_beam,
+                                              jboolean verified_hy, jboolean verified_granite) {
+    return Java_ai_quenderin_core_LlamaEngine_nativeLoadWithF16Retry(env, thiz, model_path,
+        context_tokens, threads, kv_cache_quant, temperature, top_p, gpu_layers, native_lib_dir,
+        verified_muse, verified_beam, verified_hy, verified_granite, -1);
+}
+
 JNIEXPORT jstring JNICALL
 Java_ai_quenderin_core_LlamaEngine_nativeComplete(JNIEnv* env, jobject thiz,
                                                   jlong handle, jstring prompt, jint max_tokens) {
@@ -719,17 +804,27 @@ Java_ai_quenderin_core_LlamaEngine_nativeCompleteHyMemoryStreaming(JNIEnv* env, 
     return make_jstring(env, out);
 }
 
-// GRAMMAR-CONSTRAINED completion (the agent decision decode): build a PER-CALL sampler whose first
-// stage is a GBNF grammar mask, so the decode CANNOT be prose — parity with the iOS LlamaEngine chain
-// (grammar → penalties → top_k → top_p → temp → dist; top_k/top_p run AFTER the grammar so they only
-// trim already-legal tokens). A grammar that fails to parse returns null → we skip it and decode with
-// the remaining (unconstrained) chain, mirroring iOS's null-grammar fallback rather than crashing.
-JNIEXPORT jstring JNICALL
-Java_ai_quenderin_core_LlamaEngine_nativeCompleteWithGrammar(JNIEnv* env, jobject thiz,
-                                                             jlong handle, jstring prompt, jint max_tokens,
-                                                             jstring grammar, jfloat top_p, jint top_k,
-                                                             jfloat temperature, jfloat repeat_penalty,
-                                                             jint repeat_last_n) {
+// The grammar mask runs before top-k/top-p, so those stages trim only legal tokens.
+static llama_sampler* makeGrammarSampler(LlamaHandle* h, const char* grammar, float top_p, int top_k,
+                                         float temperature, float repeat_penalty, int repeat_last_n) {
+    const llama_vocab* vocab = llama_model_get_vocab(h->model);
+    llama_sampler* sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
+    if (grammar && grammar[0] != '\0') {
+        llama_sampler* mask = llama_sampler_init_grammar(vocab, grammar, "root");
+        if (!mask) { llama_sampler_free(sampler); return nullptr; }
+        llama_sampler_chain_add(sampler, mask);
+    }
+    llama_sampler_chain_add(sampler, init_penalties(vocab, repeat_last_n, repeat_penalty, 0.0f, 0.0f));
+    if (top_k > 0) llama_sampler_chain_add(sampler, llama_sampler_init_top_k(top_k));
+    llama_sampler_chain_add(sampler, llama_sampler_init_top_p(top_p, 1));
+    llama_sampler_chain_add(sampler, llama_sampler_init_temp(temperature));
+    llama_sampler_chain_add(sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+    return sampler;
+}
+
+static jstring completeWithGrammar(JNIEnv* env, jobject thiz, jlong handle, jstring prompt, jint max_tokens,
+                                   jstring grammar, jfloat top_p, jint top_k, jfloat temperature,
+                                   jfloat repeat_penalty, jint repeat_last_n, bool requires_full_prompt) {
     LlamaHandle* h = as_handle(handle);
     if (!h) { LOGE("nativeCompleteWithGrammar: null handle (no model loaded)"); return make_jstring(env, ""); }
     if (h->beam || h->specialist) return throw_generation_failed(env, "Beam requires structured text chat; raw/grammar requests are unavailable.");
@@ -738,26 +833,40 @@ Java_ai_quenderin_core_LlamaEngine_nativeCompleteWithGrammar(JNIEnv* env, jobjec
     const char* g = grammar ? quenderin::jni::get_chars(env, grammar) : nullptr;
     if (grammar && !g) { quenderin::jni::release_chars(p); return nullptr; }
 
-    const llama_vocab* vocab = llama_model_get_vocab(h->model);
-    llama_sampler* smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
-    if (g && g[0] != '\0') {
-        llama_sampler* gs = llama_sampler_init_grammar(vocab, g, "root");   // null if the GBNF won't parse
-        if (gs) llama_sampler_chain_add(smpl, gs);
+    llama_sampler* smpl = makeGrammarSampler(h, g, top_p, top_k, temperature, repeat_penalty, repeat_last_n);
+    if (g) quenderin::jni::release_chars(g);
+    if (!smpl) {
+        quenderin::jni::release_chars(p);
+        return throw_generation_failed(env, "Grammar-constrained decoding could not be initialized for the requested grammar.");
     }
-    llama_sampler_chain_add(smpl, init_penalties(vocab, repeat_last_n, repeat_penalty, 0.0f, 0.0f));
-    if (top_k > 0) llama_sampler_chain_add(smpl, llama_sampler_init_top_k(top_k));
-    llama_sampler_chain_add(smpl, llama_sampler_init_top_p(top_p, 1));
-    llama_sampler_chain_add(smpl, llama_sampler_init_temp(temperature));
-    llama_sampler_chain_add(smpl, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
 
     bool failed = false;
-    std::string out = generate(h, std::string(p), max_tokens, env, nullptr, thiz, failed, smpl);
+    std::string out = generate(h, std::string(p), max_tokens, env, nullptr, thiz, failed, smpl, nullptr, requires_full_prompt);
     llama_sampler_free(smpl);                          // per-call: freed here, never touches h->sampler
     quenderin::jni::release_chars(p);
-    if (g) quenderin::jni::release_chars(g);
     if (env->ExceptionCheck()) return nullptr;
     if (failed) return throw_generation_failed(env, "llama_decode failed (context/model error)");
     return make_jstring(env, out);
+}
+
+JNIEXPORT jstring JNICALL
+Java_ai_quenderin_core_LlamaEngine_nativeCompleteWithGrammar(JNIEnv* env, jobject thiz,
+                                                             jlong handle, jstring prompt, jint max_tokens,
+                                                             jstring grammar, jfloat top_p, jint top_k,
+                                                             jfloat temperature, jfloat repeat_penalty,
+                                                             jint repeat_last_n) {
+    return completeWithGrammar(env, thiz, handle, prompt, max_tokens, grammar, top_p, top_k,
+                               temperature, repeat_penalty, repeat_last_n, false);
+}
+
+JNIEXPORT jstring JNICALL
+Java_ai_quenderin_core_LlamaEngine_nativeCompleteWithFullPromptGrammar(JNIEnv* env, jobject thiz,
+                                                                       jlong handle, jstring prompt, jint max_tokens,
+                                                                       jstring grammar, jfloat top_p, jint top_k,
+                                                                       jfloat temperature, jfloat repeat_penalty,
+                                                                       jint repeat_last_n) {
+    return completeWithGrammar(env, thiz, handle, prompt, max_tokens, grammar, top_p, top_k,
+                               temperature, repeat_penalty, repeat_last_n, true);
 }
 
 JNIEXPORT jstring JNICALL
@@ -781,12 +890,9 @@ Java_ai_quenderin_core_LlamaEngine_nativeCompleteStreaming(JNIEnv* env, jobject 
 // joined by \x1E, system first). We apply the model's own chat template so it answers as an assistant and
 // stops at its end-of-turn token — dramatically faster + higher quality than the raw "User:/Assistant:"
 // prompt. Streams pieces to `sink`; returns the full text.
-JNIEXPORT jstring JNICALL
-Java_ai_quenderin_core_LlamaEngine_nativeCompleteChatStreaming(JNIEnv* env, jobject thiz,
-                                                               jlong handle, jstring payload,
-                                                               jint max_tokens, jboolean disable_thinking,
-                                                               jobject sink) {
-    LlamaHandle* h = as_handle(handle);
+static jstring completeChatStreaming(JNIEnv* env, jobject thiz, LlamaHandle* h, jstring payload,
+                                     jint max_tokens, jboolean disable_thinking, jobject sink,
+                                     llama_sampler* sampler = nullptr) {
     if (!h) { LOGE("nativeCompleteChat: null handle (no model loaded)"); return make_jstring(env, ""); }
     if (h->specialist) return throw_generation_failed(env, "Hy-Memory requires its specialist workflow.");
     const char* p = quenderin::jni::get_chars(env, payload);
@@ -800,10 +906,36 @@ Java_ai_quenderin_core_LlamaEngine_nativeCompleteChatStreaming(JNIEnv* env, jobj
     if (prompt.empty()) return make_jstring(env, "");
 
     bool failed = false;
-    std::string out = generate(h, prompt, max_tokens, env, sink, thiz, failed);
+    std::string out = generate(h, prompt, max_tokens, env, sink, thiz, failed, sampler);
     if (env->ExceptionCheck()) return nullptr;
     if (failed) return throw_generation_failed(env, "llama_decode failed (context/model error)");
     return make_jstring(env, out);
+}
+
+JNIEXPORT jstring JNICALL
+Java_ai_quenderin_core_LlamaEngine_nativeCompleteChatStreaming(JNIEnv* env, jobject thiz,
+                                                               jlong handle, jstring payload,
+                                                               jint max_tokens, jboolean disable_thinking,
+                                                               jobject sink) {
+    return completeChatStreaming(env, thiz, as_handle(handle), payload, max_tokens, disable_thinking, sink);
+}
+
+JNIEXPORT jstring JNICALL
+Java_ai_quenderin_core_LlamaEngine_nativeCompleteChatWithGrammar(JNIEnv* env, jobject thiz,
+                                                                 jlong handle, jstring payload, jint max_tokens,
+                                                                 jstring grammar, jfloat top_p, jfloat temperature,
+                                                                 jobject sink) {
+    LlamaHandle* h = as_handle(handle);
+    if (!h) return make_jstring(env, "");
+    if (h->muse || h->beam || h->specialist) return throw_generation_failed(env, "This model does not support JSON chat grammar.");
+    const char* g = quenderin::jni::get_chars(env, grammar);
+    if (!g) return nullptr;
+    llama_sampler* sampler = g[0] ? makeGrammarSampler(h, g, top_p, 40, temperature, 1.1f, 256) : nullptr;
+    quenderin::jni::release_chars(g);
+    if (!sampler) return throw_generation_failed(env, "Grammar-constrained decoding could not be initialized for the requested grammar.");
+    jstring result = completeChatStreaming(env, thiz, h, payload, max_tokens, JNI_TRUE, sink, sampler);
+    llama_sampler_free(sampler);
+    return result;
 }
 
 // New symbol: adding a measurement sink must never change the legacy JNI call arity.
@@ -879,6 +1011,40 @@ JNIEXPORT jint JNICALL
 Java_ai_quenderin_core_LlamaEngine_nativeLoadedKVCache(JNIEnv*, jobject, jlong handle) {
     LlamaHandle* h = as_handle(handle);
     return h ? h->kvCacheNativeId : 0;
+}
+
+// Render the model's formatted chat prompt (read-only) so ChatModel can detect a pre-opened
+// trailing `<think>` before streaming begins.
+JNIEXPORT jstring JNICALL
+Java_ai_quenderin_core_LlamaEngine_nativeBuildChatPrompt(JNIEnv* env, jobject, jlong handle,
+                                                         jstring payload, jboolean disable_thinking) {
+    LlamaHandle* h = as_handle(handle);
+    if (!h || !h->model) return make_jstring(env, "");
+    const char* p = quenderin::jni::get_chars(env, payload);
+    if (!p) return throw_oom(env, "Unable to read native UTF-8 string");
+    std::string source(p);
+    quenderin::jni::release_chars(p);
+    bool templated = false;
+    const auto prompt = buildChatPrompt(h->model, source, templated, disable_thinking == JNI_TRUE);
+    return make_jstring(env, prompt);
+}
+
+// Inspects the exact assistant generation prefix (diff between add_ass=false and add_ass=true)
+// so Hide/Show mode accurately detects pre-opened `<think>` prefixes without being fooled by
+// literal tags in earlier user messages.
+JNIEXPORT jboolean JNICALL
+Java_ai_quenderin_core_LlamaEngine_nativeChatPromptStartsInsideThinking(JNIEnv* env, jobject, jlong handle,
+                                                                        jstring payload) {
+    LlamaHandle* h = as_handle(handle);
+    if (!h || !h->model) return JNI_FALSE;
+    const char* p = quenderin::jni::get_chars(env, payload);
+    if (!p) return JNI_FALSE;
+    std::string source(p);
+    quenderin::jni::release_chars(p);
+    bool templated = false;
+    bool startsInside = false;
+    (void) buildChatPrompt(h->model, source, templated, false, &startsInside);
+    return startsInside ? JNI_TRUE : JNI_FALSE;
 }
 
 // Read-only query under the Kotlin coordinator's idle lease. Never changes/rebuilds the KV.

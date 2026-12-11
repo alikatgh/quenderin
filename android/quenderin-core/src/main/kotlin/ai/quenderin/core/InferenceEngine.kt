@@ -41,6 +41,18 @@ interface InferenceEngine {
     fun setChatTokenBudget(tokens: Int) {}
     fun thinkingEnabled(): Boolean = false
     fun setThinkingEnabled(enabled: Boolean) {}
+    fun thinkingMode(): ThinkingMode = if (thinkingEnabled()) ThinkingMode.SHOW else ThinkingMode.OFF
+    fun setThinkingMode(mode: ThinkingMode) { setThinkingEnabled(mode.allowsThinking) }
+    fun contextLengthChoice(): ContextLengthChoice = ContextLengthChoice.AUTO
+    fun setContextLengthChoice(choice: ContextLengthChoice) {}
+    fun chatGrammar(): String? = null
+    fun setChatGrammar(grammar: String?) {}
+    /**
+     * True when the rendered chat prompt for this request leaves an unclosed trailing `<think>`,
+     * meaning streamed tokens start already inside a thinking block. Twin of Swift
+     * `InferenceEngine.chatPromptStartsInsideThinking`.
+     */
+    fun chatPromptStartsInsideThinking(systemPrompt: String, history: List<ChatMessage>): Boolean = false
     val loadedModelId: String?
 
     /**
@@ -80,6 +92,10 @@ interface InferenceEngine {
         topP: Float = 0.8f, topK: Int = 20, temperature: Float = 0.7f,
         repeatPenalty: Float = 1.1f, repeatLastN: Int = 256,
     ): String = complete(prompt)
+
+    /** A checker decode must reject a prompt it cannot prefill in full. */
+    fun completeWithFullPromptGrammar(prompt: String, grammar: String, maxTokens: Int): String =
+        throw UnsupportedOperationException("Full-prompt grammar decoding is unavailable.")
 
     /**
      * A short, UNCONSTRAINED reasoning decode — the "think, then decide" pass (twin of the iOS

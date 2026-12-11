@@ -255,11 +255,12 @@ public enum CheckerRun {
                 try await engine.load(model: target.model, at: target.url)
                 loadedTarget = true
             }
-            let options = GenerationOptions(maxTokens: 8, gbnfGrammar: CheckerPrompt.grammar)
+            var options = GenerationOptions(maxTokens: 8, gbnfGrammar: CheckerPrompt.grammar)
+            options.requiresFullPrompt = true
             let raw = try await engine.complete(prompt: CheckerPrompt.of(text), options: options)
             verdict = CheckerPrompt.verdict(raw)
         } catch {
-            verdict = loadedTarget ? "failed" : "load-failed"
+            verdict = switched && !loadedTarget ? "load-failed" : "failed"
         }
         if switched, let previous, await engine.loadedModelID() != previous.model.id {
             try? await engine.load(model: previous.model, at: previous.url)
@@ -404,6 +405,28 @@ public enum OutputCheck {
         return checked(shaped, answer: await RoleSeat.shared.checkerAnswerLive(text))
     }
 
+    /// Check the answer and reasoning together, with one checker invocation.
+    static func finishChatReply(_ text: String, thinking: String?) async -> (verdict: OutputVerdict, thinking: String?) {
+        let content = thinking.map { text + "\n\n" + $0 } ?? text
+        let shaped = shape(content, kind: .reply)
+        if shaped.held { return (shaped, nil) }
+        let reply = OutputVerdict(text: text, held: false, askedChecker: false)
+        guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return (reply, nil) }
+        let answer = await RoleSeat.shared.checkerAnswerLive(content)
+        let verdict = checked(reply, answer: answer)
+        return (verdict, !verdict.held && (answer == nil || answer == "yes") ? thinking : nil)
+    }
+
+    static func storedThinking(_ thinking: String?, for text: String) -> String? {
+        guard let thinking, !thinking.isEmpty else { return nil }
+        let withheld = [LocalPace.heldReply, hidden, tooLong, injection, checkerHeld, checkerFailed]
+        let unchecked = [OnDeviceCopy.checkerMissing, OnDeviceCopy.checkerUnreadable,
+                         OnDeviceCopy.checkerLoadFailed, OnDeviceCopy.checkerUnrestorable]
+        guard !withheld.contains(text), !unchecked.contains(where: { text.hasSuffix($0) }),
+              !shape(text + "\n\n" + thinking, kind: .reply).held else { return nil }
+        return thinking
+    }
+
     public static func gateToolLive(_ raw: String, expectsJSON: Bool) async -> OutputVerdict {
         if raw == LocalPace.held || raw.hasPrefix("No such tool") {
             return OutputVerdict(text: raw, held: false, askedChecker: false)
@@ -454,6 +477,7 @@ public enum OnDeviceCopy {
     public static let perceptionOpen = "The photos and speech screen is open. This checkup did not run a model."
     public static let perceptionSample = "Using the selected model on this device. The sample stayed here. The model was not loaded. This is not tested inference."
     public static let perceptionRuns = "When this model is on the device, Look and Listen load that file for the sample, then restore the previous model. A missing file is not downloaded."
+    public static let perceptionLoading = "Loading the sample on this device…"
     public static let perceptionMissing = "That photo or speech model is not on this device. Choose one that is already installed. Nothing was downloaded."
     public static let perceptionUnselected = "No photo or speech model is selected. Choose one in This chat. Nothing was loaded."
     public static let perceptionUnreadable = "That photo or speech file cannot be read. Choose another model that is already on this device, or download it again. Nothing was downloaded."

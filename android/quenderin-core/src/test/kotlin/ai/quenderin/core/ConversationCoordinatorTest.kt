@@ -48,6 +48,25 @@ class ConversationCoordinatorTest {
         fun texts(): List<String> = chat.messages.map { it.text }
     }
 
+    @Test fun unsavedDraftAndAttachmentsStayReachableAfterCoordinatorRecreation() {
+        val persistence = InMemoryConversationPersistence()
+        val drafts = HashMap<String, ConversationDraft>()
+        val first = ConversationCoordinator(ChatModel(StreamingEngine()), persistence, drafts = drafts)
+        val id = checkNotNull(first.currentId)
+        val documents = listOf(AttachedDocument("notes.txt", "retained text"))
+        first.saveDraft(id, "dictated draft", documents)
+        first.persist()
+        assertTrue(first.summaries.isEmpty())
+
+        val recreated = ConversationCoordinator(
+            ChatModel(StreamingEngine()), persistence, drafts = drafts, initialConversationId = id,
+        )
+        recreated.startNew() // The user can return via New Chat from the history list.
+        assertEquals(id, recreated.currentId)
+        assertTrue(recreated.summaries.isEmpty())
+        assertEquals(ConversationDraft("dictated draft", documents), recreated.draft(recreated.currentId))
+    }
+
     @Test fun stopBeforeAdmissionRejectsQueuedTurnWithoutCallingEngine() {
         val f = Fixture()
         val id = checkNotNull(f.coordinator.currentId)
@@ -69,6 +88,32 @@ class ConversationCoordinatorTest {
         f.chat.send("fresh question", admission = f.chat.captureTurnAdmission())
         assertEquals(1, f.engine.calls)
         assertEquals(listOf("fresh question", "partial tail"), f.texts())
+    }
+
+    @Test fun backOrNewAfterAdmissionDoesNotRestoreTheAcceptedDraft() {
+        for (startNew in listOf(false, true)) {
+            val f = Fixture()
+            val id = checkNotNull(f.coordinator.currentId)
+            val sent = AttachedDocument("sent.txt", "sent")
+            val later = AttachedDocument("later.txt", "later")
+            f.coordinator.saveDraft(id, "question", listOf(sent))
+            val composerAtSend = f.coordinator.draft(id)
+            f.coordinator.appendDraftDocument(id, later)
+            f.engine.onStream = {
+                // The worker has admitted the draft. Compose has yet to refresh the displayed
+                // "question" and sent attachment when the user navigates away.
+                if (startNew) f.coordinator.startNew() else {
+                    f.chat.invalidatePreparedTurns()
+                    f.coordinator.persist()
+                }
+            }
+            f.chat.send(composerAtSend.text, composerAtSend.documents, onAdmitted = {
+                f.coordinator.consumeDraft(id, composerAtSend.documents)
+            })
+            f.coordinator.open(id)
+            assertEquals(listOf("question"), f.texts())
+            assertEquals(ConversationDraft(documents = listOf(later)), f.coordinator.draft(id))
+        }
     }
 
     @Test fun backMidstreamCannotPersistPartialAfterCompletionOrReopen() {
