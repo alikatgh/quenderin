@@ -25,16 +25,21 @@ object DiskSpace {
     /** 300 MB margin covers OS overhead + KV cache spill. */
     fun check(model: ModelEntry, availableBytes: Long, marginBytes: Long = 300L * 1024 * 1024,
               remainingDownloadBytes: Long? = null): StorageCheckResult {
-        require(marginBytes >= 0L) { "Invalid disk margin" }
         val estimate = estimatedDownloadBytes(model)
         val download = remainingDownloadBytes ?: estimate
         require(download in 0L..estimate) { "Invalid remaining download size" }
+        return check(model.label, download, availableBytes, marginBytes)
+    }
+
+    fun check(label: String, download: Long, availableBytes: Long,
+              marginBytes: Long = 300L * 1024 * 1024): StorageCheckResult {
+        require(download >= 0L && marginBytes >= 0L) { "Invalid storage reservation" }
         val required = if (download > Long.MAX_VALUE - marginBytes) Long.MAX_VALUE else download + marginBytes
         val hasRoom = availableBytes >= required
         val message = if (hasRoom) {
-            "${model.label}: needs ~${gb(required)} GB, ${gb(availableBytes)} GB free."
+            "$label: needs ~${gb(required)} GB, ${gb(availableBytes)} GB free."
         } else {
-            "Not enough space for ${model.label} — needs ~${gb(required)} GB but only ${gb(availableBytes)} GB free. " +
+            "Not enough space for $label — needs ~${gb(required)} GB but only ${gb(availableBytes)} GB free. " +
                 "Free up space or pick a smaller model."
         }
         return StorageCheckResult(hasRoom, required, availableBytes, message)

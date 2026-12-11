@@ -48,6 +48,25 @@ class ConversationCoordinatorTest {
         fun texts(): List<String> = chat.messages.map { it.text }
     }
 
+    @Test fun unsavedDraftAndAttachmentsStayReachableAfterCoordinatorRecreation() {
+        val persistence = InMemoryConversationPersistence()
+        val drafts = HashMap<String, ConversationDraft>()
+        val first = ConversationCoordinator(ChatModel(StreamingEngine()), persistence, drafts = drafts)
+        val id = checkNotNull(first.currentId)
+        val documents = listOf(AttachedDocument("notes.txt", "retained text"))
+        first.saveDraft(id, "dictated draft", documents)
+        first.persist()
+        assertTrue(first.summaries.isEmpty())
+
+        val recreated = ConversationCoordinator(
+            ChatModel(StreamingEngine()), persistence, drafts = drafts, initialConversationId = id,
+        )
+        recreated.startNew() // The user can return via New Chat from the history list.
+        assertEquals(id, recreated.currentId)
+        assertTrue(recreated.summaries.isEmpty())
+        assertEquals(ConversationDraft("dictated draft", documents), recreated.draft(recreated.currentId))
+    }
+
     @Test fun stopBeforeAdmissionRejectsQueuedTurnWithoutCallingEngine() {
         val f = Fixture()
         val id = checkNotNull(f.coordinator.currentId)

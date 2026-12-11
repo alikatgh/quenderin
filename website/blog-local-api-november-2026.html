@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>macOS Local API, chat controls, and late-November fixes — Quenderin blog</title>
+<meta name="description" content="What is on Quenderin main as of 29 November 2026: an opt-in macOS Local API, thinking and context controls, CLI fixes, and the maintenance merged with them. Not a store release." />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+<script src="theme.js"></script>
+<link rel="canonical" href="https://quenderin.org/blog-local-api-november-2026" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Quenderin" />
+<meta property="og:title" content="macOS Local API, chat controls, and late-November fixes" />
+<meta property="og:description" content="An opt-in macOS Local API, thinking and context controls, CLI fixes, and the maintenance on main as of 29 November 2026. Not a store release." />
+<meta property="og:url" content="https://quenderin.org/blog-local-api-november-2026" />
+<meta property="og:image" content="https://quenderin.org/og-image.png" />
+<meta property="article:published_time" content="2026-11-29" />
+<meta property="article:modified_time" content="2026-11-29" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="icon" href="favicon-16.png" sizes="16x16" type="image/png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="manifest" href="site.webmanifest" />
+<link rel="stylesheet" href="styles.css?v=20261124-craft" />
+<link rel="stylesheet" href="lucide-icons.css?v=20261122-polish" />
+<link rel="preload" href="fonts/chunkfive-regular.woff2" as="font" type="font/woff2" crossorigin />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"macOS Local API, chat controls, and late-November fixes","description":"What is on Quenderin main as of 29 November 2026: an opt-in macOS Local API, thinking and context controls, CLI fixes, and the maintenance merged with them. Not a store release.","datePublished":"2026-11-29","dateModified":"2026-11-29","author":{"@type":"Organization","name":"Quenderin"},"image":"https://quenderin.org/og-image.png","mainEntityOfPage":"https://quenderin.org/blog-local-api-november-2026"}</script>
+<link rel="stylesheet" href="blog-illustrations.css?v=20261028" />
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="legal-header">
+  <div class="container container-wide post-header">
+    <a class="brand" href="./" aria-label="Quenderin home"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Quenderin</span></a>
+    <nav class="post-nav" aria-label="Blog">
+      <a href="docs/"><span class="qi qi-book-open" aria-hidden="true"></span>Docs</a>
+      <a href="blog">&larr; Blog</a>
+      <a href="tell-me-more">Explore the app</a>
+      <a href="https://github.com/alikatgh/quenderin" rel="noopener">GitHub</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main class="container legal" id="main">
+  <p class="eyebrow"><span class="qi qi-cpu" aria-hidden="true"></span>Development update</p>
+  <h1>macOS Local API, chat controls, and late-November fixes</h1>
+  <p class="legal-updated"><time datetime="2026-11-29">29 November 2026</time> &middot; Quenderin</p>
+  <p>Since the <a href="blog-kromoss-hex-november-2026">22 November notes</a>, <code>main</code> has an opt-in macOS API for local chat, thinking and context controls in the Apple and Android source, and fixes from an audit of that work. This page describes that source. It is not a new App Store or Play submission, and it is not a measured model run.</p>
+
+  <h2 id="local-api">The Mac Local API</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#desktop"></use></svg>
+  <p>Quenderin for Mac can serve an OpenAI-compatible API on <code>127.0.0.1</code>, port <code>11435</code>. It stays off until you turn it on under Settings &rarr; Model &rarr; Local API. It is not built for iPhone. <code>GET /v1/models</code> lists installed models. <code>POST /v1/chat/completions</code> runs one completion, as JSON or as server-sent events. The listener shares the app&rsquo;s single inference lease. A request that waits longer than 30 seconds returns <code>503</code> (<code>server_busy</code>).</p>
+  <p>An optional Bearer key is stored in the macOS Keychain. After a write and read-back, the app removes the older preference. If that migration fails, the old key still applies for the session and migration is tried again on the next launch. If Keychain cannot be read at startup and there is no old key, otherwise valid requests receive <code>503</code> (<code>api_key_unavailable</code>). Connections still waiting on header checks use at most eight of the 16 slots. When a spare slot exists, further clients can receive <code>503</code> (<code>connection_limit</code>) with <code>Retry-After: 5</code>.</p>
+  <p>JSON replies use a GBNF grammar on models that support it. Beam, Jais, and Muse reject a JSON response format. A JSON request that also sets a stop sequence is rejected. <code>tools</code>, <code>tool_choice</code>, and image parts are rejected. The API loads only models already installed, including sideloads and complete multipart sets. It does not download or delete weights. Prompts and replies are not logged.</p>
+  <p>Later fixes on <code>main</code> check headers before reading a body, check them against the current key, count a streaming success only after the terminal write, roll back a cancelled model switch, and keep native completion failures. Stop-sequence matching is bounded. The write-up is <a href="https://github.com/alikatgh/quenderin/blob/main/docs/LOCAL_API.md" rel="noopener"><code>docs/LOCAL_API.md</code></a>, from <a href="https://github.com/alikatgh/quenderin/pull/250" rel="noopener">#250</a>, <a href="https://github.com/alikatgh/quenderin/pull/263" rel="noopener">#263</a>, and <a href="https://github.com/alikatgh/quenderin/pull/265" rel="noopener">#265</a>.</p>
+
+  <h2 id="chat">Chat, context, and the CLI</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#conversation"></use></svg>
+  <p>On Apple, Model behaviour offers Thinking: Off, Show thinking, or Hide thinking. The default is Off. Show thinking can keep the reasoning text with the answer. Hide thinking lets the model think and shows the answer. The same three modes are in the Android source. While a checker model is selected, ordinary in-progress tokens stay out of the live Apple transcript until the reply settles. With no checker selected, Show thinking still updates the transcript. Saved history keeps reasoning only when that review flag is set.</p>
+  <p>Context length offers Auto, 2K, 4K, or 8K, and applies the next time the model loads. A manual length that does not fit is reduced to a window that does. An unaffordable choice is rejected before the loaded model is unloaded. At a 256-token window, the engine leaves up to 192 tokens for the prompt. Reply as JSON asks the app for a JSON-constrained reply. The Local API uses the same constraint through <code>response_format</code>.</p>
+  <p>Plain <code>quenderin chat</code> and <code>quenderin run</code> do not execute model-requested tools. <code>quenderin run &lt;model&gt; [prompt]</code> plans a one-shot reply or a REPL. An empty piped prompt is rejected before a model is provisioned. A multipart model counts as installed only when every pinned shard is present. One-shot output is flushed before exit, and plain chat keeps literal tool-markup examples in the text.</p>
+  <p>The composer is cleared after a send is accepted. On Android, an accepted draft stays cleared if you leave the screen. Android source can template and stream a grammar-constrained chat reply. Still images in the main composer stay behind <code>FeatureFlags.visionInChat</code>, which is <code>false</code>, so that path is not a visible change. See <a href="https://github.com/alikatgh/quenderin/blob/main/docs/VISION_IN_CHAT.md" rel="noopener"><code>docs/VISION_IN_CHAT.md</code></a>.</p>
+
+  <h2 id="versions">Versions in source</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#devices"></use></svg>
+  <p>Source sets the Apple marketing version to <strong>0.6.3</strong> and the build floor to <strong>35</strong>, and sets Android <code>versionName</code> <strong>0.6.3</strong>, <code>versionCode</code> <strong>8</strong>, and <code>targetSdk</code> <strong>36</strong>. The 24 November release record says iOS <strong>0.6.2</strong> and macOS <strong>0.6.1</strong> were already Ready for Sale, which is why 0.6.3 was chosen, and that no signed 0.6.3 archive was submitted from that workspace. A Play Console check recorded on 25 November still showed closed testing serving <strong>0.2.0</strong>. This note did not open App Store Connect or Play Console again.</p>
+  <p><a href="docs/release-store">The release record</a> and <a href="https://github.com/alikatgh/quenderin/blob/main/docs/EXPORT_COMPLIANCE.md" rel="noopener"><code>docs/EXPORT_COMPLIANCE.md</code></a> leave the France filing or exemption, and the App Store Connect encryption declaration, open (<a href="https://github.com/alikatgh/quenderin/issues/217" rel="noopener">#217</a>). The Android Play checklist records the source version, the upload-certificate pin that still needs reconfirmation, and the Noise/JNA hosted build checks. Those documents do not upload a bundle. The merges are <a href="https://github.com/alikatgh/quenderin/pull/247" rel="noopener">#247</a>, <a href="https://github.com/alikatgh/quenderin/pull/249" rel="noopener">#249</a>, and <a href="https://github.com/alikatgh/quenderin/pull/265" rel="noopener">#265</a>.</p>
+
+  <h2 id="maintenance">Names, dependencies, and the website source</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#maintenance"></use></svg>
+  <p>A decision memo keeps the names of destinations a person chooses: DeepSeek, Hugging Face, and Google Groups or Play. The names stay in product copy, privacy text, and logs so someone can tell who receives data, which account may be charged, or which service an error names. The memo changes no product copy. A separate review of website-hosting names is not part of that decision. <a href="https://github.com/alikatgh/quenderin/pull/267" rel="noopener">#267</a></p>
+  <p>Dependabot now groups GitHub Actions minor and patch updates, groups React, <code>react-dom</code>, and their type packages under <code>ui</code> (including major updates), and ignores major updates for Electron, TypeScript, the Android Gradle plugin, and the Gradle wrapper (<a href="https://github.com/alikatgh/quenderin/pull/264" rel="noopener">#264</a>). The same day, CI moved to <code>codecov/codecov-action</code> 7.1.1, <code>actions/setup-java</code> 6, <code>actions/deploy-pages</code> 5, and <code>actions/setup-python</code> 7 (<a href="https://github.com/alikatgh/quenderin/pull/202" rel="noopener">#202</a>, <a href="https://github.com/alikatgh/quenderin/pull/200" rel="noopener">#200</a>, <a href="https://github.com/alikatgh/quenderin/pull/139" rel="noopener">#139</a>, <a href="https://github.com/alikatgh/quenderin/pull/138" rel="noopener">#138</a>).</p>
+  <p>The website source on <code>main</code> also includes the model catalog explorer on the models and tell-me-more pages, from the 24 November website pass (<a href="https://github.com/alikatgh/quenderin/pull/248" rel="noopener">#248</a>). Publishing the site is separate from this source note.</p>
+
+  <h2 id="not-included">What was not on main, 29 November</h2>
+  <svg class="post-illustration" viewBox="0 0 560 144" width="560" height="144" aria-hidden="true" focusable="false"><use href="assets/blog/section-illustrations.svg#boundaries"></use></svg>
+  <p><strong>Update, 4 December 2026:</strong> this section is out of date. The speech-to-text picker (<a href="https://github.com/alikatgh/quenderin/pull/251" rel="noopener">#251</a>, merge <code>45d0b4a</code>), composer dictation (the work from <a href="https://github.com/alikatgh/quenderin/pull/269" rel="noopener">#269</a>, merged as <a href="https://github.com/alikatgh/quenderin/pull/287" rel="noopener">#287</a>, merge <code>5d431bc</code>), and hold-or-tap dictation (the work from <a href="https://github.com/alikatgh/quenderin/pull/284" rel="noopener">#284</a>, merged as <a href="https://github.com/alikatgh/quenderin/pull/289" rel="noopener">#289</a>, merge <code>b4cda33</code>) are on <code>main</code>. See the <a href="blog-composer-dictation-december-2026">4 December note</a>. CI compiled it. It is not device-tested, and it is not a store release.</p>
+  <p>On 29 November, desktop voice work was not in this tree. The picker, its launch write-up (<a href="https://github.com/alikatgh/quenderin/pull/253" rel="noopener">#253</a>), composer dictation (<a href="https://github.com/alikatgh/quenderin/pull/269" rel="noopener">#269</a>), and the voice status post (<a href="https://github.com/alikatgh/quenderin/pull/268" rel="noopener">#268</a>) were still open. The original #269 and #284 pull requests remain open as drafts; their code reached <code>main</code> through #287 and #289. #253 and #268 are still open and still describe voice as pending; the 4 December note supersedes them. The public store-copy refresh (<a href="https://github.com/alikatgh/quenderin/pull/252" rel="noopener">#252</a>) and the remaining review notes from the Local API change (<a href="https://github.com/alikatgh/quenderin/pull/266" rel="noopener">#266</a>) are still open.</p>
+  <p>The merged pull requests report host tests. This page did not run the Mac app, a phone, a simulator, or a model, and it did not download weights. Source support for the API is not a tested inference result. <a href="changelog#2026-11-29">Read the changelog</a> or the <a href="https://github.com/alikatgh/quenderin/commits/main" rel="noopener">commit history</a>.</p>
+</main>
+</body>
+</html>

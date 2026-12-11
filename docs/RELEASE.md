@@ -4,6 +4,22 @@ The signing, build and console path for native app updates. Never add credential
 to this record or create new credential files. Use the established project wrapper
 or already-authorized signing configuration. A debug build is not a signed store release.
 
+## 29 November 2026 — signer pin matches the active Play upload certificate
+
+`tools/android-release/sign_aab.py` now pins the upload certificate Play activated
+on 2026-11-11T13:57:55Z:
+
+- SHA-256 `88:0A:CA:18:0C:19:3B:CB:D6:70:F1:AF:DD:C2:B0:E1:5E:95:F7:55:77:18:05:E4:70:AA:5E:75:38:4F:8B:6F`
+- SHA-1 `A5:34:0E:4D:EF:C0:9B:A6:06:AB:14:CC:CF:F8:31:52:BA:05:02:6E`
+
+The previous upload certificate
+`8B:38:F4:E5:85:88:3A:B7:37:F2:91:8F:49:90:BA:40:17:67:A0:39:37:EB:2A:68:72:88:BD:E3:E9:49:CF:3D`
+was retired on that activation. These values match the 22 November Play
+signing-state record in this file. The repository has no public certificate PEM
+for an independent fingerprint check. Albert should confirm the fingerprint in
+Play Console (App integrity, Upload key certificate) before a signed bundle is
+uploaded. This pin change did not sign or upload a bundle.
+
 ## 24 November 2026 — Apple 0.6.3 / build floor (35), Android updates, and store handoff refresh
 
 Source preparation refreshed on `main` ahead of store uploads (no signed store
@@ -28,8 +44,10 @@ downloaded locally, and no simulator or physical device was run):
   the 24 November `model-releases.json` refresh (`4260046`). Live Play Console check on
   25 November (Chrome profile **Albert - Main - CMax**) confirmed Closed testing - Alpha
   still serves `2 (0.2.0)` (Jul 12, 2026) with an empty draft `6 (0.6.0)` and `7` opted-in
-  testers; active Play upload certificate `88:0A:CA:18…84:F8:B6:F` matches the local reset
-  keystore (`upload-keystore.p12`, outside git).
+  testers; active Play upload certificate
+  `88:0A:CA:18:0C:19:3B:CB:D6:70:F1:AF:DD:C2:B0:E1:5E:95:F7:55:77:18:05:E4:70:AA:5E:75:38:4F:8B:6F`
+  matches the local reset keystore (`upload-keystore.p12`, outside git). The
+  previous upload certificate `8B:38:F4:E5…` was retired on 11 November 2026.
 - **Store copy & open compliance gates.** Refreshed
   [the 0.6.1 store draft](releases/2026-11-09-native-061/store-copy.md) to reflect
   Kromoss and Hex as experimental source integrations (`inferenceVerified: false`),
@@ -98,8 +116,11 @@ free, so no local archive was made.
 
 Android was not signed or uploaded. The keystore at the canonical path is the
 approved reset certificate `880aca18…84f8b6f`. Its receipt still says the
-reset was not requested and the certificate is not registered for Play. The
-last verified registered upload certificate remains `8b38f4e5…949cf3d`.
+reset was not requested and the certificate is not registered for Play. On
+9 November the last verified registered upload certificate was still
+`8b38f4e5…949cf3d`. That certificate was retired when the upload key reset
+activated on 2026-11-11T13:57:55Z; the active certificate is the 22 November
+record above.
 `android/keystore.properties` is absent. The Play Console shell for **Albert -
 Main - CMax** loaded the existing app URL and did not include the certificate
 record. The public Play page for `ai.quenderin.app` is still HTTP 404.
@@ -607,8 +628,11 @@ historical artifact, not a newly exported candidate or a Play submission.
 
 ## 20 October 2026 — Android Alpha recovery and bundle export
 
-The live Quenderin App signing page still registers upload SHA-256
+On 20 October 2026 the Quenderin App signing page registered upload SHA-256
 `8B:38:F4:E5:85:88:3A:B7:37:F2:91:8F:49:90:BA:40:17:67:A0:39:37:EB:2A:68:72:88:BD:E3:E9:49:CF:3D`.
+That certificate was retired when the upload key reset activated on
+2026-11-11T13:57:55Z. The active upload certificate is recorded in the
+22 November section.
 The existing Alpha draft, release ID **2**, retains name **5 (0.5.0)** and its
 English notes. No new bundle is attached; the previous **2 (0.2.0)** is excluded
 from that draft. Do not include the old bundle to present it as the new version.
@@ -879,13 +903,18 @@ reusing it; build success, signing, submission and availability are separate.
   it does **not** contain the private key. No repository signing secrets were
   configured when checked on 16 October.
 - [Registered upload certificate](https://play.google.com/console/u/0/developers/6289191549337108258/app/4976280765138921912/keymanagement)
-  SHA-256: `8B:38:F4:E5:85:88:3A:B7:37:F2:91:8F:49:90:BA:40:17:67:A0:39:37:EB:2A:68:72:88:BD:E3:E9:49:CF:3D`.
-  Match this **upload** fingerprint before signing; Play's app-signing certificate
-  is different. The matching private key was not found on this Mac after checking
-  project/standard signing paths, available session records, keychain metadata
-  and a focused connected Drive search. Android 0.4.0 **compiled successfully**
-  as an APK and unsigned release AAB in hosted CI; it was **not uploaded to Play**.
-  Do not claim that recovering the public fingerprint recovered the private key.
+  on 16 October 2026, SHA-256:
+  `8B:38:F4:E5:85:88:3A:B7:37:F2:91:8F:49:90:BA:40:17:67:A0:39:37:EB:2A:68:72:88:BD:E3:E9:49:CF:3D`.
+  That upload certificate was retired when the upload key reset activated on
+  2026-11-11T13:57:55Z. Match the active upload SHA-256
+  `88:0A:CA:18:0C:19:3B:CB:D6:70:F1:AF:DD:C2:B0:E1:5E:95:F7:55:77:18:05:E4:70:AA:5E:75:38:4F:8B:6F`
+  (SHA-1 `A5:34:0E:4D:EF:C0:9B:A6:06:AB:14:CC:CF:F8:31:52:BA:05:02:6E`) before
+  signing; Play's app-signing certificate is different. The private key for the
+  retired certificate was not found on this Mac after checking project/standard
+  signing paths, available session records, keychain metadata and a focused
+  connected Drive search. Android 0.4.0 **compiled successfully** as an APK and
+  unsigned release AAB in hosted CI; it was **not uploaded to Play**. Do not
+  claim that recovering the public fingerprint recovered the private key.
 - An earlier App Store Connect banner mentioned an updated Paid Applications
   Schedule, but both 0.4.0 submissions were accepted without a new agreement
   action. No legal terms were accepted in this task. Recheck any future blocker
@@ -923,9 +952,16 @@ present old screenshot or inference evidence as validation of the 0.4.0 candidat
 
 ## Android (Google Play)
 
-### 1. Reuse the existing upload keystore
-Use the existing private upload key matching the fingerprint above. A new key
-cannot sign an update until Google's separate upload-key reset process completes.
+### 1. Reuse the active upload keystore
+Sign with the private upload key for the active Play upload certificate,
+SHA-256
+`88:0A:CA:18:0C:19:3B:CB:D6:70:F1:AF:DD:C2:B0:E1:5E:95:F7:55:77:18:05:E4:70:AA:5E:75:38:4F:8B:6F`
+(SHA-1 `A5:34:0E:4D:EF:C0:9B:A6:06:AB:14:CC:CF:F8:31:52:BA:05:02:6E`).
+The previous upload certificate
+`8B:38:F4:E5:85:88:3A:B7:37:F2:91:8F:49:90:BA:40:17:67:A0:39:37:EB:2A:68:72:88:BD:E3:E9:49:CF:3D`
+was retired on 11 November 2026, when the upload key reset activated at
+2026-11-11T13:57:55Z. A different key cannot sign an update until Google's
+separate upload-key reset process completes.
 Do not generate a replacement as a workaround for a missing local configuration.
 Inspect public certificate metadata with `keytool -list -v -keystore /path/to/key`;
 enter passwords interactively, never in committed commands or task output.
@@ -947,19 +983,25 @@ is preferable when this Mac cannot fit native build output.
 python3 scripts/prepare_prism_runtime.py fetch --destination /absolute/new/prism-source
 ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264" \
   bash scripts/build_android_diffusion.sh /absolute/new/android-diffusion
+ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264" \
+  bash scripts/build_android_speech.sh /absolute/new/android-speech
 cd android
 ./gradlew :app:bundleRelease --no-daemon --console=plain \
   -Pquenderin.runtime=prism -Pquenderin.llamaDir=/absolute/new/prism-source \
-  -Pquenderin.diffusionLibDir=/absolute/new/android-diffusion/jniLibs
+  -Pquenderin.diffusionLibDir=/absolute/new/android-diffusion/jniLibs \
+  -Pquenderin.speechLibDir=/absolute/new/android-speech/jniLibs
 cd ..
 python3 scripts/verify_diffusion_android_package.py \
   --libraries /absolute/new/android-diffusion/jniLibs \
+  --package android/app/build/outputs/bundle/release/app-release.aab
+python3 scripts/verify_speech_android_package.py \
+  --libraries /absolute/new/android-speech/jniLibs \
   --package android/app/build/outputs/bundle/release/app-release.aab
 ```
 
 Output: `android/app/build/outputs/bundle/release/app-release.aab`. Without the
 existing signing properties this is **unsigned**. Check with `jarsigner -verify`
-and `keytool -printcert -jarfile` and match the registered upload fingerprint.
+and `keytool -printcert -jarfile` and match the active upload fingerprint in section 1.
 The CI Android job compiles the release bundle and actual native runtime without
 credentials; this does not upload a Play release. API 36, AGP 8.10.1 and Gradle 8.11.1
 are the 0.4.0 build configuration. Keep the existing 16 KB native linker alignment.

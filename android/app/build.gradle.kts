@@ -53,6 +53,13 @@ if (diffusionLibDir != null) {
         require(digest.digest().joinToString("") { "%02x".format(it) } == hashes[name]) { "Image runtime component checksum differs: $name" }
     }
 }
+val speechLibDir = providers.gradleProperty("quenderin.speechLibDir").orNull?.let { file(it) }
+if (speechLibDir != null) {
+    val verifier = rootProject.file("../scripts/verify_speech_android_package.py")
+    providers.exec {
+        commandLine("python3", "-B", verifier.absolutePath, "--libraries", speechLibDir.absolutePath)
+    }.result.get().assertNormalExitValue()
+}
 require(runtimeName != "prism" || nativeLlama) {
     "Prepare the pinned Prism checkout and pass -Pquenderin.llamaDir=/absolute/path"
 }
@@ -71,12 +78,12 @@ android {
         applicationId = "ai.quenderin.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.6.3"
+        versionCode = 9
+        versionName = "0.6.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        if (nativeRemoteCrypto) ndk { abiFilters += listOf("arm64-v8a") }
+        if (nativeRemoteCrypto || speechLibDir != null) ndk { abiFilters += listOf("arm64-v8a") }
         
         buildConfigField("boolean", "QUENDERIN_VULKAN", if (enableVulkan) "true" else "false")
         // Compile-time mirror of "will this APK load libquenderin_llama.so?" — UI/Settings read it.
@@ -119,7 +126,8 @@ android {
             useLegacyPackaging = true
             // The image builder strips and seals these bytes before packaging.
             keepDebugSymbols += setOf("**/libquenderin_diffusion.so", "**/libquenderin_diffusion_jni.so",
-                "**/libquenderin_remote_crypto.so", "**/libjnidispatch.so")
+                "**/libquenderin_remote_crypto.so", "**/libjnidispatch.so",
+                "**/libquenderin_speech.so", "**/libquenderin_speech_jni.so")
         }
     }
 
@@ -154,6 +162,7 @@ android {
     }
     sourceSets["main"].kotlin.srcDir("src/main/kotlin")
     if (diffusionLibDir != null) sourceSets["main"].jniLibs.srcDir(diffusionLibDir)
+    if (speechLibDir != null) sourceSets["main"].jniLibs.srcDir(speechLibDir)
 }
 
 kotlin {
@@ -171,6 +180,9 @@ gradle.taskGraph.whenReady {
     }
     if (releaseTasks.isNotEmpty() && runtimeName == "prism" && diffusionLibDir == null) {
         throw GradleException("This release requires the verified isolated image runtime; prepare it with scripts/build_android_diffusion.sh and pass -Pquenderin.diffusionLibDir.")
+    }
+    if (releaseTasks.isNotEmpty() && runtimeName == "prism" && speechLibDir == null) {
+        throw GradleException("This release requires the verified on-device speech runtime; prepare it with scripts/build_android_speech.sh and pass -Pquenderin.speechLibDir.")
     }
     if (releaseTasks.isNotEmpty() && runtimeName == "prism" && !nativeRemoteCrypto) {
         throw GradleException("This release requires the verified Noise/JNA SDK; prepare it with native/remote-crypto/tools/native_sdk.py and pass -Pquenderin.remoteCryptoDir.")

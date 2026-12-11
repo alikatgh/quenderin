@@ -388,6 +388,7 @@ def apply_source_patch(source: Path) -> dict:
 # revision is fetched.
 PUBLIC_GIT_OVERRIDES = (
     "credential.helper=",
+    "core.askPass=",
     "http.extraheader=",
     "http.https://github.com/.extraheader=",
 )

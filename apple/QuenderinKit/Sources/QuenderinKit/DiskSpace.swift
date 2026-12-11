@@ -39,13 +39,19 @@ public enum DiskSpace {
         marginBytes: Int64 = 300 * 1024 * 1024,
         remainingDownloadBytes: Int64? = nil
     ) -> StorageCheckResult {
-        let bytes = max(0, remainingDownloadBytes ?? estimatedDownloadBytes(for: model))
+        check(label: model.label, downloadBytes: remainingDownloadBytes ?? estimatedDownloadBytes(for: model),
+              availableBytes: availableBytes, marginBytes: marginBytes)
+    }
+
+    public static func check(label: String, downloadBytes: Int64, availableBytes: Int64,
+                             marginBytes: Int64 = 300 * 1024 * 1024) -> StorageCheckResult {
+        let bytes = max(0, downloadBytes)
         let (sum, overflow) = bytes.addingReportingOverflow(max(0, marginBytes))
         let required = overflow ? Int64.max : sum
         let hasRoom = availableBytes >= required
         let message = hasRoom
-            ? "\(model.label): needs ~\(gb(required)) GB, \(gb(availableBytes)) GB free."
-            : "Not enough space for \(model.label) — needs ~\(gb(required)) GB but only \(gb(availableBytes)) GB free. Free up space or pick a smaller model."
+            ? "\(label): needs ~\(gb(required)) GB, \(gb(availableBytes)) GB free."
+            : "Not enough space for \(label) — needs ~\(gb(required)) GB but only \(gb(availableBytes)) GB free. Free up space or pick a smaller model."
         return StorageCheckResult(hasRoom: hasRoom, requiredBytes: required, availableBytes: availableBytes, message: message)
     }
 

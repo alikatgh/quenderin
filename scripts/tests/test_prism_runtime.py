@@ -612,8 +612,8 @@ class PrismPublicFetchAuthTests(unittest.TestCase):
         server = HTTPServer(("127.0.0.1", 0), Handler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
+        self.addCleanup(server.server_close)  # LIFO: shutdown must run first
         self.addCleanup(server.shutdown)
-        self.addCleanup(server.server_close)
         with tempfile.TemporaryDirectory(prefix="prism-auth-wire-") as scratch:
             root = Path(scratch)
             global_config = root / "gitconfig"
