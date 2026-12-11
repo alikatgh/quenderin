@@ -551,6 +551,16 @@ class PrismFetchRetryTests(unittest.TestCase):
         self.assertFalse(self.destination.exists())
         self.apply_patch.assert_not_called()
 
+    def test_remove_tree_clears_readonly_pack_files(self):
+        pack_dir = self.destination.parent / "readonly-clone" / ".git" / "objects" / "pack"
+        pack_dir.mkdir(parents=True)
+        idx = pack_dir / "pack-test.idx"
+        idx.write_bytes(b"pack")
+        idx.chmod(0o444)
+        pack_dir.chmod(0o555)
+        prism.remove_tree(self.destination.parent / "readonly-clone")
+        self.assertFalse((self.destination.parent / "readonly-clone").exists())
+
 
 class PrismPublicFetchAuthTests(unittest.TestCase):
     def test_public_git_drops_actions_authorization_for_the_prism_url(self):

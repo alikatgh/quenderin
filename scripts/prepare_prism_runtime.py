@@ -9,6 +9,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -420,6 +421,29 @@ def public_git(args: list[str]) -> None:
         raise subprocess.CalledProcessError(error.returncode, ["git", operation]) from None
 
 
+def _make_writable_and_retry(func, path, _exc_info) -> None:
+    # Git marks .git/objects/pack/* read-only on Windows, causing shutil.rmtree
+    # and TemporaryDirectory cleanup to fail with WinError 5 (Access is denied).
+    # On POSIX, removing entries inside a read-only directory also requires the
+    # parent directory to be writable.
+    parent = os.path.dirname(path)
+    if parent and os.path.isdir(parent) and not os.path.islink(parent):
+        os.chmod(parent, stat.S_IRWXU)
+    if not os.path.islink(path):
+        mode = stat.S_IRWXU if os.path.isdir(path) else (stat.S_IWRITE | stat.S_IREAD)
+        os.chmod(path, mode)
+    func(path)
+
+
+def remove_tree(path: Path) -> None:
+    if not path.exists() and not path.is_symlink():
+        return
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_make_writable_and_retry)
+    else:
+        shutil.rmtree(path, onerror=_make_writable_and_retry)
+
+
 def retry_public_git(args: list[str], sleep: Callable[[float], None],
                      *, clone_path: Path | None = None) -> None:
     for attempt in range(4):
@@ -430,7 +454,7 @@ def retry_public_git(args: list[str], sleep: Callable[[float], None],
             if attempt == 3:
                 raise
             if clone_path is not None and clone_path.exists():
-                shutil.rmtree(clone_path)
+                remove_tree(clone_path)
             sleep(2 ** attempt)
 
 
@@ -441,8 +465,9 @@ def fetch(destination: Path, *, sleep: Callable[[float], None] = time.sleep) -> 
     destination.parent.mkdir(parents=True, exist_ok=True)
     revision = LOCK["revision"]
     fetch_args = ["fetch", "--depth", "1", "origin", revision]
-    with tempfile.TemporaryDirectory(prefix=".quenderin-prism-", dir=destination.parent) as staging:
-        source = Path(staging) / "clone"
+    staging = Path(tempfile.mkdtemp(prefix=".quenderin-prism-", dir=destination.parent))
+    try:
+        source = staging / "clone"
         try:
             retry_public_git(
                 ["clone", "--config", "core.autocrlf=false", "--depth", "1", "--single-branch",
@@ -451,7 +476,7 @@ def fetch(destination: Path, *, sleep: Callable[[float], None] = time.sleep) -> 
             )
             retry_public_git(["-C", str(source), *fetch_args], sleep)
         except subprocess.CalledProcessError:
-            source = Path(staging) / "pinned"
+            source = staging / "pinned"
             public_git(["init", str(source)])
             public_git(["-C", str(source), "config", "--local", "core.autocrlf", "false"])
             public_git(["-C", str(source), "remote", "add", "origin", LOCK["repository"]])
@@ -460,6 +485,8 @@ def fetch(destination: Path, *, sleep: Callable[[float], None] = time.sleep) -> 
         if destination.exists() or destination.is_symlink():
             raise ValueError("Destination already exists; verify it or choose a new empty path")
         source.rename(destination)
+    finally:
+        remove_tree(staging)
     return apply_source_patch(destination)
 
 
