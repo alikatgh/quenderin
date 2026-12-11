@@ -1,7 +1,7 @@
 import java.security.MessageDigest
 
 plugins {
-    id("com.android.library") version "8.10.1"
+    id("com.android.library") version "8.13.2"
     kotlin("android") version "2.5.0"
 }
 
