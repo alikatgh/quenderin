@@ -496,7 +496,7 @@ class PrismFetchRetryTests(unittest.TestCase):
         self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
         self.assertEqual(stdout, subprocess.DEVNULL)
         self.assertEqual(stderr, subprocess.DEVNULL)
-        overrides = ["git", "-c", "credential.helper=", "-c", "http.extraheader=",
+        overrides = ["git", "-c", "credential.helper=", "-c", "core.askPass=", "-c", "http.extraheader=",
                      "-c", "http.https://github.com/.extraheader="]
         self.assertEqual(command[:len(overrides)], overrides)
         args = command[len(overrides):]
