@@ -389,7 +389,7 @@
   "dl.eyebrow": "Pasang di perangkat Anda",
   "dl.h1": "Unduh Quenderin",
   "dl.intro": "Aplikasi native gratis untuk Mac dan iPhone, pratinjau desktop untuk Windows dan Linux, serta beta tertutup Android. Tanpa akun atau langganan.",
-  "dl.ver.note": "<strong>Catatan versi toko (5 Des):</strong> Mac dan iPhone di App Store saat ini versi <strong>0.6.3</strong>. Versi <strong>0.6.4</strong>, dengan dikte di kolom pesan, baru tersedia setelah disetujui Apple, jadi periksa halaman aplikasi untuk versi yang akan Anda dapat. Desktop <strong>0.6.4</strong> untuk Windows dan Linux ada di <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>. <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>Baca catatan 0.6.4</a>.",
+  "dl.ver.note": "<strong>Catatan versi toko (9 Des):</strong> Mac dan iPhone di App Store kini versi <strong>0.6.4</strong>, dengan dikte di kolom pesan. Apple menyetujui 0.6.4 pada 6 Desember 2026; periksa halaman aplikasi untuk versi yang akan Anda dapat. Desktop <strong>0.6.4</strong> untuk Windows dan Linux ada di <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>. <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>Baca catatan 0.6.4</a>.",
   "dl.apple.h2": "Mac dan iPhone",
   "dl.apple.lead": "Aplikasi SwiftUI native bertanda tangan resmi di App Store. Unduh model GGUF terkuantisasi sekali, lalu mengobrol luring.",
   "dl.mac.desc": "Aplikasi Mac native berbasis SwiftUI untuk menulis, belajar, dan menjalankan model lokal di Apple Silicon atau Intel.",

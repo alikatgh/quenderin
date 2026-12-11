@@ -11,9 +11,9 @@
   4 December entry below.
 - Version 0.6.4 in source: desktop 0.6.4, Android 0.6.4 (versionCode 9), Apple
   0.6.4 ([#292](https://github.com/alikatgh/quenderin/pull/292), merge `b77d4b5`).
-- The App Store lists Mac and iPhone as 0.6.3 on 5 December 2026. 0.6.4 reaches
-  the stores only after App Store review and Google Play rollout; check each
-  listing. CI compiled the Apple and Android apps; NOT device-tested. No
+- The App Store listed Mac and iPhone as 0.6.3 on 5 December 2026. Apple
+  approved 0.6.4 on 6 December 2026, and the App Store now lists Mac and
+  iPhone as 0.6.4. Google Play is separate, so check each listing. CI compiled the Apple and Android apps; NOT device-tested. No
   microphone capture, speech-model download, or speech inference has been
   verified on a phone or a Mac.
   [Blog note](https://quenderin.org/blog-quenderin-0-6-4-december-2026).
