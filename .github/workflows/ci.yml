@@ -648,15 +648,21 @@ jobs:
         run: python3 scripts/prepare_prism_runtime.py fetch --destination "$RUNNER_TEMP/prism-llama"
       - name: Build the isolated image runtime and JNI bridge
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264" bash scripts/build_android_diffusion.sh "$RUNNER_TEMP/android-diffusion"
-      - name: Build the debug APK and release bundle with Prism, image and Noise/JNA runtimes
+      - name: Build the isolated on-device speech runtime and JNI bridge (no model weights)
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264" bash scripts/build_android_speech.sh "$RUNNER_TEMP/android-speech"
+      - name: Build the debug APK and release bundle with Prism, image, speech and Noise/JNA runtimes
         working-directory: android
         # The bundle is unsigned without the existing upload key. Compilation is
         # a release check, not evidence of signing or Play submission.
-        run: ./gradlew :app:assembleDebug :app:bundleRelease --no-daemon --console=plain -Pquenderin.runtime=prism -Pquenderin.llamaDir="$RUNNER_TEMP/prism-llama" -Pquenderin.diffusionLibDir="$RUNNER_TEMP/android-diffusion/jniLibs" -Pquenderin.remoteCryptoDir="$RUNNER_TEMP/remote-android-sdk"
+        run: ./gradlew :app:assembleDebug :app:bundleRelease --no-daemon --console=plain -Pquenderin.runtime=prism -Pquenderin.llamaDir="$RUNNER_TEMP/prism-llama" -Pquenderin.diffusionLibDir="$RUNNER_TEMP/android-diffusion/jniLibs" -Pquenderin.speechLibDir="$RUNNER_TEMP/android-speech/jniLibs" -Pquenderin.remoteCryptoDir="$RUNNER_TEMP/remote-android-sdk"
       - name: Verify both packaged image DSO pairs, dependency closure and 16 KiB alignment
         run: |
           python3 scripts/verify_diffusion_android_package.py --libraries "$RUNNER_TEMP/android-diffusion/jniLibs" --package android/app/build/outputs/apk/debug/app-debug.apk
           python3 scripts/verify_diffusion_android_package.py --libraries "$RUNNER_TEMP/android-diffusion/jniLibs" --package android/app/build/outputs/bundle/release/app-release.aab
+      - name: Verify both packaged speech DSO pairs, dependency closure and 16 KiB alignment
+        run: |
+          python3 scripts/verify_speech_android_package.py --libraries "$RUNNER_TEMP/android-speech/jniLibs" --package android/app/build/outputs/apk/debug/app-debug.apk
+          python3 scripts/verify_speech_android_package.py --libraries "$RUNNER_TEMP/android-speech/jniLibs" --package android/app/build/outputs/bundle/release/app-release.aab
       - name: Verify actual final APK and AAB Noise/JNA bytes, ABI and 16 KiB alignment
         run: |
           timeout 300 python3 -B native/remote-crypto/tools/native_sdk.py verify-package --sdk "$RUNNER_TEMP/remote-android-sdk" --package android/app/build/outputs/apk/debug/app-debug.apk
@@ -779,6 +785,7 @@ jobs:
           python3 -m unittest discover -s scripts/tests -p test_prism_node_runtime.py
           python3 -m unittest discover -s scripts/tests -p test_prism_apple_runtime.py
           python3 -m unittest discover -s scripts/tests -p test_diffusion_android_package.py
+          python3 -m unittest discover -s scripts/tests -p test_speech_android_package.py
           python3 -m unittest discover -s scripts/tests -p test_diffusion_apple_runtime.py
           python3 -m unittest discover -s scripts/tests -p test_desktop_diffusion.py
           python3 -m unittest discover -s scripts/tests -p test_experimental_model_support.py

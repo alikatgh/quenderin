@@ -1,7 +1,7 @@
 # DRAFT Google Play listing — Quenderin
 
 **Pending Albert's Play Console review against the exact release bundle.**
-Package `ai.quenderin.app`. The source candidate is `0.6.3` (version code `8`).
+Package `ai.quenderin.app`. The source candidate is `0.6.4` (version code `9`).
 Confirm the version code and track in the
 [Android Play update checklist](../../docs/ANDROID_PLAY_UPDATE_CHECKLIST.md).
 

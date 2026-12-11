@@ -19,6 +19,7 @@
     "candidateBundleAttached": false,
     "previousVersionListedButExcluded": "2 (0.2.0)",
     "uploadCertificateSHA256": "8B:38:F4:E5:85:88:3A:B7:37:F2:91:8F:49:90:BA:40:17:67:A0:39:37:EB:2A:68:72:88:BD:E3:E9:49:CF:3D",
+    "uploadCertificateStatus": "Observed on 2026-10-20. Retired when the Play upload key reset activated on 2026-11-11T13:57:55Z.",
     "uploadCertificateLiveRefreshed": "2026-10-20",
     "uploaded": false,
     "submitted": false,

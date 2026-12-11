@@ -40,6 +40,22 @@
   <h1>What's new</h1>
   <p class="legal-updated">Updates to the app and website, newest first. See the <a href="https://github.com/alikatgh/quenderin/commits/main" rel="noopener">git history</a> for technical changes.</p>
 
+  <h2 id="2026-12-05-v0-6-4">5 December 2026 &middot; Quenderin 0.6.4: desktop release</h2>
+  <ul>
+    <li><strong>Desktop 0.6.4 is published for Windows and Linux.</strong> <a href="https://github.com/alikatgh/quenderin/releases/tag/v0.6.4" rel="noopener">v0.6.4 on GitHub Releases</a> has the Windows Setup and Portable builds and the Linux <code>.deb</code> and AppImage, built by CI from <code>b77d4b5</code>. The Windows builds are unsigned.</li>
+    <li><strong>Local dictation in the chat composer</strong> on Mac, iPhone, and Android, with hold-or-tap recording, a two-minute cap, and a local speech-to-text model picker on desktop. This is the work from the 4 December entry below.</li>
+    <li><strong>Version 0.6.4 in source for every app.</strong> Desktop 0.6.4, Android 0.6.4 (version code 9), and Apple 0.6.4 (<a href="https://github.com/alikatgh/quenderin/pull/292" rel="noopener">#292</a>, merge <code>b77d4b5</code>). The download page now lists the current store versions and desktop 0.6.4.</li>
+  </ul>
+  <p>The App Store listed Mac and iPhone as 0.6.3 on 5 December 2026. Apple approved 0.6.4 on 6 December 2026, and the App Store now lists Mac and iPhone as 0.6.4. Google Play is separate, so check each listing. CI compiled the Apple and Android apps; NOT device-tested. No microphone capture, speech-model download, or speech inference has been verified on a phone or a Mac. <a href="blog-quenderin-0-6-4-december-2026">Read the 5 December note</a>.</p>
+
+  <h2 id="2026-12-04-composer-dictation">4 December 2026 &middot; Local dictation in the composer (source)</h2>
+  <ul>
+    <li><strong>Speech-to-text picker on desktop.</strong> An optional onboarding step and Settings &rarr; Voice list 29 curated on-device speech models, with pausable downloads checked by SHA-256. Dictation uses <code>transcribe.cpp</code>, and Ctrl/&#8984;+Shift+M works only inside the Quenderin window. (<a href="https://github.com/alikatgh/quenderin/pull/251" rel="noopener">#251</a>, merge <code>45d0b4a</code>.)</li>
+    <li><strong>Composer dictation on Mac, iPhone, and Android.</strong> The chat composer gets a mic control with a two-minute cap. Apple Speech is used when available, then a local Hex/Parakeet model. Android downloads a local Parakeet model through WorkManager. (<a href="https://github.com/alikatgh/quenderin/pull/287" rel="noopener">#287</a>, merge <code>5d431bc</code>, from <a href="https://github.com/alikatgh/quenderin/pull/269" rel="noopener">#269</a>.)</li>
+    <li><strong>Hold or tap, history, and idle unload.</strong> Release before 300 ms to keep recording until the next press; hold for 300 ms or longer for push-to-talk. VoiceOver, TalkBack, and Enter or Space always toggle. Voice settings keep the last 20 transcripts, and Mac, iPhone, and Android can unload the model after Never, Immediately, 2, 5, 10, or 15 minutes, or 1 hour (default 5). Desktop starts <code>transcribe.cpp</code> per request, so Unload is disabled there. (<a href="https://github.com/alikatgh/quenderin/pull/289" rel="noopener">#289</a>, merge <code>b4cda33</code>, from <a href="https://github.com/alikatgh/quenderin/pull/284" rel="noopener">#284</a>.)</li>
+  </ul>
+  <p>Not included: pasting into other apps, the Accessibility API, a global hotkey, an Android keyboard, an iOS keyboard extension, always-on dictation, or local-LLM transcript cleanup. CI compiled the Apple and Android apps; NOT device-tested. No simulator or device microphone capture, speech-model download, or speech inference was verified, and this is not a store release. <a href="blog-composer-dictation-december-2026">Read the 4 December note</a>.</p>
+
   <h2 id="2026-11-29">29 November 2026 &middot; macOS Local API and source fixes</h2>
   <ul>
     <li><strong>macOS Local API.</strong> Opt-in loopback server on <code>127.0.0.1:11435</code>, off by default. Bearer key in the Keychain. At most eight of 16 connections may wait on header checks. JSON grammar, no tools or images, installed models only.</li>
@@ -47,7 +63,7 @@
     <li><strong>Source versions.</strong> Apple marketing version 0.6.3 with build floor 35. Android <code>versionName</code> 0.6.3, <code>versionCode</code> 8, <code>targetSdk</code> 36. The 24 November record still describes iOS 0.6.2 and macOS 0.6.1 as Ready for Sale, and Play closed testing as 0.2.0 on 25 November. No new store upload is claimed here.</li>
     <li><strong>Maintenance.</strong> User-chosen destination names stay (#267). Dependabot groups Actions and React updates (#264). CI uses codecov-action 7.1.1, setup-java 6, deploy-pages 5, and setup-python 7.</li>
   </ul>
-  <p>Open voice UI work (#269, #251, #253, #268), the store-copy refresh (#252), and the remaining Local API review notes (#266) are not on <code>main</code>. Host tests are what the merged pull requests report. This is not tested inference. <a href="blog-local-api-november-2026">Read the 29 November note</a>.</p>
+  <p><strong>Update, 4 December 2026:</strong> #251, #269 (merged as #287), and #284 (merged as #289) are now on <code>main</code> (see above). As of 29 November, voice UI work (#269, #251, #253, #268), the store-copy refresh (#252), and the remaining Local API review notes (#266) were not on <code>main</code>. Host tests are what the merged pull requests report. This is not tested inference. <a href="blog-local-api-november-2026">Read the 29 November note</a>.</p>
 
   <h2 id="2026-11-22-integrations">22 November 2026 &middot; Native Kromoss diffusion &amp; Hex speech source integrations</h2>
   <ul>

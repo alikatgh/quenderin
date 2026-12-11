@@ -12,3 +12,11 @@ GGML ABI collisions.
 > **Verification status:** Source-level integration and synthetic host fixtures only
 > (`inferenceVerified: false` in `shared/speech-runtime.json`). Full-weight inference and
 > microphone hardware capture require user-selected GGUF models and hosted native builds.
+
+## Android
+
+```bash
+export ANDROID_NDK_HOME=/path/to/ndk/26.3.11579264
+bash scripts/build_android_speech.sh /absolute/new/android-speech
+# then pass -Pquenderin.speechLibDir=/absolute/new/android-speech/jniLibs to Gradle
+```

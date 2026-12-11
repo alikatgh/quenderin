@@ -118,7 +118,7 @@ Responses come from the open model you choose and are not filtered; they may be 
 
 ## Screenshot shot-list (capture on a real device)
 Capture these 5 on the required sizes (iPhone 6.7"+6.5"; Android phone), no device-control claims in captions:
-1. **Onboarding** — "Runs entirely on your device."
+1. **Onboarding** — "Chat runs on your device."
 2. **Model picker** — the device-aware list ("recommended for your phone").
 3. **Chat** — a real on-device reply (with the AI-content disclaimer visible).
 4. **Agent** — a calculator/unit/date answer.
