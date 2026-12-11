@@ -30,6 +30,7 @@ the highest uploaded code across tracks. See the
 | `quenderin-core` (Kotlin brain) | Portable source and fixture tests | `kotlinc` verification and `:quenderin-core:test` |
 | Prism/Muse source identity | Build-time gate | `prepare_prism_runtime.py verify` and CMake's provenance check |
 | Image runtime and package identity | Build and final-package gates | `build_android_diffusion.sh` seals the private runtime; `verify_diffusion_android_package.py` checks APK/AAB bytes, dependency closure and 16 KiB alignment |
+| Speech runtime and package identity | Build and final-package gates | `build_android_speech.sh` seals the private Hex/transcribe.cpp runtime (no model weights); `verify_speech_android_package.py` checks APK/AAB bytes, dependency closure and 16 KiB alignment |
 | Noise/JNA SDK and package identity | Hosted build and final-package gates | `native_sdk.py build --platform android` runs in hosted Linux x86_64 GitHub Actions; `native_sdk.py verify-package` checks Noise/JNA bytes, `arm64-v8a`, 16 KiB ELF alignment for every `.so`, and stored APK ZIP alignment |
 | `jni/llama_jni.cpp` and Compose app | Hosted compilation gate | CI builds `assembleDebug` and `bundleRelease` with prepared Prism, image, and Noise/JNA runtimes |
 | Signed Google Play update | Separate release step | Requires the package's registered upload key and Play Console acceptance |
@@ -69,14 +70,16 @@ llama.cpp stays C/C++; `jni/llama_jni.cpp` is the only glue (twin of the Swift a
    files. It refuses to replace a mismatched existing checkout. Choose a separate
    destination if `android/jni/llama.cpp` already contains other work and pass that
    absolute path below. The example checkout is gitignored.
-2. Build the isolated image runtime and, in hosted Linux x86_64 GitHub Actions CI,
+2. Build the isolated image and speech runtimes and, in hosted Linux x86_64 GitHub Actions CI,
    the verified Noise/JNA SDK in new absolute work directories. Replace the example
    NDK and output paths with your own paths.
    ```sh
    export ANDROID_NDK_HOME="/absolute/path/to/Android/sdk/ndk/26.3.11579264"
    quenderin_diffusion_work="/absolute/new/android-diffusion"
+   quenderin_speech_work="/absolute/new/android-speech"
    quenderin_remote_sdk="/absolute/new/remote-android-sdk"
    bash scripts/build_android_diffusion.sh "$quenderin_diffusion_work"
+   bash scripts/build_android_speech.sh "$quenderin_speech_work"
    # Hosted Linux x86_64 GitHub Actions only (requires GITHUB_ACTIONS=true, CI=true,
    # and the NDK linux-x86_64 prebuilt toolchain):
    rustup toolchain install 1.90.0 --profile minimal
@@ -91,7 +94,7 @@ llama.cpp stays C/C++; `jni/llama_jni.cpp` is the only glue (twin of the Swift a
    Android JNA AAR; it refuses local workstation runs (use the hosted Android CI
    or candidate workflow to produce a Prism release bundle, or pass a verified
    SDK directory checked with `native_sdk.py verify --platform android`).
-3. Build the app with all three runtime paths and run the JVM unit tests.
+3. Build the app with all four runtime paths and run the JVM unit tests.
    ```sh
    cd "$quenderin_root/android"
    ./gradlew :app:assembleDebug :app:bundleRelease \
@@ -99,12 +102,13 @@ llama.cpp stays C/C++; `jni/llama_jni.cpp` is the only glue (twin of the Swift a
      -Pquenderin.runtime=prism \
      -Pquenderin.llamaDir="$quenderin_root/android/jni/llama.cpp" \
      -Pquenderin.diffusionLibDir="$quenderin_diffusion_work/jniLibs" \
+     -Pquenderin.speechLibDir="$quenderin_speech_work/jniLibs" \
      -Pquenderin.remoteCryptoDir="$quenderin_remote_sdk"
    ./gradlew :quenderin-core:test --no-daemon --console=plain
    ```
    Gradle enables CMake/NDK automatically and builds arm64-v8a JNI plus the CPU
-   backend variants. Prism release builds require both the verified image
-   runtime and Noise/JNA SDK. These build tasks require no model weights.
+   backend variants. Prism release builds require the verified image runtime,
+   speech runtime and Noise/JNA SDK. These build tasks require no model weights.
 4. Verify the actual packaged libraries in **both** outputs.
    ```sh
    cd "$quenderin_root"
@@ -113,6 +117,12 @@ llama.cpp stays C/C++; `jni/llama_jni.cpp` is the only glue (twin of the Swift a
      --package android/app/build/outputs/apk/debug/app-debug.apk
    python3 scripts/verify_diffusion_android_package.py \
      --libraries "$quenderin_diffusion_work/jniLibs" \
+     --package android/app/build/outputs/bundle/release/app-release.aab
+   python3 scripts/verify_speech_android_package.py \
+     --libraries "$quenderin_speech_work/jniLibs" \
+     --package android/app/build/outputs/apk/debug/app-debug.apk
+   python3 scripts/verify_speech_android_package.py \
+     --libraries "$quenderin_speech_work/jniLibs" \
      --package android/app/build/outputs/bundle/release/app-release.aab
    python3 -B native/remote-crypto/tools/native_sdk.py verify-package \
      --sdk "$quenderin_remote_sdk" --package android/app/build/outputs/apk/debug/app-debug.apk

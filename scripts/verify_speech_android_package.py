@@ -18,7 +18,9 @@ spec.loader.exec_module(android_pkg)
 def verify(libraries: Path, package: Path | None = None) -> dict:
     lock = json.loads((ROOT / 'shared/speech-runtime.json').read_text())
     stamp = json.loads((libraries / 'quenderin-speech-runtime.json').read_text())
-    if stamp.get('revision') != lock['revision'] or stamp.get('abiVersion') != lock['abiVersion']:
+    if (stamp.get('version') != 1 or stamp.get('revision') != lock['revision']
+            or stamp.get('abiVersion') != lock['abiVersion']
+            or stamp.get('hexRevision') != lock['hex']['revision']):
         raise ValueError('Android speech source identity differs')
     if stamp.get('androidStl') != 'c++_static' or set(stamp.get('files', {})) != SPEECH_LIBS:
         raise ValueError('Android speech dependency policy differs')
