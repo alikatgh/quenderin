@@ -389,7 +389,7 @@
   "dl.eyebrow": "安装到您的设备",
   "dl.h1": "下载 Quenderin",
   "dl.intro": "Mac 与 iPhone 原生应用完全免费，并提供 Windows / Linux 桌面预览版与 Android 封闭测试版。无需账号或订阅。",
-  "dl.ver.note": "<strong>版本说明（12 月 5 日）：</strong>App Store 上的 Mac 和 iPhone 版本目前为 <strong>0.6.3</strong>。带有聊天输入框语音听写的 <strong>0.6.4</strong> 须经 Apple 审核通过后才会上架，请以商店页面显示的版本为准。适用于 Windows 和 Linux 的桌面版 <strong>0.6.4</strong> 已发布在 <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>。<a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>阅读 0.6.4 说明</a>。",
+  "dl.ver.note": "<strong>版本说明（12 月 9 日）：</strong>App Store 上的 Mac 和 iPhone 版本现为 <strong>0.6.4</strong>，带有聊天输入框语音听写。Apple 已于 2026 年 12 月 6 日审核通过 0.6.4，请以商店页面显示的版本为准。适用于 Windows 和 Linux 的桌面版 <strong>0.6.4</strong> 已发布在 <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>。<a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>阅读 0.6.4 说明</a>。",
   "dl.apple.h2": "Mac 与 iPhone",
   "dl.apple.lead": "上架 App Store 的官方签名 SwiftUI 原生应用。下载一次量化 GGUF 模型，即可完全离线对话。",
   "dl.mac.desc": "使用 SwiftUI 构建的原生 Mac 应用，可在 Apple Silicon 或 Intel 上稳定运行本地模型。",
