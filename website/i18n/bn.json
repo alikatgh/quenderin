@@ -389,7 +389,7 @@
   "dl.eyebrow": "আপনার ডিভাইসে ইনস্টল করুন",
   "dl.h1": "Quenderin ডাউনলোড করুন",
   "dl.intro": "Mac ও iPhone-এর জন্য ফ্রি নেটিভ অ্যাপ, Windows ও Linux ডেস্কটপ প্রিভিউ এবং Android ক্লোজড বিটা। কোনো অ্যাকাউন্ট বা সাবস্ক্রিপশন নেই।",
-  "dl.ver.note": "<strong>স্টোর বিল্ড নোট (৫ ডিসেম্বর):</strong> App Store-এ Mac ও iPhone এখন সংস্করণ <strong>0.6.3</strong>। চ্যাট কম্পোজারে ডিক্টেশনসহ <strong>0.6.4</strong> Apple অনুমোদন না দেওয়া পর্যন্ত পাওয়া যাবে না, তাই কোন সংস্করণ পাবেন তা স্টোর পেজে দেখে নিন। Windows ও Linux-এর ডেস্কটপ <strong>0.6.4</strong> <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>-এ আছে। <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>0.6.4 নোট পড়ুন</a>।",
+  "dl.ver.note": "<strong>স্টোর বিল্ড নোট (৯ ডিসেম্বর):</strong> App Store-এ Mac ও iPhone এখন সংস্করণ <strong>0.6.4</strong>, চ্যাট কম্পোজারে ডিক্টেশনসহ। Apple ৬ ডিসেম্বর ২০২৬-এ 0.6.4 অনুমোদন করেছে; কোন সংস্করণ পাবেন তা স্টোর পেজে দেখে নিন। Windows ও Linux-এর ডেস্কটপ <strong>0.6.4</strong> <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>-এ আছে। <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>0.6.4 নোট পড়ুন</a>।",
   "dl.apple.h2": "Mac ও iPhone",
   "dl.apple.lead": "App Store-এ স্বাক্ষরিত নেটিভ SwiftUI অ্যাপ। একবার কোয়ান্টাইজড GGUF মডেল নামিয়ে অফলাইনে চ্যাট করুন।",
   "dl.mac.desc": "SwiftUI-তে তৈরি নেটিভ Mac অ্যাপ। Apple Silicon বা Intel-এ লোকাল মডেল চালান।",
