@@ -33,15 +33,15 @@ export class MetricsService {
         this.telemetryPath = path.join(configDir, 'telemetry.json');
         this.habitsNdjsonPath = path.join(configDir, 'habits.ndjson');
 
-        fs.mkdir(configDir, { recursive: true }).then(() => {
-            fs.access(this.telemetryPath).catch(() => {
-                fs.writeFile(this.telemetryPath, JSON.stringify([]), 'utf-8');
-            });
-            // NDJSON file — just create empty if missing (no brackets needed)
-            fs.access(this.habitsNdjsonPath).catch(() => {
-                fs.writeFile(this.habitsNdjsonPath, '', 'utf-8');
-            });
-        }).catch(err => {
+        // Both creates stay on this chain. A bare access().catch(() => writeFile()) drops
+        // the write: if the directory disappears first, writeFile rejects with nobody listening
+        // and the test runner treats that as a failed run.
+        fs.mkdir(configDir, { recursive: true }).then(() => Promise.all([
+            fs.access(this.telemetryPath).catch(() =>
+                fs.writeFile(this.telemetryPath, JSON.stringify([]), 'utf-8')),
+            fs.access(this.habitsNdjsonPath).catch(() =>
+                fs.writeFile(this.habitsNdjsonPath, '', 'utf-8')),
+        ])).catch(err => {
             logger.error('Failed to initialize Quenderin metrics store:', err);
         });
     }
