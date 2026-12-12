@@ -27,7 +27,7 @@ jobs:
         node-version: [20.x, 22.x]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v6
@@ -74,7 +74,7 @@ jobs:
       id-token: write   # codecov v4 tokenless upload (OIDC)
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Use Node.js
         uses: actions/setup-node@v6
@@ -101,7 +101,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Swift version
         run: swift --version
       - name: Verify staged MAX C sources
@@ -127,7 +127,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Prepare verified Prism source
         run: python3 scripts/prepare_prism_runtime.py fetch --destination "$RUNNER_TEMP/prism-llama"
       - name: Build the real host runtime
@@ -148,7 +148,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and seal the actual iOS and universal macOS framework (no weights)
         run: bash apple/build-prism-xcframework.sh "$RUNNER_TEMP/prism-framework"
       - name: Compile and test Swift against the sealed framework
@@ -186,7 +186,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-15, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify manifests and no-weight image failure fixtures
         if: runner.os != 'Windows'
         env:
@@ -237,7 +237,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Prepare verified Prism source
         run: python3 scripts/prepare_prism_runtime.py fetch --destination "$RUNNER_TEMP/prism-llama"
       - name: Build the pinned CPU runtime
@@ -307,7 +307,7 @@ jobs:
             target: --mac
             unpacked: mac
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -404,7 +404,7 @@ jobs:
     name: iOS app target builds (simulator)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install xcodegen
         run: brew install xcodegen
       - name: Generate the Xcode project
@@ -430,7 +430,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up JDK
         uses: actions/setup-java@v6
         with:
@@ -616,7 +616,7 @@ jobs:
     # above cannot catch app-module breakage (missing imports, bad @Composable, manifest errors);
     # only a full Gradle build does (see BUG_JOURNAL.md, 2026-06-15). Verified locally on JDK 21.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify unsigned candidate and manual signing gates (no network)
         run: |
           python3 -B -m unittest scripts.tests.test_android_beta_candidate
@@ -689,7 +689,7 @@ jobs:
       GITHUB_DEPENDENCY_GRAPH_JOB_CORRELATOR: quenderin-android-main
     steps:
       - name: Check out the exact trusted main revision
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2; existing Android workflow pin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.2.2; existing Android workflow pin
         timeout-minutes: 2
         with:
           ref: ${{ github.sha }}
@@ -750,7 +750,7 @@ jobs:
     # syntax-checks it with the pre-installed NDK clang against real llama.cpp headers (HEAD of
     # ggml-org/llama.cpp — the same ref android/verify-llama-link.sh clones for the on-device build).
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fetch llama.cpp headers (shallow, matches verify-llama-link.sh)
         run: git clone --depth 1 https://github.com/ggml-org/llama.cpp.git /tmp/llama.cpp
       - name: Syntax-check the JNI bridge
@@ -765,7 +765,7 @@ jobs:
     name: Model catalog parity
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'

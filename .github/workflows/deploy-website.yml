@@ -26,7 +26,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Generate the website catalog from the app manifest
         run: python3 scripts/check_catalog_parity.py && python3 scripts/generate_website_catalog.py
       - uses: actions/configure-pages@v6
@@ -52,7 +52,7 @@ jobs:
     env:
       CF_TOKEN_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.CF_TOKEN_SET == 'true'
       - name: Generate the website catalog from the app manifest
         if: env.CF_TOKEN_SET == 'true'
