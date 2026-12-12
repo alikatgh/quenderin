@@ -6,20 +6,25 @@ import ai.quenderin.app.contentreport.ContentReportViewModel
 import ai.quenderin.app.contentreport.ReportSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -36,7 +41,14 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun AssistantResponseText(text: String, color: Color, modifier: Modifier = Modifier) {
     if (remoteMarkdownFormattingAllowed(text)) {
-        MarkdownText(text, color, modifier)
+        SelectionContainer {
+            MarkdownText(
+                text = text,
+                color = color,
+                modifier = modifier,
+                showsCodeCopyButton = true,
+            )
+        }
         return
     }
     val sections = remember(text) { remoteTextSections(text) }
@@ -71,17 +83,49 @@ fun ResponseActions(text: String, source: ReportSource, modifier: Modifier = Mod
     val context = LocalContext.current
     val copied = stringResource(R.string.response_copied)
     val reportModel: ContentReportViewModel = viewModel()
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(onClick = {
-            clipboard.setText(AnnotatedString(text))
-            android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
-        }, modifier = Modifier.heightIn(min = 48.dp).testTag("response.copy")) {
-            Text(stringResource(R.string.response_copy))
+    var justCopied by remember(text) { mutableStateOf(false) }
+    LaunchedEffect(justCopied) {
+        if (justCopied) {
+            delay(1_500)
+            justCopied = false
         }
-        TextButton(onClick = {
-            reportModel.open(text, source, BuildConfig.VERSION_NAME)
-        }, modifier = Modifier.heightIn(min = 48.dp).testTag("response.report")) {
-            Text(stringResource(R.string.response_report))
+    }
+    val mutedColors = ButtonDefaults.textButtonColors(
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(
+            onClick = {
+                clipboard.setText(AnnotatedString(text))
+                justCopied = true
+                android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
+            },
+            colors = mutedColors,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("response.copy"),
+        ) {
+            Text(
+                text = if (justCopied) copied else stringResource(R.string.response_copy),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (justCopied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(
+            onClick = {
+                reportModel.open(text, source, BuildConfig.VERSION_NAME)
+            },
+            colors = mutedColors,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("response.report"),
+        ) {
+            Text(
+                text = stringResource(R.string.response_report),
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
     }
 }
