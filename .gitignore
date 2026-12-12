@@ -74,3 +74,10 @@ tsconfig.tsbuildinfo
 # Fresh-checkout Xcode Cloud scratch; generated tools/runtime are never source.
 /.quenderin-cloud-tools/
 /.quenderin-cloud-prism-work/
+
+# --- Private business, pitch & local scratch outputs (never commit) ---
+/private/
+/outputs/
+/*-Pitch-*.pdf
+/*-QA-CheatSheet-*.pdf
+/.worktrees/
