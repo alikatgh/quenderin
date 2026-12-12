@@ -10,9 +10,9 @@ import java.security.MessageDigest
 import groovy.json.JsonSlurper
 
 plugins {
-    id("com.android.application") version "8.10.1"
-    kotlin("android") version "2.4.21"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+    id("com.android.application")
+    kotlin("android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // Release signing credentials come from GITIGNORED android/keystore.properties — never git.
@@ -180,6 +180,9 @@ gradle.taskGraph.whenReady {
     }
     if (releaseTasks.isNotEmpty() && runtimeName == "prism" && diffusionLibDir == null) {
         throw GradleException("This release requires the verified isolated image runtime; prepare it with scripts/build_android_diffusion.sh and pass -Pquenderin.diffusionLibDir.")
+    }
+    if (releaseTasks.isNotEmpty() && runtimeName == "prism" && speechLibDir == null) {
+        throw GradleException("This release requires the verified on-device speech runtime; prepare it with scripts/build_android_speech.sh and pass -Pquenderin.speechLibDir.")
     }
     if (releaseTasks.isNotEmpty() && runtimeName == "prism" && !nativeRemoteCrypto) {
         throw GradleException("This release requires the verified Noise/JNA SDK; prepare it with native/remote-crypto/tools/native_sdk.py and pass -Pquenderin.remoteCryptoDir.")

@@ -104,8 +104,7 @@ Android accepts an optional verified arm64-v8a speech library directory through
 `-Pquenderin.speechLibDir=/path/to/jniLibs`. The directory needs the source identity and
 artifact hashes in the format validated by `scripts/verify_speech_android_package.py`.
 Verify the actual APK or AAB with that script’s `--package` flag when preparing a release.
-The plain Linux debug APK uses the engine-missing path. The existing release runners still
-need to supply the native speech artifacts.
+The plain Linux debug APK uses the engine-missing path when `-Pquenderin.speechLibDir` is omitted. Hosted Android CI and `scripts/build_android_speech.sh` now build and package the verified arm64-v8a speech libraries for release AABs; model weights remain a user download.
 
 ### 4.3 Device inference and permissions
 

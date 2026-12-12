@@ -389,7 +389,7 @@
   "dl.eyebrow": "기기에 설치하기",
   "dl.h1": "Quenderin 다운로드",
   "dl.intro": "Mac·iPhone 무료 네이티브 앱, Windows·Linux 데스크톱 프리뷰, Android 비공개 베타를 제공합니다. 계정이나 구독이 필요 없습니다.",
-  "dl.ver.note": "<strong>스토어 빌드 안내 (12월 5일):</strong> App Store의 Mac과 iPhone 앱은 현재 <strong>0.6.3</strong> 버전입니다. 입력창 받아쓰기가 포함된 <strong>0.6.4</strong>는 Apple 승인 후에야 공개되므로, 받게 될 버전은 스토어 페이지에서 확인하세요. Windows 및 Linux용 데스크톱 <strong>0.6.4</strong>는 <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>에 있습니다. <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>0.6.4 안내 읽기</a>.",
+  "dl.ver.note": "<strong>스토어 빌드 안내 (12월 9일):</strong> App Store의 Mac과 iPhone 앱은 현재 <strong>0.6.4</strong> 버전이며, 입력창 받아쓰기가 포함되어 있습니다. Apple은 2026년 12월 6일에 0.6.4를 승인했습니다. 받게 될 버전은 스토어 페이지에서 확인하세요. Windows 및 Linux용 데스크톱 <strong>0.6.4</strong>는 <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>에 있습니다. <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>0.6.4 안내 읽기</a>.",
   "dl.apple.h2": "Mac 및 iPhone",
   "dl.apple.lead": "App Store에 서명 등록된 네이티브 SwiftUI 앱입니다. 양자화된 GGUF 모델을 한 번 받으면 오프라인으로 대화할 수 있습니다.",
   "dl.mac.desc": "SwiftUI로 제작된 네이티브 Mac 앱. Apple Silicon 또는 Intel에서 로컬 모델을 실행하세요.",

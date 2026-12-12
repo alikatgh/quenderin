@@ -34,7 +34,7 @@ jobs:
           java-version: '21'
       - name: Set up only the compile SDK
         timeout-minutes: 6
-        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v3
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
@@ -54,7 +54,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Run one offline API 35 emulator and export selected PNGs to logs
         timeout-minutes: 15
-        uses: reactivecircus/android-emulator-runner@b530d96654c385303d652368551fb075bc2f0b6b # v2.35.0
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
           target: google_apis

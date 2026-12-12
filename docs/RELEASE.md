@@ -983,13 +983,19 @@ is preferable when this Mac cannot fit native build output.
 python3 scripts/prepare_prism_runtime.py fetch --destination /absolute/new/prism-source
 ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264" \
   bash scripts/build_android_diffusion.sh /absolute/new/android-diffusion
+ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264" \
+  bash scripts/build_android_speech.sh /absolute/new/android-speech
 cd android
 ./gradlew :app:bundleRelease --no-daemon --console=plain \
   -Pquenderin.runtime=prism -Pquenderin.llamaDir=/absolute/new/prism-source \
-  -Pquenderin.diffusionLibDir=/absolute/new/android-diffusion/jniLibs
+  -Pquenderin.diffusionLibDir=/absolute/new/android-diffusion/jniLibs \
+  -Pquenderin.speechLibDir=/absolute/new/android-speech/jniLibs
 cd ..
 python3 scripts/verify_diffusion_android_package.py \
   --libraries /absolute/new/android-diffusion/jniLibs \
+  --package android/app/build/outputs/bundle/release/app-release.aab
+python3 scripts/verify_speech_android_package.py \
+  --libraries /absolute/new/android-speech/jniLibs \
   --package android/app/build/outputs/bundle/release/app-release.aab
 ```
 
