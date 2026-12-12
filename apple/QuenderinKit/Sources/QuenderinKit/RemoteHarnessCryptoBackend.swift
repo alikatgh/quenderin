@@ -1,5 +1,7 @@
 import Foundation
-#if canImport(QuenderinRemoteCrypto)
+#if canImport(CryptoKit)
+import CryptoKit
+#elseif canImport(QuenderinRemoteCrypto)
 import QuenderinRemoteCrypto
 #endif
 
@@ -17,7 +19,9 @@ public enum RemoteHarnessCryptoError: String, Error, Sendable, CustomStringConve
 
 @MainActor public enum RemoteHarnessCryptoBackends {
     public static func native() -> any RemoteHarnessCryptoBackend {
-        #if canImport(QuenderinRemoteCrypto)
+        #if canImport(CryptoKit)
+        return CryptoKitRemoteHarnessCryptoBackend()
+        #elseif canImport(QuenderinRemoteCrypto)
         return NativeRemoteHarnessCryptoBackend()
         #else
         return UnavailableRemoteHarnessCryptoBackend()
@@ -33,7 +37,61 @@ public enum RemoteHarnessCryptoError: String, Error, Sendable, CustomStringConve
     }
 }
 
-#if canImport(QuenderinRemoteCrypto)
+#if canImport(CryptoKit)
+/// Apple OS CryptoKit backend — uses Curve25519, ChaChaPoly, and SHA256 directly
+/// from Apple's operating system without bundling third-party cryptographic code.
+@MainActor private final class CryptoKitRemoteHarnessCryptoBackend: RemoteHarnessCryptoBackend {
+    let isAvailable = true
+    func publicKey(privateSeed: Data) throws -> Data {
+        try CryptoKitNoise.derivePublicKey(privateSeed: privateSeed)
+    }
+    func initiator(privateSeed: Data, peerPublicKey: Data, info: RemoteHarnessSecureConnectionInfo) throws -> any RemoteHarnessSecureNoise {
+        let session = try CryptoKitNoiseIKSession(
+            role: .initiator,
+            localPrivateKey: privateSeed,
+            enrolledRemotePublicKey: peerPublicKey,
+            connectionID: info.connectionID,
+            hostDeviceID: info.remoteDeviceID,
+            clientDeviceID: info.localDeviceID
+        )
+        return CryptoKitRemoteHarnessNoise(session)
+    }
+}
+
+@MainActor private final class CryptoKitRemoteHarnessNoise: RemoteHarnessSecureNoise {
+    private var session: CryptoKitNoiseIKSession?
+    init(_ session: CryptoKitNoiseIKSession) { self.session = session }
+    deinit { session?.shutdown() }
+    private func live() throws -> CryptoKitNoiseIKSession {
+        guard let session else { throw RemoteHarnessCryptoError.closed }
+        return session
+    }
+    func initiate(emptyPayload: Data) throws -> Data {
+        guard emptyPayload.isEmpty else { throw RemoteHarnessCryptoError.invalidMessage }
+        return try live().initiate(payload: Data())
+    }
+    func readHandshake(_ bytes: Data) throws -> RemoteHarnessSecureHandshakeResult {
+        let result = try live().readHandshake(bytes)
+        return try RemoteHarnessSecureHandshakeResult(complete: result.complete, payload: Data(), response: result.response)
+    }
+    func counters() throws -> RemoteHarnessSecureCounters {
+        let value = try live().counters()
+        guard value.sending <= RemoteHarnessSecureLink.maximumCounter,
+              value.receiving <= RemoteHarnessSecureLink.maximumCounter else {
+            try? shutdown()
+            throw RemoteHarnessCryptoError.counter
+        }
+        return value
+    }
+    func encrypt(_ plaintext: Data) throws -> Data { try live().encrypt(plaintext) }
+    func decrypt(_ ciphertext: Data) throws -> Data { try live().decrypt(ciphertext) }
+    func shutdown() throws {
+        guard let value = session else { return }
+        session = nil
+        value.shutdown()
+    }
+}
+#elseif canImport(QuenderinRemoteCrypto)
 private func sanitizedCrypto<T>(_ action: () throws -> T) throws -> T {
     do { return try action() }
     catch let error as NoiseError {
