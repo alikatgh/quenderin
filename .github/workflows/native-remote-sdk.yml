@@ -35,11 +35,11 @@ jobs:
   apple:
     # Public standard runners; compile only. No signing, archive, cloud activation,
     # simulator boot, uploaded artifact, cache, service, provider or app credential.
+    # Apple uses Apple OS CryptoKit for Noise_IK_25519_ChaChaPoly_SHA256 (no Rust SDK).
     if: github.event.repository.private == false
     runs-on: macos-15
     timeout-minutes: 40
     env:
-      QUENDERIN_REQUIRE_REMOTE_CRYPTO: '1'
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_UPGRADE: '1'
       HOMEBREW_NO_INSTALL_CLEANUP: '1'
@@ -55,9 +55,7 @@ jobs:
           python3 -B -m unittest scripts.tests.test_inference_performance_contract
           python3 -B -m unittest scripts.tests.test_remote_attention_contract
           python3 -B scripts/check_remote_attention_contract.py
-      - name: Verify native Swift controller fixtures before the cross-target SDK build
-        env:
-          QUENDERIN_REQUIRE_REMOTE_CRYPTO: '0'
+      - name: Verify native Swift controller and CryptoKit Noise IK tests
         run: |
           set -o pipefail
           python3 -B scripts/stage_apple_max_model.py --check
@@ -68,12 +66,6 @@ jobs:
         run: |
           xcrun --sdk iphoneos clang -std=c11 -Wall -Wextra -Werror -fsyntax-only \
             -I native/max-runtime/include native/max-runtime/src/quenderin_max_model.c
-      - name: Select exact Rust compiler and supported Apple library targets
-        run: |
-          rustup toolchain install 1.90.0 --profile minimal
-          rustup target add --toolchain 1.90.0 aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin
-      - name: Build actual generated Swift and static device/simulator/macOS SDK
-        run: python3 -B native/remote-crypto/tools/native_sdk.py build --platform apple --sdk "$GITHUB_WORKSPACE/apple/QuenderinKit/build/RemoteCryptoSDK"
       - name: Obtain exact existing XcodeGen tool recipe
         working-directory: apple/QuenderinApp
         run: |
@@ -100,8 +92,6 @@ jobs:
         run: |
           xcodebuild build-for-testing -project Quenderin.xcodeproj -scheme Quenderin -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/remote-apple-derived" CODE_SIGNING_ALLOWED=NO
           xcodebuild build-for-testing -project Quenderin.xcodeproj -scheme QuenderinMac -configuration Debug -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/remote-apple-derived" CODE_SIGNING_ALLOWED=NO
-      - name: Recheck the final SDK source receipt
-        run: python3 -B native/remote-crypto/tools/native_sdk.py verify --platform apple --sdk apple/QuenderinKit/build/RemoteCryptoSDK
 
   android:
     if: github.event.repository.private == false

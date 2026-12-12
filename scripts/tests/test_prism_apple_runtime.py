@@ -91,23 +91,20 @@ class AppleRemotePackageTests(unittest.TestCase):
         self.scratch = tempfile.TemporaryDirectory()
         self.addCleanup(self.scratch.cleanup)
         self.root = Path(self.scratch.name)
-        self.sdk = self.root / "sdk"
-        self.sdk.mkdir()
-        (self.sdk / "quenderin-remote-sdk.json").write_text('{"verified":"fixture receipt"}\n')
-        self.contract = {"symbols": ["_uniffi_real_derive_public_key", "_uniffi_real_encrypt"],
-                         "receiptSha256": prism.sha(self.sdk / "quenderin-remote-sdk.json")}
-        self.contract["proofSymbol"] = "_quenderin_remote_sdk_" + self.contract["receiptSha256"]
-        self.names = self.contract["symbols"] + [self.contract["proofSymbol"]]
+        self.forbidden = [
+            "_uniffi_quenderin_remote_crypto_fn_func_derive_public_key",
+            "_quenderin_remote_sdk_" + "a" * 64,
+        ]
 
     def binary(self, names=None, **kwargs):
         binary = self.root / "binary"
-        binary.write_bytes(remote_thin("arm64", 2, self.names if names is None else names, **kwargs))
+        binary.write_bytes(remote_thin("arm64", 2, [] if names is None else names, **kwargs))
         return binary
 
-    def test_stripped_executable_proves_actual_exports_and_archive_identity(self):
+    def test_clean_apple_executable_has_no_bundled_remote_crypto_exports(self):
         for legacy in (False, True):
             with self.subTest(legacy=legacy):
-                self.assertEqual(set(prism.remote_exports(self.binary(legacy=legacy), self.contract)), {"arm64"})
+                self.assertEqual(prism.bundled_remote_crypto_exports(self.binary(["_main"], legacy=legacy)), {"arm64": []})
 
     def test_generated_release_apps_preserve_external_symbols_without_changing_test_targets(self):
         project = (prism.ROOT / "apple/QuenderinApp/Quenderin.xcodeproj/project.pbxproj").read_text()
@@ -130,70 +127,51 @@ class AppleRemotePackageTests(unittest.TestCase):
                                      "non-global" if application and configuration == "Release" else None)
         self.assertEqual(applications, {"Quenderin", "QuenderinMac"})
 
-    def test_omitted_payload_stale_archive_and_noncode_proof_rejected(self):
-        for names in ([], self.names[:-1], self.names[1:],
-                      self.contract["symbols"] + ["_quenderin_remote_sdk_" + "0" * 64]):
-            with self.subTest(names=names):
-                with self.assertRaisesRegex(ValueError, "omits the verified remote crypto payload"):
-                    prism.remote_exports(self.binary(names), self.contract)
-        with self.assertRaisesRegex(ValueError, "not a linked executable definition"):
-            prism.remote_exports(self.binary(outside_code=True), self.contract)
-
-    def test_import_reexport_absolute_and_weak_placeholders_cannot_prove_linkage(self):
-        for flags in (1, 2, 4, 8, 16):
-            with self.subTest(flags=flags):
-                with self.assertRaisesRegex(ValueError, "not a linked executable definition"):
-                    prism.remote_exports(self.binary(flags=flags), self.contract)
-
-    def test_missing_or_out_of_bounds_or_cyclic_export_metadata_is_rejected(self):
-        binary = self.binary()
-        valid = binary.read_bytes()
-        for mutation in ("missing", "bounds", "cycle"):
-            data = bytearray(valid)
-            command = 32 + 152 + 24 + 24
-            if mutation == "missing":
-                struct.pack_into("<I", data, command, 0x1D)
-            elif mutation == "bounds":
-                struct.pack_into("<I", data, command + 8, len(data) + 1)
-            else:
-                trie = struct.unpack_from("<I", data, command + 8)[0]
-                # Root is not terminal, edge "x" points back at root.
-                data[trie:trie + 5] = b"\0\1x\0\0"
-            binary.write_bytes(data)
-            with self.subTest(mutation=mutation), self.assertRaisesRegex(ValueError, "missing|bounds|Cyclic"):
-                prism.remote_exports(binary, self.contract)
-
-    def test_signed_app_requires_matching_embedded_receipt_and_all_release_architectures(self):
+    def test_signed_app_rejects_bundled_rust_remote_crypto_receipt_or_symbols(self):
         app = self.root / "Quenderin.app"
         app.mkdir()
         (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": "Quenderin"}))
         executable = app / "Quenderin"
-        executable.write_bytes(self.binary().read_bytes())
-        with patch.object(prism, "verify_remote_sdk", return_value=(self.sdk, self.contract)) as verified:
-            prism.embed_remote_evidence(app, "ios", self.root)
-            prism.verify_remote_app(app, "ios", self.root)
-            verified.assert_called_with(self.root)
-            evidence = app / "quenderin-remote-sdk.json"
-            evidence.write_text("{}")
-            with self.assertRaisesRegex(ValueError, "receipt differs"):
-                prism.verify_remote_app(app, "ios", self.root)
-            evidence.unlink()
-            with self.assertRaises(FileNotFoundError): prism.verify_remote_app(app, "ios", self.root)
-            prism.embed_remote_evidence(app, "ios", self.root)
-            executable.write_bytes(self.binary(self.names[:-1]).read_bytes())
-            with self.assertRaisesRegex(ValueError, "omits"):
-                prism.verify_remote_app(app, "ios", self.root)
+        executable.write_bytes(self.binary(["_main"]).read_bytes())
+        prism.verify_no_bundled_remote_crypto(app, "ios")
 
-    def test_mac_requires_crypto_in_both_architectures(self):
-        arm = remote_thin("arm64", 1, self.names)
-        intel = remote_thin("x86_64", 1, self.names[:-1])
+        receipt = app / "quenderin-remote-sdk.json"
+        receipt.write_text("{}")
+        with self.assertRaisesRegex(ValueError, "legacy Rust remote-crypto receipt"):
+            prism.verify_no_bundled_remote_crypto(app, "ios")
+        receipt.unlink()
+
+        for sym in self.forbidden:
+            with self.subTest(symbol=sym):
+                executable.write_bytes(self.binary(["_main", sym]).read_bytes())
+                with self.assertRaisesRegex(ValueError, "third-party Rust remote crypto"):
+                    prism.verify_no_bundled_remote_crypto(app, "ios")
+
+    def test_out_of_bounds_or_cyclic_export_metadata_is_rejected(self):
+        binary = self.binary(["_main"])
+        valid = binary.read_bytes()
+        for mutation in ("bounds", "cycle"):
+            data = bytearray(valid)
+            command = 32 + 152 + 24 + 24
+            if mutation == "bounds":
+                struct.pack_into("<I", data, command + 8, len(data) + 1)
+            else:
+                trie = struct.unpack_from("<I", data, command + 8)[0]
+                data[trie:trie + 5] = b"\0\1x\0\0"
+            binary.write_bytes(data)
+            with self.subTest(mutation=mutation), self.assertRaisesRegex(ValueError, "bounds|Cyclic"):
+                prism.bundled_remote_crypto_exports(binary)
+
+    def test_mac_rejects_bundled_crypto_in_either_architecture(self):
+        arm = remote_thin("arm64", 1, ["_main"])
+        intel = remote_thin("x86_64", 1, ["_main", self.forbidden[0]])
         offset = 8 + 2 * 20
         binary = self.root / "universal"
         binary.write_bytes(struct.pack(">II", 0xCAFEBABE, 2)
                            + struct.pack(">IIIII", 0x0100000C, 0, offset, len(arm), 0)
                            + struct.pack(">IIIII", 0x01000007, 0, offset + len(arm), len(intel), 0) + arm + intel)
-        with self.assertRaisesRegex(ValueError, "omits"):
-            prism.remote_exports(binary, self.contract)
+        found = prism.bundled_remote_crypto_exports(binary)
+        self.assertEqual(found, {"arm64": [], "x86_64": [self.forbidden[0]]})
 
 
 def cpio_fixture(entries):
@@ -231,7 +209,7 @@ class ApplePrismTests(unittest.TestCase):
     def setUp(self):
         # Image artifact guards have their own real Mach-O fixture suite. Keep
         # text/source-recovery fixtures independent of that second framework.
-        for name in ('embed_image_evidence', 'verify_image_app', 'embed_remote_evidence', 'verify_remote_app', 'verify_remote_sdk'):
+        for name in ('embed_image_evidence', 'verify_image_app', 'verify_no_bundled_remote_crypto'):
             mock = patch.object(prism, name, return_value={})
             mock.start(); self.addCleanup(mock.stop)
         self.scratch = tempfile.TemporaryDirectory(prefix="apple-prism-test-")
@@ -441,8 +419,7 @@ class ApplePrismTests(unittest.TestCase):
             result = prism.verify_app(app, "ios", stamp, self.root, signed=True)
             self.assertEqual(result["architectures"], ["arm64"])
             prism.verify_image_app.assert_called_with(app, 'ios', self.root, True)
-            prism.verify_remote_app.assert_called_with(app, 'ios', self.root)
-            prism.embed_remote_evidence.assert_called_with(app, 'ios', self.root)
+            prism.verify_no_bundled_remote_crypto.assert_called_with(app, 'ios')
             (contents / "quenderin-model-catalog.json").write_text("{}")
             with self.assertRaisesRegex(ValueError, "Archive catalog"):
                 prism.verify_app(app, "ios", stamp, self.root, signed=True)
