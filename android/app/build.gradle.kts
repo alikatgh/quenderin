@@ -78,8 +78,8 @@ android {
         applicationId = "ai.quenderin.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.6.4"
+        versionCode = 10
+        versionName = "0.6.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
