@@ -10,9 +10,9 @@ import java.security.MessageDigest
 import groovy.json.JsonSlurper
 
 plugins {
-    id("com.android.application") version "8.13.2"
-    kotlin("android") version "2.5.0"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
+    id("com.android.application")
+    kotlin("android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // Release signing credentials come from GITIGNORED android/keystore.properties — never git.

@@ -1,8 +1,8 @@
 import java.security.MessageDigest
 
 plugins {
-    id("com.android.library") version "8.13.2"
-    kotlin("android") version "2.5.0"
+    id("com.android.library")
+    kotlin("android")
 }
 
 // Avoid AGP's sdkDirectory property, which shadows that name inside android {}.
