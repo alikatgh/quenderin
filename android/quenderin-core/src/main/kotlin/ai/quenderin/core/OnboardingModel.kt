@@ -171,7 +171,7 @@ class OnboardingModel(
     }
 
     /** Proceed from Recommended → download → load → ready for [model]. Blocking; call off-main. */
-    fun acceptAndPrepare(model: ModelEntry) = synchronized(activationLock) {
+    fun acceptAndPrepare(model: ModelEntry): Unit = synchronized(activationLock) {
         // Q-336: serialize — a concurrent accept (double-tap, or the model picker overlapping a prior
         // download/load) would race `phase` + engine.load(). Twin of Swift install()'s isInstalling
         // guard. Sequential calls still work: the flag is cleared in the finally below.
