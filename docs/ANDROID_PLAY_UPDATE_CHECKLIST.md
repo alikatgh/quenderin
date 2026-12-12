@@ -21,8 +21,8 @@ preparing the update for Play.
       and [signer README](../tools/android-release/README.md) use the same pin.
       Keep the upload key and credentials in the established private signing setup.
 - [ ] **Version and AAB.** Keep the package ID `ai.quenderin.app`. The
-      [Gradle source](../android/app/build.gradle.kts) declares `0.6.4`,
-      version code `9`, and compile/target SDK 36. Use code 9 only if it is
+      [Gradle source](../android/app/build.gradle.kts) declares `0.6.5`,
+      version code `10`, and compile/target SDK 36. Use code 10 only if it is
       unused and greater than the highest code uploaded across all Play
       tracks. If a bump is needed, align the Gradle version, release notes,
       and [candidate workflow](../.github/workflows/android-beta-candidate.yml)
