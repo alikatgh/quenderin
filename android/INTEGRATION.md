@@ -1,6 +1,6 @@
-# Android integration — native 0.6.4
+# Android integration — native 0.6.5
 
-This is the Android twin of `apple/QuenderinKit/INTEGRATION.md`. The native 0.6.4
+This is the Android twin of `apple/QuenderinKit/INTEGRATION.md`. The native 0.6.5
 candidate uses the locked Prism runtime, verified Muse source patch and isolated
 image runtime. A stock llama.cpp checkout does not provide these capabilities.
 
@@ -13,13 +13,13 @@ these workflows; availability depends on each model's artifacts and device capac
 See `docs/bonsai-2.md` for exact sources and limits. Source integration and hosted
 compilation do not establish full-weight inference or image quality.
 
-The source declares `versionCode = 9`, `versionName = "0.6.4"`, and compile/target
+The source declares `versionCode = 10`, `versionName = "0.6.5"`, and compile/target
 API 36. The candidate workflow uses JDK 21, AGP 8.10.1, Kotlin/Compose compiler
 2.4.21, and the checked-in Gradle 8.11.1 wrapper. It installs `platform-tools`,
 `platforms;android-36`, `build-tools;35.0.0`, `ndk;26.3.11579264`, and
 `cmake;3.22.1`. Java source and bytecode targets remain 17.
 The wrapper verifies its distribution against Gradle's published SHA-256.
-Use code 9 for a Play update only after confirming that it is unused and above
+Use code 10 for a Play update only after confirming that it is unused and above
 the highest uploaded code across tracks. See the
 [Play update checklist](../docs/ANDROID_PLAY_UPDATE_CHECKLIST.md).
 
