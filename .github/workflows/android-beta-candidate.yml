@@ -87,7 +87,7 @@ jobs:
         run: python3 ../export-tools/scripts/android_beta_candidate.py fetch-bundletool --output "$RUNNER_TEMP/bundletool-all-1.18.3.jar"
       - name: Set up Android SDK
         timeout-minutes: 10
-        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v3; same pin and packages as CI
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v3; same pin and packages as CI
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0 ndk;26.3.11579264 cmake;3.22.1'
           log-accepted-android-sdk-licenses: false

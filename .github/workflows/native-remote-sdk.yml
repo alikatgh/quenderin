@@ -111,7 +111,7 @@ jobs:
           printf 'JAVA_HOME=%s\nGRADLE_USER_HOME=%s\n' "$JAVA_HOME_17_X64" "$RUNNER_TEMP/remote-gradle" >> "$GITHUB_ENV"
       - name: Reuse the pinned existing Android SDK recipe
         timeout-minutes: 8
-        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v3
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0 ndk;26.3.11579264'
           log-accepted-android-sdk-licenses: false
