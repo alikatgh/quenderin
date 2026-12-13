@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "catalogSha256": "ce27b90d1f9fb2cb1f841703f28c8cb3d0b449648bdcd28486548fd030009771",
+  "catalogSha256": "0a5374adeffc94c0ba9ed98b037c675049aeba5e583edf1d94cc794377bb8306",
   "models": [
     {
       "id": "qwen36-35b-a3b",
@@ -100,7 +100,7 @@
       "sizeLabel": "14.53 GB download",
       "paramsBillions": 24.0,
       "quantization": "Q4_K_M",
-      "url": "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-GGUF/resolve/0912d33141f77e10705345a6732bfd83f0252fdc/LFM2.5-24B-A2B-Q4_K_M.gguf?download=true",
+      "url": "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-GGUF/resolve/d790f111166905bfb36a81e12a403701ac23a1ca/LFM2.5-24B-A2B-Q4_K_M.gguf?download=true",
       "sha256": "d3334405b96228eb9908cdebb5c6194908f2da64282bda852afc3a3910c64e7d",
       "languages": "See model card",
       "downloadBytes": 14526258464
