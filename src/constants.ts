@@ -159,7 +159,7 @@ export const MODEL_CATALOG = [
     downloadBytes: 14526258464,
     paramsBillions: 24,
     quantization: 'Q4_K_M',
-    url: 'https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-GGUF/resolve/0912d33141f77e10705345a6732bfd83f0252fdc/LFM2.5-24B-A2B-Q4_K_M.gguf?download=true',
+    url: 'https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-GGUF/resolve/d790f111166905bfb36a81e12a403701ac23a1ca/LFM2.5-24B-A2B-Q4_K_M.gguf?download=true',
     sha256: 'd3334405b96228eb9908cdebb5c6194908f2da64282bda852afc3a3910c64e7d',
     languages: 'See model card',
   },
