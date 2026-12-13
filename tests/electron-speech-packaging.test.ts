@@ -127,7 +127,10 @@ print('ok')
   });
 
   it('preserves main-window, main-frame, exact-origin, and audio-only guards on Electron media and IPC handlers', () => {
-    const mainSource = readFileSync(path.join(ROOT, 'src/electron/main.ts'), 'utf8');
+    const mainSource = readFileSync(path.join(ROOT, 'src/electron/main.ts'), 'utf8').replace(
+      /\s+/g,
+      ' '
+    );
     expect(mainSource).toContain("permission === 'media' && details.mediaType === 'audio'");
     expect(mainSource).toContain(
       'details.isMainFrame && origin === new URL(trustedUrl).origin && contents.getURL() === trustedUrl'
