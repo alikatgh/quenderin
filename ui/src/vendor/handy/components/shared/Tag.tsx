@@ -2,11 +2,11 @@
 // Copyright (c) 2025 CJ Pais
 // Adapted from Handy src/components/shared/Tag.tsx at 05efc5fc180197dc0fa9d568dd9812904b723b8b.
 // See THIRD_PARTY_NOTICES.md.
-import React from "react";
+import React from 'react';
 
 /** A small rounded word beside a name ("Recommended", "Old format"). */
 export const Tag: React.FC<React.HTMLAttributes<HTMLSpanElement>> = ({
-  className = "",
+  className = '',
   ...props
 }) => (
   <span

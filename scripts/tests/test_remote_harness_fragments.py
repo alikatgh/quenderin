@@ -1,4 +1,5 @@
 """Fragment parity cannot pass from incomplete or unrelated native output."""
+
 import copy
 from pathlib import Path
 import unittest
@@ -20,9 +21,12 @@ class FragmentEvidenceTests(unittest.TestCase):
         self.assertEqual(self.check_report(self.log), len(self.ids))
 
     def test_missing_duplicate_unknown_and_unrelated_markers_fail(self):
-        for log in [self.log.split("\n", 1)[1], self.log + "\n" + self.log.split("\n")[0],
-                    self.log + "\nREMOTE_HARNESS_FRAGMENT_FIXTURE_PASS unknown",
-                    self.log.replace("REMOTE_HARNESS_FRAGMENT_FIXTURE_PASS", "REMOTE_HARNESS_FIXTURE_PASS")]:
+        for log in [
+            self.log.split("\n", 1)[1],
+            self.log + "\n" + self.log.split("\n")[0],
+            self.log + "\nREMOTE_HARNESS_FRAGMENT_FIXTURE_PASS unknown",
+            self.log.replace("REMOTE_HARNESS_FRAGMENT_FIXTURE_PASS", "REMOTE_HARNESS_FIXTURE_PASS"),
+        ]:
             with self.subTest(log_length=len(log)), self.assertRaises(gate.ContractError):
                 self.check_report(log)
 

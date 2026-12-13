@@ -12,7 +12,7 @@
 export const MAX_MANUAL_ACTION_LEN = 4000;
 
 export function sanitizeManualAction(raw: unknown): string | undefined {
-    if (typeof raw !== 'string') return undefined;
-    const trimmed = raw.slice(0, MAX_MANUAL_ACTION_LEN).trim();
-    return trimmed.length > 0 ? trimmed : undefined;
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.slice(0, MAX_MANUAL_ACTION_LEN).trim();
+  return trimmed.length > 0 ? trimmed : undefined;
 }

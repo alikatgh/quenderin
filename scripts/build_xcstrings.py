@@ -12,6 +12,7 @@ TSV columns (tab-separated): en_key <TAB> ru <TAB> ko <TAB> ja <TAB> zh-Hans
 
 Usage: python3 scripts/build_xcstrings.py
 """
+
 import json, re, sys, os
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
@@ -19,7 +20,8 @@ TSV = os.path.join(ROOT, "scripts", "translations.tsv")
 OUT = os.path.join(ROOT, "apple", "QuenderinApp", "Localizable.xcstrings")
 LANGS = ["ru", "ko", "ja", "zh-Hans"]
 
-SPEC = re.compile(r'%(?:\d+\$)?(?:lld|@|d|\.\d+f|f)')
+SPEC = re.compile(r"%(?:\d+\$)?(?:lld|@|d|\.\d+f|f)")
+
 
 def specs(s):
     # map each specifier's ARGUMENT POSITION -> its type (unnumbered specifiers default to
@@ -27,10 +29,11 @@ def specs(s):
     # than the key has there while still matching on an unordered multiset
     out = {}
     for i, m in enumerate(SPEC.finditer(s.replace("%%", "")), 1):
-        pm = re.match(r'%(\d+)\$', m.group(0))
+        pm = re.match(r"%(\d+)\$", m.group(0))
         pos = int(pm.group(1)) if pm else i
-        out[pos] = re.sub(r'^%\d+\$', '%', m.group(0))
+        out[pos] = re.sub(r"^%\d+\$", "%", m.group(0))
     return out
+
 
 strings = {}
 errors = []
@@ -49,7 +52,9 @@ for lineno, line in enumerate(open(TSV, encoding="utf-8"), 1):
         if not val:
             continue
         if specs(val) != ks:
-            errors.append(f"line {lineno} [{lang}]: format specifiers differ from key: {val!r} vs {key!r}")
+            errors.append(
+                f"line {lineno} [{lang}]: format specifiers differ from key: {val!r} vs {key!r}"
+            )
             continue
         entry["localizations"][lang] = {"stringUnit": {"state": "translated", "value": val}}
     strings[key] = entry

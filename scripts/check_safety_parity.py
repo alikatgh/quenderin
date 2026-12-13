@@ -19,6 +19,7 @@ is one list.
 
 Usage:  python3 scripts/check_safety_parity.py     # exit 0 = in sync, 1 = drift
 """
+
 from __future__ import annotations
 
 import json
@@ -30,7 +31,18 @@ ROOT = Path(__file__).resolve().parent.parent
 
 CANONICAL = ROOT / "shared" / "safety-blocklist.json"
 SWIFT = ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "SafetyBlocklist.swift"
-KOTLIN = ROOT / "android" / "quenderin-core" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "core" / "SafetyBlocklist.kt"
+KOTLIN = (
+    ROOT
+    / "android"
+    / "quenderin-core"
+    / "src"
+    / "main"
+    / "kotlin"
+    / "ai"
+    / "quenderin"
+    / "core"
+    / "SafetyBlocklist.kt"
+)
 TS = ROOT / "src" / "services" / "capability" / "safety.ts"
 
 # Pull the double-quoted / single-quoted string literals out of the FIRST array-literal block that
@@ -71,7 +83,9 @@ def main() -> int:
         return 1
 
     canonical = canonical_keywords()
-    print(f"Safety-blocklist parity — canonical: shared/safety-blocklist.json ({len(canonical)} keywords)\n")
+    print(
+        f"Safety-blocklist parity — canonical: shared/safety-blocklist.json ({len(canonical)} keywords)\n"
+    )
 
     ok = True
     for name in BLOCKS:

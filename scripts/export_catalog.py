@@ -9,6 +9,7 @@ catalogs agree.
 
 Usage:  python3 scripts/export_catalog.py
 """
+
 from __future__ import annotations
 
 import json
@@ -61,28 +62,29 @@ def parse_desktop_models(text: str) -> list[dict]:
             return m.group(1) if m else None
 
         model = {
-                "id": s("id"),
-                "label": s("label"),
-                "filename": s("filename"),
-                "ramGb": n("ramGb"),
-                "sizeLabel": s("sizeLabel"),
-                "paramsBillions": n("paramsBillions"),
-                "quantization": s("quantization"),
-                "url": s("url"),
-                # A model may be added to constants.ts before refresh_model_hashes.py runs → emit
-                # null rather than crashing mid-export. A null is NOT shippable: check_catalog_parity.py
-                # (CI gate) fails the build on any missing sha256, so the runtime magic-only fallback
-                # can never be the sole integrity defense for a cataloged model (security audit HIGH).
-                "sha256": s_opt("sha256"),
-                # Human-language support, honest about Russian (Russian-first user base).
-                # Optional in the schema so sideloaded entries decode without it.
-                "languages": s_opt("languages"),
-            }
+            "id": s("id"),
+            "label": s("label"),
+            "filename": s("filename"),
+            "ramGb": n("ramGb"),
+            "sizeLabel": s("sizeLabel"),
+            "paramsBillions": n("paramsBillions"),
+            "quantization": s("quantization"),
+            "url": s("url"),
+            # A model may be added to constants.ts before refresh_model_hashes.py runs → emit
+            # null rather than crashing mid-export. A null is NOT shippable: check_catalog_parity.py
+            # (CI gate) fails the build on any missing sha256, so the runtime magic-only fallback
+            # can never be the sole integrity defense for a cataloged model (security audit HIGH).
+            "sha256": s_opt("sha256"),
+            # Human-language support, honest about Russian (Russian-first user base).
+            # Optional in the schema so sideloaded entries decode without it.
+            "languages": s_opt("languages"),
+        }
         download_bytes = re.search(r"downloadBytes:\s*([\d]+)", entry)
         if download_bytes:
             model["downloadBytes"] = int(download_bytes.group(1))
         if "artifacts: BEAM_ARTIFACTS" in entry:
             from generate_beam_artifacts import parts
+
             model["artifacts"] = parts()
         if "artifacts: MUSE_SPARK_ARTIFACTS" in entry:
             manifest = json.loads((ROOT / "shared/muse-spark-artifacts.json").read_text())

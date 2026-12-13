@@ -10,6 +10,7 @@ from src/constants.ts by export_catalog.py and parity-checked in CI).
 Usage:  python3 scripts/generate_features_models.py            # rewrite FEATURES.md in place
         python3 scripts/generate_features_models.py --check    # exit 1 if FEATURES.md is stale (CI)
 """
+
 from __future__ import annotations
 
 import json

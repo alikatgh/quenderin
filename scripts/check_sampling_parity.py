@@ -9,6 +9,7 @@ appear in each source as the documented defaults.
 
 Usage:  python3 scripts/check_sampling_parity.py   # exit 0 = ok, 1 = drift
 """
+
 from __future__ import annotations
 
 import json

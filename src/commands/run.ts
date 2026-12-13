@@ -9,7 +9,7 @@ export interface InstallableModel {
  */
 export function requiredModelFilenames(entry: InstallableModel): readonly string[] {
   if (entry.artifacts && entry.artifacts.length > 0) {
-    return entry.artifacts.map(part => part.filename);
+    return entry.artifacts.map((part) => part.filename);
   }
   return [entry.filename];
 }
@@ -19,9 +19,9 @@ export function requiredModelFilenames(entry: InstallableModel): readonly string
  */
 export function isModelInstalled(
   entry: InstallableModel,
-  fileExists: (filename: string) => boolean,
+  fileExists: (filename: string) => boolean
 ): boolean {
-  return requiredModelFilenames(entry).every(filename => fileExists(filename));
+  return requiredModelFilenames(entry).every((filename) => fileExists(filename));
 }
 
 export interface PlanRunInput {
@@ -66,8 +66,12 @@ export function planRun(input: PlanRunInput): RunPlan {
   const piped = stdinIsTTY ? '' : input.stdinText?.trim();
   const prompt = [promptArgs.join(' ').trim(), piped].filter(Boolean).join('\n\n');
   if (!prompt && !stdinIsTTY) {
-    return { kind: 'error', message: 'Nothing to answer. Use `quenderin run <id> "<prompt>"` or pipe input.' };
+    return {
+      kind: 'error',
+      message: 'Nothing to answer. Use `quenderin run <id> "<prompt>"` or pipe input.',
+    };
   }
-  if (prompt) return installed ? { kind: 'print', prompt } : { kind: 'download-then', next: 'print', prompt };
+  if (prompt)
+    return installed ? { kind: 'print', prompt } : { kind: 'download-then', next: 'print', prompt };
   return installed ? { kind: 'repl' } : { kind: 'download-then', next: 'repl' };
 }

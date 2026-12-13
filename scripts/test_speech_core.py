@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """No-weight host tests for native/speech C ABI, CLI, isolation, and WAV bounds."""
+
 from __future__ import annotations
 
 import ctypes as C
@@ -19,7 +20,9 @@ from unittest.mock import patch
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 NATIVE = ROOT / "native/speech"
-spec = importlib.util.spec_from_file_location("prepare_speech", ROOT / "scripts/prepare_speech_runtime.py")
+spec = importlib.util.spec_from_file_location(
+    "prepare_speech", ROOT / "scripts/prepare_speech_runtime.py"
+)
 prepare = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(prepare)
 
@@ -58,7 +61,22 @@ class SpeechResult(C.Structure):
 
 def write_wav(path: Path, samples: int = 1600, rate: int = 16000) -> Path:
     data = b"\x00\x00" * samples
-    header = struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + len(data), b"WAVE", b"fmt ", 16, 1, 1, rate, rate * 2, 2, 16, b"data", len(data))
+    header = struct.pack(
+        "<4sI4s4sIHHIIHH4sI",
+        b"RIFF",
+        36 + len(data),
+        b"WAVE",
+        b"fmt ",
+        16,
+        1,
+        1,
+        rate,
+        rate * 2,
+        2,
+        16,
+        b"data",
+        len(data),
+    )
     path.write_bytes(header + data)
     return path
 
@@ -75,12 +93,21 @@ class SpeechCoreTests(unittest.TestCase):
         cls.library = cls.base / ("speech.dylib" if sys.platform == "darwin" else "speech.so")
         lock, _ = prepare.manifests()
         cmd = [
-            compiler, "-std=c++17", "-O0", "-fPIC",
-            "-dynamiclib" if sys.platform == "darwin" else "-shared", "-pthread",
+            compiler,
+            "-std=c++17",
+            "-O0",
+            "-fPIC",
+            "-dynamiclib" if sys.platform == "darwin" else "-shared",
+            "-pthread",
             f'-DQUENDERIN_SPEECH_REVISION="{lock["revision"]}"',
-            "-I", str(NATIVE / "tests"), "-I", str(NATIVE),
-            str(NATIVE / "quenderin_speech.cpp"), str(NATIVE / "tests/transcribe_stub.cpp"),
-            "-o", str(cls.library),
+            "-I",
+            str(NATIVE / "tests"),
+            "-I",
+            str(NATIVE),
+            str(NATIVE / "quenderin_speech.cpp"),
+            str(NATIVE / "tests/transcribe_stub.cpp"),
+            "-o",
+            str(cls.library),
         ]
         if sys.platform == "darwin":
             cmd += ["-Wl,-exported_symbols_list," + str(NATIVE / "exports.apple")]
@@ -88,16 +115,39 @@ class SpeechCoreTests(unittest.TestCase):
             cmd += ["-Wl,--version-script=" + str(NATIVE / "exports.map")]
         subprocess.run(cmd, check=True, capture_output=True, text=True)
         cls.cli = cls.base / "quenderin-speech-cli"
-        subprocess.run([
-            compiler, "-std=c++17", "-pthread", "-I", str(NATIVE),
-            str(NATIVE / "speech_cli.cpp"), str(cls.library), "-Wl,-rpath," + str(cls.base), "-o", str(cls.cli),
-        ], check=True, capture_output=True, text=True)
+        subprocess.run(
+            [
+                compiler,
+                "-std=c++17",
+                "-pthread",
+                "-I",
+                str(NATIVE),
+                str(NATIVE / "speech_cli.cpp"),
+                str(cls.library),
+                "-Wl,-rpath," + str(cls.base),
+                "-o",
+                str(cls.cli),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
         cls.lib = C.CDLL(str(cls.library))
         cls.lib.quenderin_speech_create.restype = C.c_void_p
         cls.lib.quenderin_speech_destroy.argtypes = [C.c_void_p]
         cls.lib.quenderin_speech_cancel.argtypes = [C.c_void_p]
-        cls.lib.quenderin_speech_validate.argtypes = [C.POINTER(SpeechRequest), C.c_char_p, C.c_size_t]
-        cls.lib.quenderin_speech_transcribe.argtypes = [C.c_void_p, C.POINTER(SpeechRequest), C.POINTER(SpeechResult), C.c_char_p, C.c_size_t]
+        cls.lib.quenderin_speech_validate.argtypes = [
+            C.POINTER(SpeechRequest),
+            C.c_char_p,
+            C.c_size_t,
+        ]
+        cls.lib.quenderin_speech_transcribe.argtypes = [
+            C.c_void_p,
+            C.POINTER(SpeechRequest),
+            C.POINTER(SpeechResult),
+            C.c_char_p,
+            C.c_size_t,
+        ]
         cls.lib.quenderin_speech_result_free.argtypes = [C.POINTER(SpeechResult)]
         cls.lib.quenderin_speech_revision.restype = C.c_char_p
 
@@ -161,10 +211,21 @@ class SpeechCoreTests(unittest.TestCase):
 
         version = json.loads(subprocess.check_output([str(self.cli), "--version"], text=True))
         self.assertEqual(version["abiVersion"], 1)
-        cli_out = json.loads(subprocess.check_output([
-            str(self.cli), "--model", str(self.base / "parakeet.gguf"),
-            "--wav", str(self.wav), "--vocab", "Quenderin,Kromoss", "--timestamps",
-        ], text=True))
+        cli_out = json.loads(
+            subprocess.check_output(
+                [
+                    str(self.cli),
+                    "--model",
+                    str(self.base / "parakeet.gguf"),
+                    "--wav",
+                    str(self.wav),
+                    "--vocab",
+                    "Quenderin,Kromoss",
+                    "--timestamps",
+                ],
+                text=True,
+            )
+        )
         self.assertTrue(cli_out["ok"])
         self.assertIn("Quenderin", cli_out["text"])
 
@@ -180,7 +241,11 @@ class SpeechCoreTests(unittest.TestCase):
             status = self.lib.quenderin_speech_validate(C.byref(self.request(**bad)), err, len(err))
             self.assertEqual(status, 1)
         status = self.lib.quenderin_speech_transcribe(
-            self.engine, C.byref(self.request(wav_path=str(self.bad_rate_wav).encode())), C.byref(SpeechResult()), err, len(err)
+            self.engine,
+            C.byref(self.request(wav_path=str(self.bad_rate_wav).encode())),
+            C.byref(SpeechResult()),
+            err,
+            len(err),
         )
         self.assertEqual(status, 1)
 
@@ -188,14 +253,21 @@ class SpeechCoreTests(unittest.TestCase):
         res = SpeechResult()
         err = C.create_string_buffer(512)
         status_holder = []
-        worker = threading.Thread(target=lambda: status_holder.append(
-            self.lib.quenderin_speech_transcribe(
-                self.engine, C.byref(self.request(model_path=str(self.base / "slow-cancel.gguf").encode())), C.byref(res), err, len(err)
+        worker = threading.Thread(
+            target=lambda: status_holder.append(
+                self.lib.quenderin_speech_transcribe(
+                    self.engine,
+                    C.byref(self.request(model_path=str(self.base / "slow-cancel.gguf").encode())),
+                    C.byref(res),
+                    err,
+                    len(err),
+                )
             )
-        ))
+        )
         worker.start()
         other = self.lib.quenderin_speech_create()
         import time
+
         time.sleep(0.02)
         self.assertEqual(self.lib.quenderin_speech_cancel(self.engine), 0)
         worker.join(2)

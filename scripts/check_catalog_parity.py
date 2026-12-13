@@ -16,6 +16,7 @@ Labels and recommendation thresholds are covered by each platform's own tests.
 
 Usage:  python3 scripts/check_catalog_parity.py     # exit 0 = in sync, 1 = drift
 """
+
 from __future__ import annotations
 
 import json
@@ -33,7 +34,16 @@ CANONICAL = ROOT / "shared" / "model-catalog.json"
 SOURCES = {
     "desktop": ROOT / "src" / "constants.ts",
     "iOS": ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "ModelCatalog.swift",
-    "Android": ROOT / "android" / "quenderin-core" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "core" / "ModelCatalog.kt",
+    "Android": ROOT
+    / "android"
+    / "quenderin-core"
+    / "src"
+    / "main"
+    / "kotlin"
+    / "ai"
+    / "quenderin"
+    / "core"
+    / "ModelCatalog.kt",
 }
 
 # Slice each file to the model-catalog block so the Quantization/HardwareTiers blocks
@@ -43,6 +53,7 @@ MARKERS = {
     "iOS": "let models",
     "Android": "val models",
 }
+
 
 class CatalogEntry(NamedTuple):
     params: float
@@ -64,7 +75,7 @@ def parse_named(text: str) -> Catalog:
     starts = [m.start() for m in re.finditer(r"""id:\s*['"][\w.-]+['"]""", text)]
     starts.append(len(text))
     for i in range(len(starts) - 1):
-        block = text[starts[i]:starts[i + 1]]
+        block = text[starts[i] : starts[i + 1]]
         idm = re.search(r"""id:\s*['"]([\w.-]+)['"]""", block)
         pm = re.search(r"""paramsBillions:\s*([\d.]+)""", block)
         # Hyphen is legal in quant ids ("UD-IQ3_XXS" — Unsloth dynamic quants).
@@ -81,8 +92,12 @@ def parse_named(text: str) -> Catalog:
         if not (rm and fm and um):
             raise ValueError(f"Incomplete artifact metadata for {idm.group(1)}")
         catalog[idm.group(1)] = CatalogEntry(
-            float(pm.group(1)), qm.group(1), sm.group(1).lower() if sm else None,
-            float(rm.group(1)), fm.group(1), um.group(1),
+            float(pm.group(1)),
+            qm.group(1),
+            sm.group(1).lower() if sm else None,
+            float(rm.group(1)),
+            fm.group(1),
+            um.group(1),
             int(bm.group(1).replace("_", "")) if bm else None,
         )
     return catalog
@@ -97,8 +112,12 @@ def parse_kotlin(text: str) -> Catalog:
     ):
         # Normalize hex case so an uppercase Kotlin literal still matches the (lowercase) manifest.
         catalog[m.group(1)] = CatalogEntry(
-            float(m.group(4)), m.group(5), m.group(7).lower() if m.group(7) else None,
-            float(m.group(3)), m.group(2), m.group(6),
+            float(m.group(4)),
+            m.group(5),
+            m.group(7).lower() if m.group(7) else None,
+            float(m.group(3)),
+            m.group(2),
+            m.group(6),
             int(m.group(8).replace("_", "")) if m.group(8) else None,
         )
     return catalog
@@ -125,9 +144,15 @@ def load_canonical() -> Catalog:
     data = json.loads(CANONICAL.read_text(encoding="utf-8"))
     catalog = {
         m["id"]: CatalogEntry(
-            float(m["paramsBillions"]), m["quantization"], (m.get("sha256") or "").lower() or None,
-            float(m["ramGb"]), m["filename"], m["url"], m.get("downloadBytes"),
-        ) for m in data.get("models", [])
+            float(m["paramsBillions"]),
+            m["quantization"],
+            (m.get("sha256") or "").lower() or None,
+            float(m["ramGb"]),
+            m["filename"],
+            m["url"],
+            m.get("downloadBytes"),
+        )
+        for m in data.get("models", [])
     }
     if not catalog:
         sys.exit(f"FATAL: {CANONICAL} has no models")
@@ -153,10 +178,18 @@ def check_sha256_pinned(canonical: Catalog) -> bool:
 
 def check_bonsai_artifacts(canonical: Catalog) -> bool:
     """Experimental Bonsai artifacts must keep an immutable revision and exact disk budget."""
-    invalid = sorted(mid for mid, entry in canonical.items() if "bonsai" in mid.lower() and (
-        not re.search(r"/resolve/[0-9a-f]{40}/" + re.escape(entry.filename) + r"(?:\?|$)", entry.url)
-        or not isinstance(entry.download_bytes, int) or entry.download_bytes <= 0
-    ))
+    invalid = sorted(
+        mid
+        for mid, entry in canonical.items()
+        if "bonsai" in mid.lower()
+        and (
+            not re.search(
+                r"/resolve/[0-9a-f]{40}/" + re.escape(entry.filename) + r"(?:\?|$)", entry.url
+            )
+            or not isinstance(entry.download_bytes, int)
+            or entry.download_bytes <= 0
+        )
+    )
     if invalid:
         print(f"  FAIL Bonsai artifact revision/byte count: {', '.join(invalid)}")
         return False
@@ -166,40 +199,76 @@ def check_bonsai_artifacts(canonical: Catalog) -> bool:
 
 EXPERIMENTAL_TEXT_ARTIFACTS = {
     "minicpm-v47-1b": (
-        "openbmb/MiniCPM-V-4.7-1B-gguf", "9684c734cfb2e6aaccb0bb52ba58afa9aae92d90",
-        "MiniCPM-V-4_7-1B-Q4_K_M.gguf", 672003680, 2.0, "Q4_K_M",
+        "openbmb/MiniCPM-V-4.7-1B-gguf",
+        "9684c734cfb2e6aaccb0bb52ba58afa9aae92d90",
+        "MiniCPM-V-4_7-1B-Q4_K_M.gguf",
+        672003680,
+        2.0,
+        "Q4_K_M",
     ),
     "minicpm-v47-35b-a3b": (
-        "openbmb/MiniCPM-V-4.7-35B-A3B-gguf", "77ec40de8445999bf3076aeff9ff45d40a2713cc",
-        "MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf", 21166255008, 25.0, "Q4_K_M",
+        "openbmb/MiniCPM-V-4.7-35B-A3B-gguf",
+        "77ec40de8445999bf3076aeff9ff45d40a2713cc",
+        "MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf",
+        21166255008,
+        25.0,
+        "Q4_K_M",
     ),
     "lfm25-24b-a2b": (
-        "LiquidAI/LFM2.5-24B-A2B-GGUF", "0912d33141f77e10705345a6732bfd83f0252fdc",
-        "LFM2.5-24B-A2B-Q4_K_M.gguf", 14526258464, 18.0, "Q4_K_M",
+        "LiquidAI/LFM2.5-24B-A2B-GGUF",
+        "0912d33141f77e10705345a6732bfd83f0252fdc",
+        "LFM2.5-24B-A2B-Q4_K_M.gguf",
+        14526258464,
+        18.0,
+        "Q4_K_M",
     ),
     "jais3-0.9b": (
-        "IFM/Jais-3-0.9B-GGUF", "ac7c7be976446226ca3da9c9986a678c879b2dce",
-        "Jais-3-0.9B-Q4_K_M.gguf", 666192384, 2.0, "Q4_K_M",
+        "IFM/Jais-3-0.9B-GGUF",
+        "ac7c7be976446226ca3da9c9986a678c879b2dce",
+        "Jais-3-0.9B-Q4_K_M.gguf",
+        666192384,
+        2.0,
+        "Q4_K_M",
     ),
     "jais3-3.7b": (
-        "IFM/Jais-3-3.7B-GGUF", "653cc7bb723a5bb13dfa5a407b1fa035f3d0498b",
-        "Jais-3-3.7B-Q4_K_M.gguf", 3156606176, 6.0, "Q4_K_M",
+        "IFM/Jais-3-3.7B-GGUF",
+        "653cc7bb723a5bb13dfa5a407b1fa035f3d0498b",
+        "Jais-3-3.7B-Q4_K_M.gguf",
+        3156606176,
+        6.0,
+        "Q4_K_M",
     ),
     "jais3-7b": (
-        "IFM/Jais-3-7B-GGUF", "ed44d6f2e90f74c341c0291a07e06ae643d82190",
-        "Jais-3-7B-Q4_K_M.gguf", 5592226016, 9.0, "Q4_K_M",
+        "IFM/Jais-3-7B-GGUF",
+        "ed44d6f2e90f74c341c0291a07e06ae643d82190",
+        "Jais-3-7B-Q4_K_M.gguf",
+        5592226016,
+        9.0,
+        "Q4_K_M",
     ),
     "jais3-32b": (
-        "IFM/Jais-3-32B-GGUF", "7f88bd89cbf83ccce89d07776ad11f7bd62cc83b",
-        "Jais-3-32B-Q4_K_M.gguf", 21075786688, 28.0, "Q4_K_M",
+        "IFM/Jais-3-32B-GGUF",
+        "7f88bd89cbf83ccce89d07776ad11f7bd62cc83b",
+        "Jais-3-32B-Q4_K_M.gguf",
+        21075786688,
+        28.0,
+        "Q4_K_M",
     ),
     "jais3-mova-36b-a4b": (
-        "IFM/Jais-3-MoVA-36B-A4B-GGUF", "8b2c5ab2feffeeca416c99ec972e543db6a97dbe",
-        "Jais-3-MoVA-36B-A4B-Q4_K_M.gguf", 22368019936, 30.0, "Q4_K_M",
+        "IFM/Jais-3-MoVA-36B-A4B-GGUF",
+        "8b2c5ab2feffeeca416c99ec972e543db6a97dbe",
+        "Jais-3-MoVA-36B-A4B-Q4_K_M.gguf",
+        22368019936,
+        30.0,
+        "Q4_K_M",
     ),
     "nemotron35-bolt-74b-a9b": (
-        "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF", "e0fecb69cb3e5e4c5e8a056fa2aec98c78e91246",
-        "NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB.gguf", 22018326528, 28.0, "IQ2_XXS-mixed",
+        "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF",
+        "e0fecb69cb3e5e4c5e8a056fa2aec98c78e91246",
+        "NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB.gguf",
+        22018326528,
+        28.0,
+        "IQ2_XXS-mixed",
     ),
 }
 
@@ -211,12 +280,24 @@ def check_experimental_text_artifacts(canonical: Catalog) -> bool:
     catalogs together must not turn a projector/partial file into a complete model.
     """
     invalid = []
-    for mid, (repository, revision, filename, download_bytes, ram_floor, quantization) in EXPERIMENTAL_TEXT_ARTIFACTS.items():
+    for mid, (
+        repository,
+        revision,
+        filename,
+        download_bytes,
+        ram_floor,
+        quantization,
+    ) in EXPERIMENTAL_TEXT_ARTIFACTS.items():
         entry = canonical.get(mid)
         expected_url = f"https://huggingface.co/{repository}/resolve/{revision}/{filename}"
-        if (entry is None or entry.filename != filename or entry.download_bytes != download_bytes
-                or entry.url not in (expected_url, expected_url + "?download=true")
-                or entry.quantization != quantization or entry.ram_gb < ram_floor):
+        if (
+            entry is None
+            or entry.filename != filename
+            or entry.download_bytes != download_bytes
+            or entry.url not in (expected_url, expected_url + "?download=true")
+            or entry.quantization != quantization
+            or entry.ram_gb < ram_floor
+        ):
             invalid.append(mid)
     if invalid:
         print(f"  FAIL experimental text artifact identity/bytes/RAM: {', '.join(invalid)}")
@@ -248,6 +329,7 @@ def compare(name: str, catalog: Catalog, reference: Catalog) -> bool:
 
 def check_beam_artifacts() -> bool:
     import generate_beam_artifacts
+
     canonical = json.loads(CANONICAL.read_text())["models"]
     match = next(m for m in canonical if m["id"] == "beam-1.0-501b-a23b-ud-iq2-xxs")
     assert match["artifacts"] == generate_beam_artifacts.parts()
@@ -261,17 +343,24 @@ def check_beam_artifacts() -> bool:
 def check_muse_artifacts() -> bool:
     """Check every shard and its actual reference, not just the first-file identity."""
     import generate_muse_artifacts
+
     expected = json.loads((ROOT / "shared/muse-spark-artifacts.json").read_text())
     canonical = json.loads(CANONICAL.read_text())["models"]
     matches = [m for m in canonical if m["id"] == expected["modelId"]]
     try:
         assert len(matches) == 1 and matches[0].get("artifacts") == expected["artifacts"]
         for name, path in SOURCES.items():
-            text = path.read_text().split('"muse-spark-open-q2-k"' if name != "desktop" else "'muse-spark-open-q2-k'", 1)[1]
+            text = path.read_text().split(
+                '"muse-spark-open-q2-k"' if name != "desktop" else "'muse-spark-open-q2-k'", 1
+            )[1]
             text = text.split("\n    {", 1)[0] if name == "desktop" else text.split("\n", 1)[0]
-            assert ("artifacts: MUSE_SPARK_ARTIFACTS" if name == "desktop" else
-                    "artifacts: MuseModelArtifacts.parts" if name == "iOS" else
-                    "artifacts = MuseModelArtifacts.parts") in text
+            assert (
+                "artifacts: MUSE_SPARK_ARTIFACTS"
+                if name == "desktop"
+                else "artifacts: MuseModelArtifacts.parts"
+                if name == "iOS"
+                else "artifacts = MuseModelArtifacts.parts"
+            ) in text
         for path, content in generate_muse_artifacts.outputs().items():
             assert path.read_text() == content
     except (AssertionError, IndexError, OSError) as error:
@@ -284,8 +373,13 @@ def check_muse_artifacts() -> bool:
 def main() -> int:
     canonical = load_canonical()
     print(f"Catalog parity — canonical: shared/model-catalog.json ({len(canonical)} models)\n")
-    ok = (check_sha256_pinned(canonical) and check_bonsai_artifacts(canonical)
-          and check_experimental_text_artifacts(canonical) and check_muse_artifacts() and check_beam_artifacts())
+    ok = (
+        check_sha256_pinned(canonical)
+        and check_bonsai_artifacts(canonical)
+        and check_experimental_text_artifacts(canonical)
+        and check_muse_artifacts()
+        and check_beam_artifacts()
+    )
     for name, path in SOURCES.items():
         ok = compare(name, load(name, path), canonical) and ok
 
@@ -293,7 +387,9 @@ def main() -> int:
     if ok:
         print("ALL PLATFORMS MATCH THE CANONICAL MANIFEST")
         return 0
-    print("CATALOG DRIFT — run `python3 scripts/export_catalog.py` if desktop changed, and/or sync the sources.")
+    print(
+        "CATALOG DRIFT — run `python3 scripts/export_catalog.py` if desktop changed, and/or sync the sources."
+    )
     return 1
 
 

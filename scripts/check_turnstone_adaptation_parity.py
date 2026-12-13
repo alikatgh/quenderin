@@ -5,6 +5,7 @@ Each suite tags assertions with adapt:<id>. This script checks that the three
 suites name the same ids, and that the shared sentences live in each
 implementation.
 """
+
 from __future__ import annotations
 
 import re
@@ -14,8 +15,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SUITES = {
     "Desktop": ROOT / "tests" / "turnstone-adaptations.test.ts",
-    "Apple": ROOT / "apple" / "QuenderinKit" / "Tests" / "QuenderinKitTests" / "TurnstoneAdaptationTests.swift",
-    "Android": ROOT / "android" / "quenderin-core" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "core" / "TurnstoneAdaptation.kt",
+    "Apple": ROOT
+    / "apple"
+    / "QuenderinKit"
+    / "Tests"
+    / "QuenderinKitTests"
+    / "TurnstoneAdaptationTests.swift",
+    "Android": ROOT
+    / "android"
+    / "quenderin-core"
+    / "src"
+    / "main"
+    / "kotlin"
+    / "ai"
+    / "quenderin"
+    / "core"
+    / "TurnstoneAdaptation.kt",
 }
 IMPLEMENTATIONS = [
     ROOT / "src" / "services" / "modelSelectionHold.ts",
@@ -24,9 +39,36 @@ IMPLEMENTATIONS = [
     ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "ModelSelectionHold.swift",
     ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "NamedGuidance.swift",
     ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "ConversationWriter.swift",
-    ROOT / "android" / "quenderin-core" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "core" / "ModelSelectionHold.kt",
-    ROOT / "android" / "quenderin-core" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "core" / "NamedGuidance.kt",
-    ROOT / "android" / "quenderin-core" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "core" / "ConversationWriter.kt",
+    ROOT
+    / "android"
+    / "quenderin-core"
+    / "src"
+    / "main"
+    / "kotlin"
+    / "ai"
+    / "quenderin"
+    / "core"
+    / "ModelSelectionHold.kt",
+    ROOT
+    / "android"
+    / "quenderin-core"
+    / "src"
+    / "main"
+    / "kotlin"
+    / "ai"
+    / "quenderin"
+    / "core"
+    / "NamedGuidance.kt",
+    ROOT
+    / "android"
+    / "quenderin-core"
+    / "src"
+    / "main"
+    / "kotlin"
+    / "ai"
+    / "quenderin"
+    / "core"
+    / "ConversationWriter.kt",
 ]
 PHRASES = [
     "This choice stays selected and was not replaced.",

@@ -9,31 +9,46 @@
  * any other params + the hash. Kept DOM-free so it's unit-testable. `authToken()` uses it to strip the
  * token from the address bar (see below).
  */
-export function extractAndStripToken(search: string, pathname: string, hash: string): { token: string; cleanUrl: string } {
-    const params = new URLSearchParams(search);
-    const token = params.get('token') ?? '';
-    params.delete('token');
-    const qs = params.toString();
-    return { token, cleanUrl: pathname + (qs ? `?${qs}` : '') + hash };
+export function extractAndStripToken(
+  search: string,
+  pathname: string,
+  hash: string
+): { token: string; cleanUrl: string } {
+  const params = new URLSearchParams(search);
+  const token = params.get('token') ?? '';
+  params.delete('token');
+  const qs = params.toString();
+  return { token, cleanUrl: pathname + (qs ? `?${qs}` : '') + hash };
 }
 
 // Captured ONCE at first use. `null` = not read yet; `''` = read, none present.
 let cachedToken: string | null = null;
 
 export function authToken(): string {
-    if (cachedToken !== null) return cachedToken;
-    // Electron: the preload delivers it out-of-band (never in the URL) — nothing to strip.
-    const fromPreload = (window as { quenderinAuth?: { token?: string } }).quenderinAuth?.token;
-    if (fromPreload) { cachedToken = fromPreload; return cachedToken; }
-    // CLI/browser: it arrives in `?token=`. Read it once, then Q-525: strip it from the URL with
-    // replaceState (no navigation/reload) so it doesn't linger in the address bar, browser history, or
-    // a bookmark — a shoulder-surf + history-exfil vector. We keep the value cached for the session.
-    const { token, cleanUrl } = extractAndStripToken(window.location.search, window.location.pathname, window.location.hash);
-    if (token) {
-        try { window.history.replaceState(null, '', cleanUrl); } catch { /* non-browser / restricted */ }
-    }
-    cachedToken = token;
+  if (cachedToken !== null) return cachedToken;
+  // Electron: the preload delivers it out-of-band (never in the URL) — nothing to strip.
+  const fromPreload = (window as { quenderinAuth?: { token?: string } }).quenderinAuth?.token;
+  if (fromPreload) {
+    cachedToken = fromPreload;
     return cachedToken;
+  }
+  // CLI/browser: it arrives in `?token=`. Read it once, then Q-525: strip it from the URL with
+  // replaceState (no navigation/reload) so it doesn't linger in the address bar, browser history, or
+  // a bookmark — a shoulder-surf + history-exfil vector. We keep the value cached for the session.
+  const { token, cleanUrl } = extractAndStripToken(
+    window.location.search,
+    window.location.pathname,
+    window.location.hash
+  );
+  if (token) {
+    try {
+      window.history.replaceState(null, '', cleanUrl);
+    } catch {
+      /* non-browser / restricted */
+    }
+  }
+  cachedToken = token;
+  return cachedToken;
 }
 
 /**
@@ -44,7 +59,7 @@ export function authToken(): string {
  * the URL after first read — so a plain page refresh (no cached token, no `?token=` left) lands here.
  */
 export function hasAuthToken(): boolean {
-    return authToken() !== '';
+  return authToken() !== '';
 }
 
 /**
@@ -55,8 +70,8 @@ export function hasAuthToken(): boolean {
  * was stale and 401'd every Settings/Sidebar/Metrics panel.)
  */
 export function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
-    const headers = new Headers(init.headers);
-    const token = authToken();
-    if (token) headers.set('X-Auth-Token', token);
-    return fetch(input, { ...init, headers });
+  const headers = new Headers(init.headers);
+  const token = authToken();
+  if (token) headers.set('X-Auth-Token', token);
+  return fetch(input, { ...init, headers });
 }

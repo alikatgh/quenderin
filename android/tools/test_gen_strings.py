@@ -1,4 +1,5 @@
 """Host-only fixtures for preserving resources during translation regeneration."""
+
 import io
 from pathlib import Path
 import runpy
@@ -32,11 +33,13 @@ class GeneratorPreservationTests(unittest.TestCase):
             return io.StringIO(self.files[path])
         self.assertEqual(mode, "w")
         files = self.files
+
         class Writer(io.StringIO):
             def close(self):
                 if not self.closed:
                     files[path] = self.getvalue()
                 super().close()
+
         return Writer()
 
     def generate(self, pairs):
@@ -52,7 +55,9 @@ class GeneratorPreservationTests(unittest.TestCase):
             '    <plurals name="unmanaged_plural">\n        <item quantity="other">Keep %1$d items.</item>\n    </plurals>',
         ):
             self.assertIn(block, result)
-        strings = {node.attrib["name"]: node.text for node in ET.fromstring(result).findall("string")}
+        strings = {
+            node.attrib["name"]: node.text for node in ET.fromstring(result).findall("string")
+        }
         self.assertEqual(strings["managed"], "Selected host & approval.")
         self.assertNotIn("Old copy.", result)
 
@@ -67,14 +72,17 @@ class GeneratorPreservationTests(unittest.TestCase):
         for manage_empty in (False, True):
             with self.subTest(manage_empty=manage_empty):
                 self.files[self.path] = FIXTURE.replace(
-                    '    <string name="managed">', empty + '    <string name="managed">')
+                    '    <string name="managed">', empty + '    <string name="managed">'
+                )
                 pairs = [("managed", "Updated.")]
                 if manage_empty:
                     pairs.append(("empty", "Filled."))
                 result = self.generate(pairs)
                 resources = ET.fromstring(result)
-                self.assertEqual([node.attrib["name"] for node in resources],
-                                 ["unmanaged", "empty", "managed", "unmanaged_plural"])
+                self.assertEqual(
+                    [node.attrib["name"] for node in resources],
+                    ["unmanaged", "empty", "managed", "unmanaged_plural"],
+                )
                 strings = {node.attrib["name"]: node.text for node in resources.findall("string")}
                 self.assertEqual(strings["managed"], "Updated.")
                 self.assertEqual(strings["empty"], "Filled." if manage_empty else None)
@@ -83,7 +91,9 @@ class GeneratorPreservationTests(unittest.TestCase):
                 self.assertEqual(result, self.generate(pairs))
 
     def test_duplicate_managed_row_fails_before_overwriting(self):
-        original = FIXTURE.replace("</resources>", '<string name="managed">Duplicate.</string>\n</resources>')
+        original = FIXTURE.replace(
+            "</resources>", '<string name="managed">Duplicate.</string>\n</resources>'
+        )
         self.files[self.path] = original
         with self.assertRaisesRegex(SystemExit, "duplicate managed resource managed"):
             self.generate([("managed", "Updated.")])

@@ -10,6 +10,7 @@ Preserves <strong>/<em>/<a> markup, keeps "Quenderin" + technical tokens, return
 object with the same keys. Stdlib only — no pip install. Have a native speaker skim the CJK / Indic
 / Arabic output before a major launch; machine translation of marketing copy is good, not perfect.
 """
+
 import json
 import os
 import sys
@@ -23,9 +24,17 @@ I18N = ROOT / "website" / "i18n"
 EN = I18N / "en.json"
 
 LANGS = {
-    "zh": "Simplified Chinese", "hi": "Hindi", "es": "Spanish", "fr": "French",
-    "ar": "Modern Standard Arabic", "bn": "Bengali", "pt": "Brazilian-neutral Portuguese",
-    "ru": "Russian", "id": "Indonesian", "ja": "Japanese", "ko": "Korean",
+    "zh": "Simplified Chinese",
+    "hi": "Hindi",
+    "es": "Spanish",
+    "fr": "French",
+    "ar": "Modern Standard Arabic",
+    "bn": "Bengali",
+    "pt": "Brazilian-neutral Portuguese",
+    "ru": "Russian",
+    "id": "Indonesian",
+    "ja": "Japanese",
+    "ko": "Korean",
 }
 API_URL = "https://api.deepseek.com/chat/completions"
 MODEL = "deepseek-chat"
@@ -59,17 +68,23 @@ def load_dotenv():
 
 
 def call_deepseek(name, payload):
-    body = json.dumps({
-        "model": MODEL,
-        "messages": [{"role": "user", "content": PROMPT.format(name=name, payload=payload)}],
-        "temperature": 1.0,
-        "response_format": {"type": "json_object"},
-        "stream": False,
-    }).encode("utf-8")
-    req = urllib.request.Request(API_URL, data=body, headers={
-        "Authorization": "Bearer " + os.environ["DEEPSEEK_API_KEY"],
-        "Content-Type": "application/json",
-    })
+    body = json.dumps(
+        {
+            "model": MODEL,
+            "messages": [{"role": "user", "content": PROMPT.format(name=name, payload=payload)}],
+            "temperature": 1.0,
+            "response_format": {"type": "json_object"},
+            "stream": False,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        API_URL,
+        data=body,
+        headers={
+            "Authorization": "Bearer " + os.environ["DEEPSEEK_API_KEY"],
+            "Content-Type": "application/json",
+        },
+    )
     with urllib.request.urlopen(req, timeout=180) as r:
         return json.loads(r.read())["choices"][0]["message"]["content"]
 
@@ -85,7 +100,13 @@ def translate_batch(name, items):
             if missing:
                 raise ValueError("missing keys in response: " + ", ".join(missing[:3]))
             return {k: obj[k] for k in items}
-        except (urllib.error.HTTPError, urllib.error.URLError, ValueError, KeyError, json.JSONDecodeError) as e:
+        except (
+            urllib.error.HTTPError,
+            urllib.error.URLError,
+            ValueError,
+            KeyError,
+            json.JSONDecodeError,
+        ) as e:
             print("    retry (%d/3): %s" % (attempt + 1, e))
             time.sleep(2)
     return None
@@ -94,7 +115,9 @@ def translate_batch(name, items):
 def main():
     load_dotenv()
     if not os.environ.get("DEEPSEEK_API_KEY"):
-        sys.exit("Set DEEPSEEK_API_KEY in .env (root) or the environment — get one at https://platform.deepseek.com.")
+        sys.exit(
+            "Set DEEPSEEK_API_KEY in .env (root) or the environment — get one at https://platform.deepseek.com."
+        )
     force = "--force" in sys.argv
     en = json.loads(EN.read_text(encoding="utf-8"))
 
@@ -110,7 +133,7 @@ def main():
         keys = list(todo)
         ok = True
         for i in range(0, len(keys), BATCH):
-            chunk = {k: todo[k] for k in keys[i:i + BATCH]}
+            chunk = {k: todo[k] for k in keys[i : i + BATCH]}
             res = translate_batch(name, chunk)
             if res is None:
                 ok = False
@@ -119,7 +142,9 @@ def main():
         if ok:
             ordered = {k: cur[k] for k in en if k in cur}
             ordered.update({k: v for k, v in cur.items() if k not in en})
-            path.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            path.write_text(
+                json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
             print("ok   %s — wrote %d keys" % (code, len(ordered)))
         else:
             failures.append(code)

@@ -4,6 +4,7 @@ Builds the canonical C boundary, the JNI bridge and the synthetic runner for
 the host JVM, then runs the Kotlin facade against it. No vendor SDK, weights,
 device or network is used. The production Android build links no runner.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -67,21 +68,92 @@ def main() -> None:
     suffix = ".dylib" if sys.platform == "darwin" else ".so"
     library = work / f"libquenderin_max_jni{suffix}"
     jar = work / "max-binding.jar"
-    run([cc, "-std=c11", "-O1", "-g", "-fPIC", "-Wall", "-Wextra", "-Werror",
-         f"-I{NATIVE / 'include'}", "-c", str(NATIVE / "src/quenderin_max_model.c"), "-o", str(model)], env)
-    run([cc, "-std=c11", "-O1", "-g", "-fPIC", "-pthread", "-Wall", "-Wextra", "-Werror",
-         f"-I{NATIVE / 'include'}", f"-I{NATIVE / 'tests'}",
-         "-c", str(NATIVE / "tests/fake_model_runner.c"), "-o", str(fake)], env)
-    run([cxx, "-std=c++17", "-O1", "-g", "-fPIC", "-pthread", "-Wall", "-Wextra", "-Werror",
-         "-DQUENDERIN_MAX_TEST_RUNNER=1", *jni_includes,
-         f"-I{NATIVE / 'include'}", f"-I{NATIVE / 'tests'}", f"-I{ROOT / 'android/jni'}",
-         "-c", str(ROOT / "android/jni/max_jni.cpp"), "-o", str(bridge)], env)
+    run(
+        [
+            cc,
+            "-std=c11",
+            "-O1",
+            "-g",
+            "-fPIC",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            f"-I{NATIVE / 'include'}",
+            "-c",
+            str(NATIVE / "src/quenderin_max_model.c"),
+            "-o",
+            str(model),
+        ],
+        env,
+    )
+    run(
+        [
+            cc,
+            "-std=c11",
+            "-O1",
+            "-g",
+            "-fPIC",
+            "-pthread",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            f"-I{NATIVE / 'include'}",
+            f"-I{NATIVE / 'tests'}",
+            "-c",
+            str(NATIVE / "tests/fake_model_runner.c"),
+            "-o",
+            str(fake),
+        ],
+        env,
+    )
+    run(
+        [
+            cxx,
+            "-std=c++17",
+            "-O1",
+            "-g",
+            "-fPIC",
+            "-pthread",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-DQUENDERIN_MAX_TEST_RUNNER=1",
+            *jni_includes,
+            f"-I{NATIVE / 'include'}",
+            f"-I{NATIVE / 'tests'}",
+            f"-I{ROOT / 'android/jni'}",
+            "-c",
+            str(ROOT / "android/jni/max_jni.cpp"),
+            "-o",
+            str(bridge),
+        ],
+        env,
+    )
     run([cxx, "-shared", "-pthread", str(model), str(fake), str(bridge), "-o", str(library)], env)
     core = ROOT / "android/quenderin-core/src/main/kotlin/ai/quenderin/core"
     verify = ROOT / "android/quenderin-core/src/verify/MaxModelVerify.kt"
-    run([kotlinc, *sorted(str(path) for path in core.glob("*.kt")), str(verify),
-         "-include-runtime", "-d", str(jar)], env)
-    run([java, f"-Djava.library.path={work}", "-cp", str(jar), "MaxModelVerifyKt", str(work / "artifacts")], env)
+    run(
+        [
+            kotlinc,
+            *sorted(str(path) for path in core.glob("*.kt")),
+            str(verify),
+            "-include-runtime",
+            "-d",
+            str(jar),
+        ],
+        env,
+    )
+    run(
+        [
+            java,
+            f"-Djava.library.path={work}",
+            "-cp",
+            str(jar),
+            "MaxModelVerifyKt",
+            str(work / "artifacts"),
+        ],
+        env,
+    )
     print("MAX JNI/JVM binding fixture passed; no vendor runtime used")
 
 

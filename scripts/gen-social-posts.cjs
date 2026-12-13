@@ -114,5 +114,5 @@ fs.writeFileSync(path.join(outDir, 'calendar.md'), md);
 
 console.log(
   `Wrote ${posts.length} posts (${rotatedCount} rotated) → docs/social/calendar.{json,md}\n` +
-    `${iso(monday)} → ${iso(end)}, ${week - 1} weeks.`,
+    `${iso(monday)} → ${iso(end)}, ${week - 1} weeks.`
 );

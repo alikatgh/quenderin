@@ -4,14 +4,14 @@
 // See THIRD_PARTY_NOTICES.md.
 import { formatBinarySize, modelFile, type CatalogModel } from '@handy-computer/models';
 
-export type PickRole = "pick" | "accurate";
+export type PickRole = 'pick' | 'accurate';
 export const ROLE_KEYS: Record<PickRole, string> = {
-  pick: "Recommended",
-  accurate: "More accurate",
+  pick: 'Recommended',
+  accurate: 'More accurate',
 };
 
 export const GRADE_CEILINGS = { A: 5, B: 10, C: 20, D: 30 } as const;
 
 // Handy uses binary units but labels them MB and GB on its onboarding screen.
-export const formatModelSize = (bytes: number) => formatBinarySize(bytes).replace(/iB$/, "B");
+export const formatModelSize = (bytes: number) => formatBinarySize(bytes).replace(/iB$/, 'B');
 export const sizeOf = (model: CatalogModel) => formatModelSize(modelFile(model).size);

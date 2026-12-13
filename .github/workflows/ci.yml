@@ -44,6 +44,9 @@ jobs:
       - name: Run linter
         run: npm run lint
 
+      - name: Check JS/TS formatting (Oxfmt)
+        run: npm run format:check
+
       - name: Run recommendation guardrail
         run: npm run check:recommendation
 
@@ -800,6 +803,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - name: Check Python formatting (Ruff)
+        run: |
+          python3 -m pip install --quiet ruff==0.15.18
+          ruff format --check
       - name: Manifest is regenerated from the desktop catalog (no drift)
         run: |
           python3 scripts/export_catalog.py

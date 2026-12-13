@@ -21,13 +21,18 @@ class PerformanceEvidenceTests(unittest.TestCase):
         check = module("check_inference_performance")
         names = check.fixture_names(ROOT / "shared/inference-performance-fixtures.json")
         self.assertEqual(len(names), 24)
-        check.validate_results("\n".join(f"INFERENCE_PERFORMANCE_FIXTURE_PASS {name}" for name in names), names)
+        check.validate_results(
+            "\n".join(f"INFERENCE_PERFORMANCE_FIXTURE_PASS {name}" for name in names), names
+        )
 
     def test_missing_duplicate_unknown_and_split_markers_fail(self):
         check = module("check_inference_performance")
-        for output in ("", "INFERENCE_PERFORMANCE_FIXTURE_PASS a\n" * 2,
-                       "INFERENCE_PERFORMANCE_FIXTURE_PASS unknown\n",
-                       "INFERENCE_PERFORMANCE_FIXTURE_\nPASS a\n"):
+        for output in (
+            "",
+            "INFERENCE_PERFORMANCE_FIXTURE_PASS a\n" * 2,
+            "INFERENCE_PERFORMANCE_FIXTURE_PASS unknown\n",
+            "INFERENCE_PERFORMANCE_FIXTURE_\nPASS a\n",
+        ):
             with self.assertRaises(ValueError):
                 check.validate_results(output, ["a"])
 
@@ -42,7 +47,11 @@ class PerformanceEvidenceTests(unittest.TestCase):
             identity = generator.fingerprint(root)
             for relative, text in generator.outputs(identity).items():
                 (root / relative).write_text(text)
-            with patch.object(generator, "ROOT", root), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with (
+                patch.object(generator, "ROOT", root),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
                 self.assertEqual(generator.main(["--check"]), 0)
                 (root / "shared/prism-runtime.json").write_text("changed-runtime\n")
                 self.assertNotEqual(generator.fingerprint(root), identity)

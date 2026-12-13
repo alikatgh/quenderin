@@ -10,6 +10,7 @@ Validates:
 Exit 0 on success, 1 on drift. Runnable from repo root:
   python3 scripts/check_golden_chat_prompts.py
 """
+
 from __future__ import annotations
 
 import json

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify macOS Electron Hardened Runtime audio-input entitlements and signed bundles."""
+
 from __future__ import annotations
 
 import argparse
@@ -45,11 +46,15 @@ def verify_config(root: Path = ROOT) -> dict:
     if not re.search(r"^\s+hardenedRuntime:\s*true\s*$", mac_section, re.MULTILINE):
         raise ValueError("electron-builder.yaml mac.hardenedRuntime must be true")
     if not re.search(r"^\s+NSMicrophoneUsageDescription:\s*\S+", mac_section, re.MULTILINE):
-        raise ValueError("electron-builder.yaml mac.extendInfo.NSMicrophoneUsageDescription is required")
+        raise ValueError(
+            "electron-builder.yaml mac.extendInfo.NSMicrophoneUsageDescription is required"
+        )
     ent_match = re.search(r"^\s+entitlements:\s*(\S+)\s*$", mac_section, re.MULTILINE)
     inherit_match = re.search(r"^\s+entitlementsInherit:\s*(\S+)\s*$", mac_section, re.MULTILINE)
     if not ent_match or not inherit_match:
-        raise ValueError("electron-builder.yaml must configure both mac.entitlements and mac.entitlementsInherit")
+        raise ValueError(
+            "electron-builder.yaml must configure both mac.entitlements and mac.entitlementsInherit"
+        )
     ent_path = root / ent_match.group(1).strip("'\"")
     inherit_path = root / inherit_match.group(1).strip("'\"")
     for label, path in (("mac.entitlements", ent_path), ("mac.entitlementsInherit", inherit_path)):
@@ -67,7 +72,11 @@ def inspect_codesign(target: Path, runner=subprocess.run) -> tuple[bool, dict | 
     info = runner(["codesign", "-dv", str(target)], capture_output=True, text=True, check=False)
     combined = (info.stdout or "") + "\n" + (info.stderr or "")
     hardened = bool(re.search(r"flags=0x[0-9a-f]+\([^)]*\bruntime\b", combined, re.IGNORECASE))
-    ent = runner(["codesign", "-d", "--entitlements", ":-", "--xml", str(target)], capture_output=True, check=False)
+    ent = runner(
+        ["codesign", "-d", "--entitlements", ":-", "--xml", str(target)],
+        capture_output=True,
+        check=False,
+    )
     if ent.returncode != 0 or not ent.stdout:
         return hardened, None
     xml_start = ent.stdout.find(b"<?xml")
@@ -85,7 +94,9 @@ def verify_codesign_strict(app_path: Path, runner=subprocess.run) -> None:
     )
     if check.returncode != 0:
         detail = ((check.stderr or "") + "\n" + (check.stdout or "")).strip()
-        raise ValueError(f"codesign --verify --deep --strict failed for {app_path.name}: {detail or check.returncode}")
+        raise ValueError(
+            f"codesign --verify --deep --strict failed for {app_path.name}: {detail or check.returncode}"
+        )
 
 
 def verify_app(app_path: Path, *, require_signed: bool = False, runner=subprocess.run) -> dict:
@@ -99,9 +110,15 @@ def verify_app(app_path: Path, *, require_signed: bool = False, runner=subproces
         raise ValueError("Packaged Info.plist is missing NSMicrophoneUsageDescription")
 
     frameworks_dir = app_path / "Contents" / "Frameworks"
-    helpers = sorted(p for p in frameworks_dir.glob("*Helper*.app") if p.is_dir()) if frameworks_dir.is_dir() else []
+    helpers = (
+        sorted(p for p in frameworks_dir.glob("*Helper*.app") if p.is_dir())
+        if frameworks_dir.is_dir()
+        else []
+    )
     if not helpers:
-        raise ValueError(f"{app_path.name} is missing Electron Helper bundles in Contents/Frameworks")
+        raise ValueError(
+            f"{app_path.name} is missing Electron Helper bundles in Contents/Frameworks"
+        )
     if not any("Renderer" in helper.name for helper in helpers):
         raise ValueError(f"{app_path.name} is missing the Electron Renderer helper bundle")
 
@@ -116,9 +133,17 @@ def verify_app(app_path: Path, *, require_signed: bool = False, runner=subproces
             raise ValueError(f"{target.name} is not signed with Hardened Runtime")
         if hardened or require_signed:
             if entitlements is None:
-                raise ValueError(f"{target.name} is signed with Hardened Runtime but has no embedded entitlements")
+                raise ValueError(
+                    f"{target.name} is signed with Hardened Runtime but has no embedded entitlements"
+                )
             verify_entitlements_dict(entitlements, target.name)
-        checked.append({"bundle": target.name, "hardenedRuntime": hardened, "entitlementsVerified": bool(hardened and entitlements)})
+        checked.append(
+            {
+                "bundle": target.name,
+                "hardenedRuntime": hardened,
+                "entitlementsVerified": bool(hardened and entitlements),
+            }
+        )
     return {
         "app": app_path.name,
         "microphoneUsageDescription": True,
@@ -131,7 +156,11 @@ def verify_app(app_path: Path, *, require_signed: bool = False, runner=subproces
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path, help="Optional packaged macOS .app bundle to inspect")
-    parser.add_argument("--require-signed", action="store_true", help="Fail unless the app and helpers are signed with Hardened Runtime")
+    parser.add_argument(
+        "--require-signed",
+        action="store_true",
+        help="Fail unless the app and helpers are signed with Hardened Runtime",
+    )
     args = parser.parse_args()
     try:
         result = {"config": verify_config()}

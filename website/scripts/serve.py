@@ -8,6 +8,7 @@ calling getcwd. Run from anywhere:  python3 website/scripts/serve.py [port]
 
 Does NOT catch: anything about the rendered page — it's just a file server.
 """
+
 import functools
 import http.server
 import os

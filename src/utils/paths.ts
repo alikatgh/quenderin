@@ -8,7 +8,7 @@ import path from 'path';
  * treats `~` as a literal folder name. Expanding here makes both paths behave like the shell.
  */
 export function expandTilde(p: string): string {
-    if (p === '~') return os.homedir();
-    if (p.startsWith('~/') || p.startsWith('~\\')) return path.join(os.homedir(), p.slice(2));
-    return p;
+  if (p === '~') return os.homedir();
+  if (p.startsWith('~/') || p.startsWith('~\\')) return path.join(os.homedir(), p.slice(2));
+  return p;
 }

@@ -11,6 +11,7 @@ The two scripts partition the parity:<id> marker space — an id must belong to 
 
 Usage:  python3 scripts/check_router_parity.py     # exit 0 = in sync, 1 = drift
 """
+
 from __future__ import annotations
 
 import json
@@ -22,7 +23,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 CANONICAL = ROOT / "shared" / "router-parity-vectors.json"
 SUITES = {
-    "iOS": ROOT / "apple" / "QuenderinKit" / "Tests" / "QuenderinKitTests" / "RouterParityTests.swift",
+    "iOS": ROOT
+    / "apple"
+    / "QuenderinKit"
+    / "Tests"
+    / "QuenderinKitTests"
+    / "RouterParityTests.swift",
     "Android": ROOT / "android" / "quenderin-core" / "src" / "verify" / "CoreVerify.kt",
 }
 
@@ -80,7 +86,9 @@ def main() -> int:
             print(f"{platform}: all {len(canonical_set)} vectors covered ✓")
 
     if not ok:
-        print("\nRouter parity DRIFT — add the missing case (or fix the id) so both platforms cover every vector.")
+        print(
+            "\nRouter parity DRIFT — add the missing case (or fix the id) so both platforms cover every vector."
+        )
         return 1
     print("\nRouter parity suites are in sync across iOS + Android.")
     return 0
