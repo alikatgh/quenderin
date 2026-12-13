@@ -553,8 +553,24 @@ jobs:
           python3 -m unittest scripts.tests.test_beam_native_prompt scripts.tests.test_jni_exception_boundary scripts.tests.test_native_vision_clients scripts.tests.test_specialist_inference_lease scripts.tests.test_jni_utf8_boundary scripts.tests.test_granite_native
       - name: Verify Android Step 5 transport policy and conversation boundary (no models)
         run: |
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 2 --retry-all-errors https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.jar -o "$RUNNER_TEMP/okhttp-4.12.0.jar"
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 2 --retry-all-errors https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0.jar -o "$RUNNER_TEMP/okio-jvm-3.6.0.jar"
+          fetch_maven_jar() {
+            local rel_path="$1"
+            local out_path="$2"
+            local base
+            for base in \
+              "https://repo.maven.apache.org/maven2" \
+              "https://repo1.maven.org/maven2" \
+              "https://maven-central.storage-download.googleapis.com/maven2"; do
+              if curl --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors \
+                "$base/$rel_path" -o "$out_path"; then
+                return 0
+              fi
+            done
+            echo "Failed to fetch $rel_path from all Maven Central mirrors" >&2
+            return 1
+          }
+          fetch_maven_jar "com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.jar" "$RUNNER_TEMP/okhttp-4.12.0.jar"
+          fetch_maven_jar "com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0.jar" "$RUNNER_TEMP/okio-jvm-3.6.0.jar"
           echo "b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0  $RUNNER_TEMP/okhttp-4.12.0.jar" | sha256sum -c -
           echo "67543f0736fc422ae927ed0e504b98bc5e269fda0d3500579337cb713da28412  $RUNNER_TEMP/okio-jvm-3.6.0.jar" | sha256sum -c -
           step5_cp="$RUNNER_TEMP/okhttp-4.12.0.jar:$RUNNER_TEMP/okio-jvm-3.6.0.jar:$HOME/kotlin/kotlinc/lib/kotlinx-coroutines-core-jvm.jar"
@@ -594,8 +610,23 @@ jobs:
       - name: Verify native discovery snapshot and Android offline catalog
         run: |
           python3 scripts/generate_website_catalog.py --check
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 2 --retry-all-errors \
-            https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o /tmp/org-json.jar
+          fetch_maven_jar() {
+            local rel_path="$1"
+            local out_path="$2"
+            local base
+            for base in \
+              "https://repo.maven.apache.org/maven2" \
+              "https://repo1.maven.org/maven2" \
+              "https://maven-central.storage-download.googleapis.com/maven2"; do
+              if curl --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors \
+                "$base/$rel_path" -o "$out_path"; then
+                return 0
+              fi
+            done
+            echo "Failed to fetch $rel_path from all Maven Central mirrors" >&2
+            return 1
+          }
+          fetch_maven_jar "org/json/json/20240303/json-20240303.jar" /tmp/org-json.jar
           echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  /tmp/org-json.jar" | sha256sum -c -
           kotlinc android/quenderin-core/src/main/kotlin/ai/quenderin/core/*.kt \
             android/app/src/main/kotlin/ai/quenderin/app/ModelReleaseJSON.kt \

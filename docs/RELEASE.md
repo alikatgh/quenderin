@@ -4,6 +4,46 @@ The signing, build and console path for native app updates. Never add credential
 to this record or create new credential files. Use the established project wrapper
 or already-authorized signing configuration. A debug build is not a signed store release.
 
+## 12–13 December 2026 — Apple 0.6.5 (build 38), Android 0.6.5 (versionCode 10, ChatGPT-style chat UI), and CI hardening
+
+Source preparation, dependency hygiene, and hosted release candidates refreshed on
+`main` (no local model weights were downloaded, no simulator or physical device was
+run, and no signed store upload was pushed from this workspace):
+
+- **Apple `0.6.5` (PR `#305`, build floor `38`) with CryptoKit OS-only encryption.**
+  PR `#304` replaced the non-exempt custom crypto path with OS-provided Apple
+  CryptoKit (enabling France App Store distribution without an ANSSI declaration),
+  and PR `#305` bumped iOS and macOS to `MARKETING_VERSION = 0.6.5` with
+  `CURRENT_PROJECT_VERSION = 38`. App Store Connect submission remains gated on
+  running Xcode Cloud / reviewing in Chrome profile **Apple Developer**.
+- **Android `0.6.5` (`versionCode = 10`, `targetSdk = 36`) + ChatGPT-style chat UI.**
+  PR `#319` aligned `android/app/build.gradle.kts` (`versionName = "0.6.5"`,
+  `versionCode = 10`, `compileSdk = 36`, `targetSdk = 36`) and refreshed the Play
+  release notes and generated website docs. PR `#320` (`6fa863fd`) overhauled the
+  direct AI chat experience (`ChatScreen.kt`, `ResponseActions.kt`, `Markdown.kt`,
+  `MarkdownParsing.kt`) with full-width editorial assistant replies, selectable
+  prose, language-labeled copyable code blocks, a unified rounded-24dp multi-line
+  composer, a streamlined model pill + one-tap `New chat` top bar, starter cards,
+  and smart streaming scroll.
+- **Hosted unsigned Android beta candidate staged & verified.**
+  Workflow `android-beta-candidate.yml` (`run 48988668618`, draft tag
+  `android-beta-0.6.5-candidate-6fa863f`) built the post-PR `#320` unsigned release
+  bundle (`quenderin-android-0.6.5-10-6fa863f-unsigned.aab`, SHA-256
+  `95a67bced683322fc254534996f9ca474236f79a6a09d9da8de9cbd6d88498ef`). Live Google
+  Play Console check on 12 December (Chrome profile **Albert - Main - CMax**)
+  confirmed Closed testing - Alpha (`4700414835984777148`) currently serves
+  `0.6.4 (9)` (10 December 2026) with the 12+ opted-in tester threshold met (14-day
+  Production clock running) and zero active policy banners. Offline signing via
+  `tools/android-release/sign-with-prompts.zsh` against the active upload certificate
+  (`88:0A:CA:18:…`) and Play Console upload remain owner-gated steps.
+- **Website, CI, and formatting hygiene.**
+  Updated `quenderin.org` (Cloudflare Worker) and `quenderin.pages.dev` (Pages) to
+  serve the `0.6.5` docs. Updated `tools/github_dependency_snapshot.py` detector pin
+  to `1.5.1` to match `gradle/actions/setup-gradle@v6.4.1`, added Maven Central
+  mirror fallback (preserving exact SHA-256 verification) in `.github/workflows/ci.yml`,
+  tightened `.github/dependabot.yml` compatibility ignores, and added root
+  `.editorconfig` and `.prettierignore` rules.
+
 ## 29 November 2026 — signer pin matches the active Play upload certificate
 
 `tools/android-release/sign_aab.py` now pins the upload certificate Play activated

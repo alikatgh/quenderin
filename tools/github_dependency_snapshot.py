@@ -18,7 +18,7 @@ MAX_RESPONSE_BYTES = 64 * 1024
 NETWORK_TIMEOUT_SECONDS = 30
 DETECTOR = {
     "name": "GitHub Dependency Graph Gradle Plugin",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "url": "https://github.com/gradle/github-dependency-graph-gradle-plugin",
 }
 
