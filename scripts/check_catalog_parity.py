@@ -216,7 +216,7 @@ EXPERIMENTAL_TEXT_ARTIFACTS = {
     ),
     "lfm25-24b-a2b": (
         "LiquidAI/LFM2.5-24B-A2B-GGUF",
-        "0912d33141f77e10705345a6732bfd83f0252fdc",
+        "d790f111166905bfb36a81e12a403701ac23a1ca",
         "LFM2.5-24B-A2B-Q4_K_M.gguf",
         14526258464,
         18.0,
