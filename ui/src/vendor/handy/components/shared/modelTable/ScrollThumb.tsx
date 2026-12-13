@@ -2,7 +2,7 @@
 // Copyright (c) 2025 CJ Pais
 // Adapted from Handy src/components/shared/modelTable/ScrollThumb.tsx at 05efc5fc180197dc0fa9d568dd9812904b723b8b.
 // See THIRD_PARTY_NOTICES.md.
-import React, { useEffect, useLayoutEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 
 /** Matches the app's scrollbar in App.css. */
 const INSET = 3;
@@ -44,7 +44,7 @@ export const ScrollThumb: React.FC<{
   const show = () => {
     const thumb = thumbRef.current;
     if (!thumb) return;
-    thumb.dataset.active = "";
+    thumb.dataset.active = '';
     clearTimeout(linger.current);
     linger.current = window.setTimeout(() => {
       if (!drag.current) delete thumb.dataset.active;
@@ -60,11 +60,12 @@ export const ScrollThumb: React.FC<{
       place.current();
       show();
     };
-    list.addEventListener("scroll", onScroll, { passive: true });
-    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => place.current());
+    list.addEventListener('scroll', onScroll, { passive: true });
+    const resized =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => place.current());
     resized?.observe(list);
     return () => {
-      list.removeEventListener("scroll", onScroll);
+      list.removeEventListener('scroll', onScroll);
       resized?.disconnect();
       clearTimeout(linger.current);
     };
@@ -72,15 +73,12 @@ export const ScrollThumb: React.FC<{
 
   const release = () => {
     drag.current = null;
-    thumbRef.current?.removeAttribute("data-dragging");
+    thumbRef.current?.removeAttribute('data-dragging');
     show();
   };
 
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-y-0 end-0 w-[14px]"
-    >
+    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 end-0 w-[14px]">
       <div
         ref={thumbRef}
         onPointerDown={(e) => {
@@ -89,7 +87,7 @@ export const ScrollThumb: React.FC<{
           e.preventDefault();
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = { y: e.clientY, top: list.scrollTop };
-          e.currentTarget.dataset.dragging = "";
+          e.currentTarget.dataset.dragging = '';
           show();
         }}
         onPointerMove={(e) => {
@@ -97,11 +95,9 @@ export const ScrollThumb: React.FC<{
           const from = drag.current;
           if (!list || !from) return;
           // The thumb's travel stands for the list's.
-          const travel =
-            list.clientHeight - INSET * 2 - e.currentTarget.offsetHeight;
+          const travel = list.clientHeight - INSET * 2 - e.currentTarget.offsetHeight;
           const max = list.scrollHeight - list.clientHeight;
-          if (travel > 0)
-            list.scrollTop = from.top + ((e.clientY - from.y) * max) / travel;
+          if (travel > 0) list.scrollTop = from.top + ((e.clientY - from.y) * max) / travel;
         }}
         onPointerUp={release}
         onLostPointerCapture={release}

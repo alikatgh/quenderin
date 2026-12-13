@@ -6,6 +6,7 @@ fixture markers cover the exact same canonical cases once each; static source
 markers are not treated as execution evidence. Run --results on a completed
 native test log. It never prints fixture inputs, messages or log contents.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -40,8 +41,11 @@ def checked_json(data: bytes) -> dict:
         return result
 
     try:
-        value = json.loads(data.decode("utf-8", errors="strict"), object_pairs_hook=pairs,
-                           parse_constant=lambda _: (_ for _ in ()).throw(ContractError("Nonfinite JSON number.")))
+        value = json.loads(
+            data.decode("utf-8", errors="strict"),
+            object_pairs_hook=pairs,
+            parse_constant=lambda _: (_ for _ in ()).throw(ContractError("Nonfinite JSON number.")),
+        )
     except (UnicodeError, json.JSONDecodeError, RecursionError) as error:
         raise ContractError("Canonical fixture file is not valid bounded UTF-8 JSON.") from error
     if not isinstance(value, dict):
@@ -67,18 +71,34 @@ def fixture_ids(document: dict) -> list[str]:
                 raise ContractError("Invalid canonical fixture identifier.")
             ids.append(case_id)
             if group == "legacy":
-                if set(row) != {"id", "conversationID", "swiftSource", "kotlinSource", "expectedMessages"}:
+                if set(row) != {
+                    "id",
+                    "conversationID",
+                    "swiftSource",
+                    "kotlinSource",
+                    "expectedMessages",
+                }:
                     raise ContractError("Legacy fixture fields do not match the contract.")
-                if not all(isinstance(row[k], str) for k in ("conversationID", "swiftSource", "kotlinSource")):
+                if not all(
+                    isinstance(row[k], str)
+                    for k in ("conversationID", "swiftSource", "kotlinSource")
+                ):
                     raise ContractError("Legacy fixture source fields must be strings.")
                 expected = row["expectedMessages"]
                 if not isinstance(expected, list):
                     raise ContractError("Legacy fixture expected messages must be an array.")
                 for index, message in enumerate(expected):
-                    if not isinstance(message, dict) or not {"id", "role", "content"} <= set(message):
+                    if not isinstance(message, dict) or not {"id", "role", "content"} <= set(
+                        message
+                    ):
                         raise ContractError("Legacy expected message is incomplete.")
-                    if message["id"] != f"legacy-{index}" or message["role"] not in ("user", "assistant"):
-                        raise ContractError("Legacy message identity/role must remain local and ordered.")
+                    if message["id"] != f"legacy-{index}" or message["role"] not in (
+                        "user",
+                        "assistant",
+                    ):
+                        raise ContractError(
+                            "Legacy message identity/role must remain local and ordered."
+                        )
                     if not isinstance(message["content"], str):
                         raise ContractError("Legacy message content must remain a string.")
             else:
@@ -112,8 +132,12 @@ def validate_report(log: str, expected_ids: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fixtures", type=Path, default=ROOT / "shared/native-connections-fixtures.json")
-    parser.add_argument("--results", type=Path, help="Native test log with successful fixture markers")
+    parser.add_argument(
+        "--fixtures", type=Path, default=ROOT / "shared/native-connections-fixtures.json"
+    )
+    parser.add_argument(
+        "--results", type=Path, help="Native test log with successful fixture markers"
+    )
     args = parser.parse_args(argv)
     try:
         with args.fixtures.open("rb") as stream:
@@ -128,11 +152,16 @@ def main(argv: list[str] | None = None) -> int:
             count = validate_report(log, ids)
             print(f"Native connection fixture executions: {count}/{len(ids)} passed exactly once.")
         else:
-            print(f"Native connection fixture integrity: {len(ids)} cases across {len(GROUPS)} groups.")
+            print(
+                f"Native connection fixture integrity: {len(ids)} cases across {len(GROUPS)} groups."
+            )
         return 0
     except (ContractError, OSError, UnicodeError):
         # Do not echo paths, native logs, JSON decoder excerpts or user content.
-        print("Native connection contract check failed: malformed fixtures or incomplete/duplicate test evidence.", file=sys.stderr)
+        print(
+            "Native connection contract check failed: malformed fixtures or incomplete/duplicate test evidence.",
+            file=sys.stderr,
+        )
         return 1
 
 

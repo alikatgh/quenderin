@@ -12,31 +12,31 @@ import { randomBytes, timingSafeEqual } from 'crypto';
  * (unlike a cookie / served-HTML token), so it actually authenticates the one trusted client.
  */
 export function generateAuthToken(): string {
-    return randomBytes(32).toString('hex');
+  return randomBytes(32).toString('hex');
 }
 
 /** Constant-time string equality (avoids leaking the token via compare timing). */
 export function timingSafeEqualStr(a: string, b: string): boolean {
-    const ab = Buffer.from(a, 'utf8');
-    const bb = Buffer.from(b, 'utf8');
-    if (ab.length !== bb.length) return false;   // length is not secret; unequal length can't match
-    return timingSafeEqual(ab, bb);
+  const ab = Buffer.from(a, 'utf8');
+  const bb = Buffer.from(b, 'utf8');
+  if (ab.length !== bb.length) return false; // length is not secret; unequal length can't match
+  return timingSafeEqual(ab, bb);
 }
 
 /** Pull `?token=` out of a WS upgrade request URL (e.g. `/ws?token=abc`). Null when absent/malformed. */
 export function extractWsToken(requestUrl: string | undefined): string | null {
-    if (!requestUrl) return null;
-    try {
-        // requestUrl is path-relative ("/ws?token=…"); a base is required to parse it.
-        const url = new URL(requestUrl, 'http://localhost');
-        return url.searchParams.get('token');
-    } catch {
-        return null;
-    }
+  if (!requestUrl) return null;
+  try {
+    // requestUrl is path-relative ("/ws?token=…"); a base is required to parse it.
+    const url = new URL(requestUrl, 'http://localhost');
+    return url.searchParams.get('token');
+  } catch {
+    return null;
+  }
 }
 
 /** True iff `provided` matches the launch token. Empty/absent expected token fails closed. */
 export function isAuthorized(provided: string | null | undefined, expected: string): boolean {
-    if (!expected || !provided) return false;
-    return timingSafeEqualStr(provided, expected);
+  if (!expected || !provided) return false;
+  return timingSafeEqualStr(provided, expected);
 }

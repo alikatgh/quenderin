@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fetch/verify the exact Bonsai runtime without replacing an existing checkout."""
+
 from __future__ import annotations
 
 import argparse
@@ -19,18 +20,33 @@ from collections.abc import Callable
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = json.loads((ROOT / "shared/prism-runtime.json").read_text())
 STAMP = "quenderin-prism-runtime.json"
-IDENTITY_FIELDS = ("repository", "revision", "sourcePatchId", "sourcePatchSha256", "museSparkABI",
-                   "weeklyTextPatchId", "weeklyTextPatchSha256", "weeklyTextABI",
-                   "beamPatchId", "beamPatchSha256", "beamABI",
-                   "visionPatchId", "visionPatchSha256", "visionABI",
-                   "graniteConverterPatchId", "graniteConverterPatchSha256")
+IDENTITY_FIELDS = (
+    "repository",
+    "revision",
+    "sourcePatchId",
+    "sourcePatchSha256",
+    "museSparkABI",
+    "weeklyTextPatchId",
+    "weeklyTextPatchSha256",
+    "weeklyTextABI",
+    "beamPatchId",
+    "beamPatchSha256",
+    "beamABI",
+    "visionPatchId",
+    "visionPatchSha256",
+    "visionABI",
+    "graniteConverterPatchId",
+    "graniteConverterPatchSha256",
+)
 
 
 def git(source: Path, *args: str) -> str:
     try:
         return subprocess.check_output(
-            public_git_command(["-C", str(source), *args]), env=public_git_env(),
-            text=True, stderr=subprocess.DEVNULL,
+            public_git_command(["-C", str(source), *args]),
+            env=public_git_env(),
+            text=True,
+            stderr=subprocess.DEVNULL,
         ).rstrip("\n")
     except subprocess.CalledProcessError as error:
         raise subprocess.CalledProcessError(error.returncode, ["git", args[0]]) from None
@@ -42,7 +58,11 @@ def digest(data: bytes) -> str:
 
 def relative_path(value: str) -> Path:
     path = PurePosixPath(value)
-    if not value or path.is_absolute() or any(p in ("", ".", "..", ".git") for p in value.split("/")):
+    if (
+        not value
+        or path.is_absolute()
+        or any(p in ("", ".", "..", ".git") for p in value.split("/"))
+    ):
         raise ValueError("Unsafe runtime patch path")
     return Path(*path.parts)
 
@@ -69,7 +89,9 @@ def validate_patch_files(manifest: dict, allowed_roots: tuple[str, ...]) -> None
         seen.add(entry["path"])
         for key in ("beforeSha256", "afterSha256"):
             value = entry.get(key)
-            if not (key == "beforeSha256" and value is None) and not re.fullmatch(r"[0-9a-f]{64}", value or ""):
+            if not (key == "beforeSha256" and value is None) and not re.fullmatch(
+                r"[0-9a-f]{64}", value or ""
+            ):
                 raise ValueError("Runtime source patch file digest is invalid")
         if entry["beforeSha256"] is None:
             if not isinstance(entry.get("content"), str) or "replacements" in entry:
@@ -82,13 +104,17 @@ def load_source_patch(root: Path | None = None, lock: dict | None = None) -> dic
     root, lock = root or ROOT, lock or LOCK
     identity = lock["sourcePatch"]
     manifest = read_patch_manifest(root, identity)
-    if (manifest.get("version") != 1 or manifest.get("id") != identity["id"]
-            or manifest.get("baseRepository") != lock["repository"]
-            or manifest.get("baseRevision") != lock["revision"]
-            or manifest.get("upstreamRevision") != identity["upstreamRevision"]
-            or manifest.get("museSparkABI") != identity["museSparkABI"]
-            or type(manifest.get("museSparkABI")) is not int or manifest["museSparkABI"] != 1
-            or manifest.get("capabilitySymbol") != "quenderin_muse_spark_runtime_abi"):
+    if (
+        manifest.get("version") != 1
+        or manifest.get("id") != identity["id"]
+        or manifest.get("baseRepository") != lock["repository"]
+        or manifest.get("baseRevision") != lock["revision"]
+        or manifest.get("upstreamRevision") != identity["upstreamRevision"]
+        or manifest.get("museSparkABI") != identity["museSparkABI"]
+        or type(manifest.get("museSparkABI")) is not int
+        or manifest["museSparkABI"] != 1
+        or manifest.get("capabilitySymbol") != "quenderin_muse_spark_runtime_abi"
+    ):
         raise ValueError("Runtime source patch identity is invalid")
     validate_patch_files(manifest, ("include", "src", "tests"))
     return manifest
@@ -100,19 +126,26 @@ def load_weekly_text_patch(root: Path | None = None, lock: dict | None = None) -
     if identity is None:
         return None
     manifest = read_patch_manifest(root, identity)
-    if (manifest.get("version") != 1 or manifest.get("id") != identity["id"]
-            or manifest.get("baseRepository") != lock["repository"]
-            or manifest.get("baseRevision") != lock["revision"]
-            or manifest.get("parentSourcePatch") != {"id": lock["sourcePatch"]["id"],
-                                                    "sha256": lock["sourcePatch"]["sha256"]}
-            or manifest.get("upstreamRevisions") != identity["upstreamRevisions"]
-            or manifest.get("weeklyTextABI") != identity["weeklyTextABI"]
-            or type(manifest.get("weeklyTextABI")) is not int or manifest["weeklyTextABI"] != 1
-            or manifest.get("capabilitySymbol") != "quenderin_weekly_text_runtime_abi"):
+    if (
+        manifest.get("version") != 1
+        or manifest.get("id") != identity["id"]
+        or manifest.get("baseRepository") != lock["repository"]
+        or manifest.get("baseRevision") != lock["revision"]
+        or manifest.get("parentSourcePatch")
+        != {"id": lock["sourcePatch"]["id"], "sha256": lock["sourcePatch"]["sha256"]}
+        or manifest.get("upstreamRevisions") != identity["upstreamRevisions"]
+        or manifest.get("weeklyTextABI") != identity["weeklyTextABI"]
+        or type(manifest.get("weeklyTextABI")) is not int
+        or manifest["weeklyTextABI"] != 1
+        or manifest.get("capabilitySymbol") != "quenderin_weekly_text_runtime_abi"
+    ):
         raise ValueError("Weekly text runtime source patch identity is invalid")
     revisions = manifest["upstreamRevisions"]
-    if (not isinstance(revisions, dict) or set(revisions) != {"k2Horizon", "nemotron35"}
-            or not all(re.fullmatch(r"[0-9a-f]{40}", value or "") for value in revisions.values())):
+    if (
+        not isinstance(revisions, dict)
+        or set(revisions) != {"k2Horizon", "nemotron35"}
+        or not all(re.fullmatch(r"[0-9a-f]{40}", value or "") for value in revisions.values())
+    ):
         raise ValueError("Weekly text upstream revisions are invalid")
     validate_patch_files(manifest, ("include", "src", "tests", "ggml"))
     return manifest
@@ -125,18 +158,23 @@ def load_beam_patch(root: Path | None = None, lock: dict | None = None) -> dict 
         return None
     manifest = read_patch_manifest(root, identity)
     weekly = lock.get("weeklyTextPatch", {})
-    if (manifest.get("version") != 1 or manifest.get("id") != identity["id"]
-            or manifest.get("baseRepository") != lock["repository"]
-            or manifest.get("baseRevision") != lock["revision"]
-            or manifest.get("parentSourcePatch") != {"id": lock["sourcePatch"]["id"],
-                                                    "sha256": lock["sourcePatch"]["sha256"]}
-            or not weekly
-            or manifest.get("parentWeeklyTextPatch") != {"id": weekly.get("id"), "sha256": weekly.get("sha256")}
-            or manifest.get("upstreamRevision") != identity["upstreamRevision"]
-            or not re.fullmatch(r"[0-9a-f]{40}", manifest.get("upstreamRevision") or "")
-            or manifest.get("beamABI") != identity["beamABI"]
-            or type(manifest.get("beamABI")) is not int or manifest["beamABI"] != 1
-            or manifest.get("capabilitySymbol") != "quenderin_beam_runtime_abi"):
+    if (
+        manifest.get("version") != 1
+        or manifest.get("id") != identity["id"]
+        or manifest.get("baseRepository") != lock["repository"]
+        or manifest.get("baseRevision") != lock["revision"]
+        or manifest.get("parentSourcePatch")
+        != {"id": lock["sourcePatch"]["id"], "sha256": lock["sourcePatch"]["sha256"]}
+        or not weekly
+        or manifest.get("parentWeeklyTextPatch")
+        != {"id": weekly.get("id"), "sha256": weekly.get("sha256")}
+        or manifest.get("upstreamRevision") != identity["upstreamRevision"]
+        or not re.fullmatch(r"[0-9a-f]{40}", manifest.get("upstreamRevision") or "")
+        or manifest.get("beamABI") != identity["beamABI"]
+        or type(manifest.get("beamABI")) is not int
+        or manifest["beamABI"] != 1
+        or manifest.get("capabilitySymbol") != "quenderin_beam_runtime_abi"
+    ):
         raise ValueError("Beam runtime source patch identity is invalid")
     validate_patch_files(manifest, ("include", "src", "tests"))
     return manifest
@@ -148,24 +186,37 @@ def load_vision_patch(root: Path | None = None, lock: dict | None = None) -> dic
     if identity is None:
         return None
     manifest = read_patch_manifest(root, identity)
-    if (manifest.get("version") != 1 or manifest.get("id") != identity["id"]
-            or manifest.get("baseRepository") != lock["repository"]
-            or manifest.get("baseRevision") != lock["revision"]
-            or any(manifest.get(parent) != {"id": lock.get(key, {}).get("id"),
-                                           "sha256": lock.get(key, {}).get("sha256")}
-                   for parent, key in (("parentSourcePatch", "sourcePatch"),
-                                       ("parentWeeklyTextPatch", "weeklyTextPatch"),
-                                       ("parentBeamPatch", "beamPatch")))
-            or manifest.get("upstreamRevisions") != identity["upstreamRevisions"]
-            or type(manifest.get("visionABI")) is not int or manifest["visionABI"] != 1
-            or manifest["visionABI"] != identity["visionABI"]
-            or manifest.get("capabilitySymbol") != "quenderin_vision_mtmd_runtime_abi"):
+    if (
+        manifest.get("version") != 1
+        or manifest.get("id") != identity["id"]
+        or manifest.get("baseRepository") != lock["repository"]
+        or manifest.get("baseRevision") != lock["revision"]
+        or any(
+            manifest.get(parent)
+            != {"id": lock.get(key, {}).get("id"), "sha256": lock.get(key, {}).get("sha256")}
+            for parent, key in (
+                ("parentSourcePatch", "sourcePatch"),
+                ("parentWeeklyTextPatch", "weeklyTextPatch"),
+                ("parentBeamPatch", "beamPatch"),
+            )
+        )
+        or manifest.get("upstreamRevisions") != identity["upstreamRevisions"]
+        or type(manifest.get("visionABI")) is not int
+        or manifest["visionABI"] != 1
+        or manifest["visionABI"] != identity["visionABI"]
+        or manifest.get("capabilitySymbol") != "quenderin_vision_mtmd_runtime_abi"
+    ):
         raise ValueError("Vision runtime source patch identity is invalid")
     revisions = manifest["upstreamRevisions"]
-    if (not isinstance(revisions, dict) or set(revisions) != {"minicpm47", "supervl"}
-            or not all(re.fullmatch(r"[0-9a-f]{40}", value or "") for value in revisions.values())):
+    if (
+        not isinstance(revisions, dict)
+        or set(revisions) != {"minicpm47", "supervl"}
+        or not all(re.fullmatch(r"[0-9a-f]{40}", value or "") for value in revisions.values())
+    ):
         raise ValueError("Vision upstream revisions are invalid")
-    validate_patch_files(manifest, ("src", "tools", "conversion", "gguf-py", "build-xcframework.sh"))
+    validate_patch_files(
+        manifest, ("src", "tools", "conversion", "gguf-py", "build-xcframework.sh")
+    )
     return manifest
 
 
@@ -176,14 +227,20 @@ def load_granite_converter_patch(root: Path | None = None, lock: dict | None = N
         return None
     manifest = read_patch_manifest(root, identity)
     vision = lock.get("visionPatch", {})
-    if (manifest.get("version") != 1 or manifest.get("id") != identity["id"]
-            or manifest.get("baseRepository") != lock["repository"]
-            or manifest.get("baseRevision") != lock["revision"]
-            or not vision or manifest.get("parentVisionPatch") != {"id": vision["id"], "sha256": vision["sha256"]}
-            or manifest.get("upstreamRevisions") != identity["upstreamRevisions"]
-            or not isinstance(manifest.get("upstreamRevisions"), list)
-            or len(manifest["upstreamRevisions"]) != 3
-            or not all(re.fullmatch(r"[0-9a-f]{40}", value or "") for value in manifest["upstreamRevisions"])):
+    if (
+        manifest.get("version") != 1
+        or manifest.get("id") != identity["id"]
+        or manifest.get("baseRepository") != lock["repository"]
+        or manifest.get("baseRevision") != lock["revision"]
+        or not vision
+        or manifest.get("parentVisionPatch") != {"id": vision["id"], "sha256": vision["sha256"]}
+        or manifest.get("upstreamRevisions") != identity["upstreamRevisions"]
+        or not isinstance(manifest.get("upstreamRevisions"), list)
+        or len(manifest["upstreamRevisions"]) != 3
+        or not all(
+            re.fullmatch(r"[0-9a-f]{40}", value or "") for value in manifest["upstreamRevisions"]
+        )
+    ):
         raise ValueError("Granite converter source patch identity is invalid")
     validate_patch_files(manifest, ("conversion", "gguf-py"))
     return manifest
@@ -214,34 +271,51 @@ def final_patch_files(manifests: list[dict]) -> list[dict]:
             original = entries.get(entry["path"])
             if original and entry["beforeSha256"] != original["afterSha256"]:
                 raise ValueError("Stacked runtime patch preimages do not match")
-            entries[entry["path"]] = {**entry, "beforeSha256": (
-                original["beforeSha256"] if original else entry["beforeSha256"])}
+            entries[entry["path"]] = {
+                **entry,
+                "beforeSha256": (original["beforeSha256"] if original else entry["beforeSha256"]),
+            }
     return list(entries.values())
 
 
 def provenance(root: Path | None = None, lock: dict | None = None) -> dict:
     lock = lock or LOCK
     manifest = load_source_patch(root, lock)
-    identity = {"version": 1, "repository": lock["repository"], "revision": lock["revision"],
-            "sourcePatchId": manifest["id"], "sourcePatchSha256": lock["sourcePatch"]["sha256"],
-            "museSparkABI": manifest["museSparkABI"]}
+    identity = {
+        "version": 1,
+        "repository": lock["repository"],
+        "revision": lock["revision"],
+        "sourcePatchId": manifest["id"],
+        "sourcePatchSha256": lock["sourcePatch"]["sha256"],
+        "museSparkABI": manifest["museSparkABI"],
+    }
     weekly = load_weekly_text_patch(root, lock)
     if weekly is not None:
-        identity.update(weeklyTextPatchId=weekly["id"],
-                        weeklyTextPatchSha256=lock["weeklyTextPatch"]["sha256"],
-                        weeklyTextABI=weekly["weeklyTextABI"])
+        identity.update(
+            weeklyTextPatchId=weekly["id"],
+            weeklyTextPatchSha256=lock["weeklyTextPatch"]["sha256"],
+            weeklyTextABI=weekly["weeklyTextABI"],
+        )
     beam = load_beam_patch(root, lock)
     if beam is not None:
-        identity.update(beamPatchId=beam["id"], beamPatchSha256=lock["beamPatch"]["sha256"],
-                        beamABI=beam["beamABI"])
+        identity.update(
+            beamPatchId=beam["id"],
+            beamPatchSha256=lock["beamPatch"]["sha256"],
+            beamABI=beam["beamABI"],
+        )
     vision = load_vision_patch(root, lock)
     if vision is not None:
-        identity.update(visionPatchId=vision["id"],
-                        visionPatchSha256=lock["visionPatch"]["sha256"], visionABI=vision["visionABI"])
+        identity.update(
+            visionPatchId=vision["id"],
+            visionPatchSha256=lock["visionPatch"]["sha256"],
+            visionABI=vision["visionABI"],
+        )
     granite = load_granite_converter_patch(root, lock)
     if granite is not None:
-        identity.update(graniteConverterPatchId=granite["id"],
-                        graniteConverterPatchSha256=lock["graniteConverterPatch"]["sha256"])
+        identity.update(
+            graniteConverterPatchId=granite["id"],
+            graniteConverterPatchSha256=lock["graniteConverterPatch"]["sha256"],
+        )
     return identity
 
 
@@ -262,7 +336,9 @@ def verify_base(source: Path) -> None:
         raise ValueError("Prism runtime revision does not match shared/prism-runtime.json")
     # get-url expands insteadOf transport rules (including Xcode Cloud's mirror).
     # Validate the declared origin instead; multiple URLs fail closed.
-    if git(source, "config", "--local", "--get-all", "remote.origin.url").removesuffix(".git") != LOCK["repository"].removesuffix(".git"):
+    if git(source, "config", "--local", "--get-all", "remote.origin.url").removesuffix(
+        ".git"
+    ) != LOCK["repository"].removesuffix(".git"):
         raise ValueError("Prism runtime origin does not match the pinned repository")
 
 
@@ -270,7 +346,9 @@ def verify(source: Path) -> dict:
     source = source.resolve(strict=True)
     verify_base(source)
     entries = final_patch_files(source_patches())
-    allowed = {entry["path"]: ("??" if entry["beforeSha256"] is None else " M") for entry in entries}
+    allowed = {
+        entry["path"]: ("??" if entry["beforeSha256"] is None else " M") for entry in entries
+    }
     for line in git(source, "status", "--porcelain", "--untracked-files=all").splitlines():
         if len(line) < 4 or allowed.get(line[3:]) != line[:2]:
             raise ValueError("Prism runtime has changes outside the exact source patch")
@@ -280,7 +358,10 @@ def verify(source: Path) -> dict:
             raise ValueError(f"Runtime source patch is missing or modified: {entry['path']}")
     header = (source / "ggml/include/ggml.h").read_text()
     loader = (source / "src/llama-model.cpp").read_text()
-    if not all(t in header for t in LOCK["requiredTypes"]) or '"prism.hadamard.version"' not in loader:
+    if (
+        not all(t in header for t in LOCK["requiredTypes"])
+        or '"prism.hadamard.version"' not in loader
+    ):
         raise ValueError("Prism ternary types or Hadamard activation transforms are missing")
     return provenance()
 
@@ -294,7 +375,9 @@ def apply_source_patch(source: Path) -> dict:
         pass
     verify_base(source)
     if git(source, "status", "--porcelain", "--untracked-files=all"):
-        raise ValueError("Existing source changes are preserved; the patch requires a clean pinned checkout")
+        raise ValueError(
+            "Existing source changes are preserved; the patch requires a clean pinned checkout"
+        )
     manifests = source_patches()
     final_patch_files(manifests)  # Validate stack order before reading or writing source.
     plan = {}
@@ -322,7 +405,9 @@ def apply_source_patch(source: Path) -> dict:
         plan[entry["path"]] = (path, previous[1] if previous is not None else before, after)
     # Validate the entire plan before writing any file, then recheck the preimages.
     for path, before, _after in plan.values():
-        changed = (path.exists() or path.is_symlink()) if before is None else path.read_bytes() != before
+        changed = (
+            (path.exists() or path.is_symlink()) if before is None else path.read_bytes() != before
+        )
         if changed:
             raise ValueError("Runtime source changed while preparing the patch")
     # Stage every byte before touching source. Hard-linked preimages permit rollback
@@ -349,8 +434,11 @@ def apply_source_patch(source: Path) -> dict:
             output.chmod(path.stat().st_mode & 0o777 if before is not None else 0o644)
             staged.append((path, before, after, backup, output))
         for path, before, after, backup, output in staged:
-            changed = (path.exists() or path.is_symlink()) if before is None else (
-                path.is_symlink() or path.read_bytes() != before)
+            changed = (
+                (path.exists() or path.is_symlink())
+                if before is None
+                else (path.is_symlink() or path.read_bytes() != before)
+            )
             if changed:
                 raise ValueError("Runtime source changed while staging the patch")
         for path, before, after, backup, output in staged:
@@ -375,11 +463,15 @@ def apply_source_patch(source: Path) -> dict:
                 conflicts.append(str(path))
         if conflicts:
             preserve_staging = True
-            raise ValueError(f"Source changed during recovery; preserved original links in {staging}: {conflicts}")
+            raise ValueError(
+                f"Source changed during recovery; preserved original links in {staging}: {conflicts}"
+            )
         raise
     finally:
         if not preserve_staging:
-            shutil.rmtree(staging)  # This invocation created and exclusively owns the staging directory.
+            shutil.rmtree(
+                staging
+            )  # This invocation created and exclusively owns the staging directory.
 
 
 # Empty values reset inherited headers and helpers. actions/checkout stores this
@@ -415,8 +507,13 @@ def public_git_command(args: list[str]) -> list[str]:
 def public_git(args: list[str]) -> None:
     operation = args[2] if args[0] == "-C" else args[0]
     try:
-        subprocess.run(public_git_command(args), check=True, env=public_git_env(),
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            public_git_command(args),
+            check=True,
+            env=public_git_env(),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
     except subprocess.CalledProcessError as error:
         raise subprocess.CalledProcessError(error.returncode, ["git", operation]) from None
 
@@ -444,8 +541,9 @@ def remove_tree(path: Path) -> None:
         shutil.rmtree(path, onerror=_make_writable_and_retry)
 
 
-def retry_public_git(args: list[str], sleep: Callable[[float], None],
-                     *, clone_path: Path | None = None) -> None:
+def retry_public_git(
+    args: list[str], sleep: Callable[[float], None], *, clone_path: Path | None = None
+) -> None:
     for attempt in range(4):
         try:
             public_git(args)
@@ -455,7 +553,7 @@ def retry_public_git(args: list[str], sleep: Callable[[float], None],
                 raise
             if clone_path is not None and clone_path.exists():
                 remove_tree(clone_path)
-            sleep(2 ** attempt)
+            sleep(2**attempt)
 
 
 def fetch(destination: Path, *, sleep: Callable[[float], None] = time.sleep) -> dict:
@@ -470,9 +568,20 @@ def fetch(destination: Path, *, sleep: Callable[[float], None] = time.sleep) -> 
         source = staging / "clone"
         try:
             retry_public_git(
-                ["clone", "--config", "core.autocrlf=false", "--depth", "1", "--single-branch",
-                 "--branch", LOCK["branch"], LOCK["repository"], str(source)],
-                sleep, clone_path=source,
+                [
+                    "clone",
+                    "--config",
+                    "core.autocrlf=false",
+                    "--depth",
+                    "1",
+                    "--single-branch",
+                    "--branch",
+                    LOCK["branch"],
+                    LOCK["repository"],
+                    str(source),
+                ],
+                sleep,
+                clone_path=source,
             )
             retry_public_git(["-C", str(source), *fetch_args], sleep)
         except subprocess.CalledProcessError:
@@ -495,24 +604,34 @@ def stamp(source: Path, artifact: Path) -> dict:
     if not artifact.is_dir() or (artifact / STAMP).exists():
         raise ValueError("Expected a newly built, unstamped xcframework")
     headers = list(artifact.glob("**/Headers/ggml.h"))
-    if not headers or not all(all(t in h.read_text() for t in LOCK["requiredTypes"]) for h in headers):
+    if not headers or not all(
+        all(t in h.read_text() for t in LOCK["requiredTypes"]) for h in headers
+    ):
         raise ValueError("Every framework slice must contain the Prism ternary headers")
     llama_headers = [h.with_name("llama.h") for h in headers]
-    if not all(h.is_file() and "quenderin_muse_spark_runtime_abi" in h.read_text() for h in llama_headers):
+    if not all(
+        h.is_file() and "quenderin_muse_spark_runtime_abi" in h.read_text() for h in llama_headers
+    ):
         raise ValueError("Every framework slice must contain the Muse capability header")
     if "weeklyTextABI" in identity and not all(
-            "quenderin_weekly_text_runtime_abi" in h.read_text() for h in llama_headers):
+        "quenderin_weekly_text_runtime_abi" in h.read_text() for h in llama_headers
+    ):
         raise ValueError("Every framework slice must contain the weekly text capability header")
     if "beamABI" in identity and not all(
-            "quenderin_beam_runtime_abi" in h.read_text() for h in llama_headers):
+        "quenderin_beam_runtime_abi" in h.read_text() for h in llama_headers
+    ):
         raise ValueError("Every framework slice must contain the Beam capability header")
     if "visionABI" in identity:
-        if not all(h.with_name("mtmd.h").is_file()
-                   and "quenderin_vision_mtmd_runtime_abi" in h.with_name("mtmd.h").read_text()
-                   and h.with_name("quenderin_vision.h").is_file()
-                   and "quenderin_vision_generate" in h.with_name("quenderin_vision.h").read_text()
-                   for h in headers):
-            raise ValueError("Every framework slice must contain the vision source and bridge capability headers")
+        if not all(
+            h.with_name("mtmd.h").is_file()
+            and "quenderin_vision_mtmd_runtime_abi" in h.with_name("mtmd.h").read_text()
+            and h.with_name("quenderin_vision.h").is_file()
+            and "quenderin_vision_generate" in h.with_name("quenderin_vision.h").read_text()
+            for h in headers
+        ):
+            raise ValueError(
+                "Every framework slice must contain the vision source and bridge capability headers"
+            )
     (artifact / STAMP).write_text(json.dumps(identity, indent=2) + "\n")
     return identity
 
@@ -531,9 +650,19 @@ def main() -> None:
     p.add_argument("--artifact", type=Path, required=True)
     args = parser.parse_args()
     try:
-        result = fetch(args.destination) if args.command == "fetch" else (
-            stamp(args.source, args.artifact) if args.command == "stamp" else (
-                apply_source_patch(args.source) if args.command == "patch" else verify(args.source)))
+        result = (
+            fetch(args.destination)
+            if args.command == "fetch"
+            else (
+                stamp(args.source, args.artifact)
+                if args.command == "stamp"
+                else (
+                    apply_source_patch(args.source)
+                    if args.command == "patch"
+                    else verify(args.source)
+                )
+            )
+        )
         print(json.dumps(result))
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Prism runtime rejected: {error}\n")

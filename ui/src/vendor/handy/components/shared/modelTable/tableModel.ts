@@ -4,15 +4,22 @@
 // See THIRD_PARTY_NOTICES.md.
 import { modelFile } from '@handy-computer/models';
 import type { SpeechModelSummary } from '../../../../../lib/speech/types.js';
-import type { TableModel } from "./context.js";
+import type { TableModel } from './context.js';
 
 /** The catalog row as the table shows it. */
 export const toTableModel = (row: SpeechModelSummary): TableModel => {
   const { model } = row;
   return {
-    id: model.id, name: model.name, description: model.description, languages: model.languages,
-    streaming: model.capabilities.streaming, translate: model.capabilities.translate,
-    size: modelFile(model).size, license: model.license,
-    blocked: row.engine.compatibility !== "supported", onDisk: row.installed, model,
+    id: model.id,
+    name: model.name,
+    description: model.description,
+    languages: model.languages,
+    streaming: model.capabilities.streaming,
+    translate: model.capabilities.translate,
+    size: modelFile(model).size,
+    license: model.license,
+    blocked: row.engine.compatibility !== 'supported',
+    onDisk: row.installed,
+    model,
   };
 };

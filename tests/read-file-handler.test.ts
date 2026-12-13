@@ -10,41 +10,41 @@ const read = (p: string) => executeTool({ tool: 'read_file', args: { path: p } }
  * created or read (the denylist gate fires before the filesystem is touched).
  */
 describe('read_file sensitive-path denylist (security audit HIGH)', () => {
-    const sensitive = [
-        '~/.ssh/id_rsa',
-        '~/.ssh/config',
-        '~/.aws/credentials',
-        '~/.config/gcloud/credentials.db',
-        '~/.config/gh/hosts.yml',
-        '~/.netrc',
-        '~/.env',
-        '~/project/.env.local',
-        '~/secrets.txt',
-        '~/server.pem',
-        '~/vault.keystore',
-    ];
-    it.each(sensitive)('denies %s as sensitive', async (p) => {
-        const r = await read(p);
-        expect(r.success).toBe(false);
-        expect(r.error?.toLowerCase()).toContain('sensitive');
-    });
+  const sensitive = [
+    '~/.ssh/id_rsa',
+    '~/.ssh/config',
+    '~/.aws/credentials',
+    '~/.config/gcloud/credentials.db',
+    '~/.config/gh/hosts.yml',
+    '~/.netrc',
+    '~/.env',
+    '~/project/.env.local',
+    '~/secrets.txt',
+    '~/server.pem',
+    '~/vault.keystore',
+  ];
+  it.each(sensitive)('denies %s as sensitive', async (p) => {
+    const r = await read(p);
+    expect(r.success).toBe(false);
+    expect(r.error?.toLowerCase()).toContain('sensitive');
+  });
 
-    it('lets an ordinary path through the denylist to the existence check', async () => {
-        const r = await read('~/this-file-almost-certainly-does-not-exist-9f3a2c.txt');
-        expect(r.success).toBe(false);
-        expect(r.error).toContain('File not found');
-        expect(r.error?.toLowerCase()).not.toContain('sensitive');
-    });
+  it('lets an ordinary path through the denylist to the existence check', async () => {
+    const r = await read('~/this-file-almost-certainly-does-not-exist-9f3a2c.txt');
+    expect(r.success).toBe(false);
+    expect(r.error).toContain('File not found');
+    expect(r.error?.toLowerCase()).not.toContain('sensitive');
+  });
 
-    it('still denies paths outside $HOME', async () => {
-        const r = await read('/etc/passwd');
-        expect(r.success).toBe(false);
-        expect(r.error?.toLowerCase()).toContain('home directory');
-    });
+  it('still denies paths outside $HOME', async () => {
+    const r = await read('/etc/passwd');
+    expect(r.success).toBe(false);
+    expect(r.error?.toLowerCase()).toContain('home directory');
+  });
 
-    it('rejects a missing path argument', async () => {
-        const r = await read('');
-        expect(r.success).toBe(false);
-        expect(r.error?.toLowerCase()).toContain('missing path');
-    });
+  it('rejects a missing path argument', async () => {
+    const r = await read('');
+    expect(r.success).toBe(false);
+    expect(r.error?.toLowerCase()).toContain('missing path');
+  });
 });

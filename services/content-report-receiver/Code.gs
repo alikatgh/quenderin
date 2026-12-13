@@ -6,32 +6,50 @@ const QR_LIMITS = Object.freeze({
   noteBytes: 1000,
   reports: 32,
   totalRecordBytes: 262144,
-  lockMilliseconds: 200
+  lockMilliseconds: 200,
 });
 const QR_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const QR_SOURCES = Object.freeze(['local-chat', 'agent', 'deepseek', 'remote', 'step5']);
-const QR_REASONS = Object.freeze(['harassment', 'hate', 'sexual', 'violence', 'dangerous', 'other']);
+const QR_REASONS = Object.freeze([
+  'harassment',
+  'hate',
+  'sexual',
+  'violence',
+  'dangerous',
+  'other',
+]);
 
 function doGet() {
   return qrJson_(qrFailure_('method_not_allowed'));
 }
 
 function doPost(event) {
-  return qrJson_(qrReceive_(event, {
-    lock: function () { return LockService.getScriptLock(); },
-    properties: function () { return PropertiesService.getScriptProperties(); },
-    uuid: function () { return Utilities.getUuid(); },
-    now: function () { return new Date().toISOString(); }
-  }));
+  return qrJson_(
+    qrReceive_(event, {
+      lock: function () {
+        return LockService.getScriptLock();
+      },
+      properties: function () {
+        return PropertiesService.getScriptProperties();
+      },
+      uuid: function () {
+        return Utilities.getUuid();
+      },
+      now: function () {
+        return new Date().toISOString();
+      },
+    })
+  );
 }
 
 function qrJson_(result) {
-  return ContentService.createTextOutput(JSON.stringify(result))
-    .setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(
+    ContentService.MimeType.JSON
+  );
 }
 
 function qrFailure_(code) {
-  return {ok: false, code: code};
+  return { ok: false, code: code };
 }
 
 function qrSuccess_(record) {
@@ -40,7 +58,7 @@ function qrSuccess_(record) {
     code: 'received',
     reportId: record.report.reportId,
     receiptId: record.receiptId,
-    receivedAt: record.receivedAt
+    receivedAt: record.receivedAt,
   };
 }
 
@@ -70,8 +88,14 @@ function qrObject_(value) {
 function qrKeys_(value, required, optional) {
   if (!qrObject_(value)) return false;
   const keys = Object.keys(value);
-  return required.every(function (key) { return Object.prototype.hasOwnProperty.call(value, key); }) &&
-    keys.every(function (key) { return required.indexOf(key) !== -1 || optional.indexOf(key) !== -1; });
+  return (
+    required.every(function (key) {
+      return Object.prototype.hasOwnProperty.call(value, key);
+    }) &&
+    keys.every(function (key) {
+      return required.indexOf(key) !== -1 || optional.indexOf(key) !== -1;
+    })
+  );
 }
 
 function qrText_(value, maximum) {
@@ -81,13 +105,25 @@ function qrText_(value, maximum) {
 }
 
 function qrValidReport_(report) {
-  return qrKeys_(report, ['schema', 'reportId', 'platform', 'appVersion', 'source', 'reason', 'content'], ['note']) &&
-    report.schema === 1 && typeof report.reportId === 'string' && QR_UUID.test(report.reportId) &&
-    report.platform === 'android' && typeof report.appVersion === 'string' &&
+  return (
+    qrKeys_(
+      report,
+      ['schema', 'reportId', 'platform', 'appVersion', 'source', 'reason', 'content'],
+      ['note']
+    ) &&
+    report.schema === 1 &&
+    typeof report.reportId === 'string' &&
+    QR_UUID.test(report.reportId) &&
+    report.platform === 'android' &&
+    typeof report.appVersion === 'string' &&
     /^[0-9A-Za-z][0-9A-Za-z.+_()-]{0,63}$/.test(report.appVersion) &&
-    QR_SOURCES.indexOf(report.source) !== -1 && QR_REASONS.indexOf(report.reason) !== -1 &&
-    qrText_(report.content, QR_LIMITS.contentBytes) && report.content.trim().length > 0 &&
-    (!Object.prototype.hasOwnProperty.call(report, 'note') || qrText_(report.note, QR_LIMITS.noteBytes));
+    QR_SOURCES.indexOf(report.source) !== -1 &&
+    QR_REASONS.indexOf(report.reason) !== -1 &&
+    qrText_(report.content, QR_LIMITS.contentBytes) &&
+    report.content.trim().length > 0 &&
+    (!Object.prototype.hasOwnProperty.call(report, 'note') ||
+      qrText_(report.note, QR_LIMITS.noteBytes))
+  );
 }
 
 function qrCanonicalReport_(report) {
@@ -99,7 +135,7 @@ function qrCanonicalReport_(report) {
     source: report.source,
     reason: report.reason,
     content: report.content,
-    note: Object.prototype.hasOwnProperty.call(report, 'note') ? report.note : ''
+    note: Object.prototype.hasOwnProperty.call(report, 'note') ? report.note : '',
   };
 }
 
@@ -108,18 +144,23 @@ function qrCanonicalRecord_(record) {
     schema: 1,
     receiptId: record.receiptId,
     receivedAt: record.receivedAt,
-    report: qrCanonicalReport_(record.report)
+    report: qrCanonicalReport_(record.report),
   };
 }
 
 function qrValidRecord_(record, reportId) {
-  return qrKeys_(record, ['schema', 'receiptId', 'receivedAt', 'report'], []) && record.schema === 1 &&
-    typeof record.receiptId === 'string' && QR_UUID.test(record.receiptId) &&
+  return (
+    qrKeys_(record, ['schema', 'receiptId', 'receivedAt', 'report'], []) &&
+    record.schema === 1 &&
+    typeof record.receiptId === 'string' &&
+    QR_UUID.test(record.receiptId) &&
     typeof record.receivedAt === 'string' &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(record.receivedAt) &&
     Number.isFinite(Date.parse(record.receivedAt)) &&
     new Date(record.receivedAt).toISOString() === record.receivedAt &&
-    qrValidReport_(record.report) && record.report.reportId === reportId;
+    qrValidReport_(record.report) &&
+    record.report.reportId === reportId
+  );
 }
 
 // Reject unknown or corrupt state rather than guessing at remaining capacity.
@@ -129,7 +170,7 @@ function qrReadInbox_(properties) {
   if (!qrObject_(values)) return null;
   const keys = Object.keys(values);
   if (keys.length > QR_LIMITS.reports + 1) return null;
-  const inbox = {enabled: false, count: 0, bytes: 0, records: Object.create(null)};
+  const inbox = { enabled: false, count: 0, bytes: 0, records: Object.create(null) };
   for (let index = 0; index < keys.length; index += 1) {
     const key = keys[index];
     const value = values[key];
@@ -138,13 +179,26 @@ function qrReadInbox_(properties) {
       inbox.enabled = value === 'true';
       continue;
     }
-    if (key.slice(0, 7) !== 'report:' || !QR_UUID.test(key.slice(7)) ||
-        typeof value !== 'string' || value.length > QR_LIMITS.recordBytes) return null;
+    if (
+      key.slice(0, 7) !== 'report:' ||
+      !QR_UUID.test(key.slice(7)) ||
+      typeof value !== 'string' ||
+      value.length > QR_LIMITS.recordBytes
+    )
+      return null;
     const bytes = qrUtf8Bytes_(value);
     if (bytes < 0 || bytes > QR_LIMITS.recordBytes) return null;
     let record;
-    try { record = JSON.parse(value); } catch (_) { return null; }
-    if (!qrValidRecord_(record, key.slice(7)) || JSON.stringify(qrCanonicalRecord_(record)) !== value) return null;
+    try {
+      record = JSON.parse(value);
+    } catch (_) {
+      return null;
+    }
+    if (
+      !qrValidRecord_(record, key.slice(7)) ||
+      JSON.stringify(qrCanonicalRecord_(record)) !== value
+    )
+      return null;
     inbox.records[key] = record;
     inbox.count += 1;
     inbox.bytes += bytes;
@@ -156,17 +210,26 @@ function qrReadInbox_(properties) {
 function qrReceive_(event, dependencies) {
   let report;
   try {
-    if (!event || !event.postData || typeof event.postData.contents !== 'string') return qrFailure_('invalid_request');
+    if (!event || !event.postData || typeof event.postData.contents !== 'string')
+      return qrFailure_('invalid_request');
     const raw = event.postData.contents;
     // No parse, encoding pass, or service call for a definitely oversized body.
-    if (raw.length > QR_LIMITS.requestBytes || event.contentLength > QR_LIMITS.requestBytes) return qrFailure_('too_large');
-    if (typeof event.postData.type !== 'string' ||
-        !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(event.postData.type)) return qrFailure_('invalid_request');
+    if (raw.length > QR_LIMITS.requestBytes || event.contentLength > QR_LIMITS.requestBytes)
+      return qrFailure_('too_large');
+    if (
+      typeof event.postData.type !== 'string' ||
+      !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(event.postData.type)
+    )
+      return qrFailure_('invalid_request');
     const rawBytes = qrUtf8Bytes_(raw);
     if (rawBytes < 0) return qrFailure_('invalid_request');
     if (rawBytes > QR_LIMITS.requestBytes) return qrFailure_('too_large');
     let parsed;
-    try { parsed = JSON.parse(raw); } catch (_) { return qrFailure_('invalid_request'); }
+    try {
+      parsed = JSON.parse(raw);
+    } catch (_) {
+      return qrFailure_('invalid_request');
+    }
     if (!qrValidReport_(parsed)) return qrFailure_('invalid_request');
     report = qrCanonicalReport_(parsed);
   } catch (_) {
@@ -185,10 +248,16 @@ function qrReceive_(event, dependencies) {
     const key = 'report:' + report.reportId;
     if (Object.prototype.hasOwnProperty.call(inbox.records, key)) {
       const existing = inbox.records[key];
-      return JSON.stringify(existing.report) === JSON.stringify(report) ? qrSuccess_(existing) : qrFailure_('conflict');
+      return JSON.stringify(existing.report) === JSON.stringify(report)
+        ? qrSuccess_(existing)
+        : qrFailure_('conflict');
     }
     if (inbox.count >= QR_LIMITS.reports) return qrFailure_('unavailable');
-    const record = qrCanonicalRecord_({receiptId: dependencies.uuid(), receivedAt: dependencies.now(), report: report});
+    const record = qrCanonicalRecord_({
+      receiptId: dependencies.uuid(),
+      receivedAt: dependencies.now(),
+      report: report,
+    });
     if (!qrValidRecord_(record, report.reportId)) return qrFailure_('unavailable');
     const stored = JSON.stringify(record);
     if (stored.length > QR_LIMITS.recordBytes) return qrFailure_('too_large');
@@ -204,7 +273,11 @@ function qrReceive_(event, dependencies) {
     return qrFailure_('unavailable');
   } finally {
     if (acquired) {
-      try { lock.releaseLock(); } catch (_) { /* Execution termination also releases it. */ }
+      try {
+        lock.releaseLock();
+      } catch (_) {
+        /* Execution termination also releases it. */
+      }
     }
   }
 }

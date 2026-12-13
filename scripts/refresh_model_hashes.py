@@ -19,6 +19,7 @@ To add/rotate a model: drop its id->hash here, run this, then:
 
 Usage:  python3 scripts/refresh_model_hashes.py
 """
+
 from __future__ import annotations
 
 import re
@@ -64,7 +65,9 @@ def _fix_urls(text: str) -> str:
 def _finish(path: Path, text: str, seen: set[str]) -> None:
     missing = set(HASHES) - seen
     if missing:
-        sys.exit(f"FATAL: {path.name}: catalog entries not found for {sorted(missing)} — parser may be stale")
+        sys.exit(
+            f"FATAL: {path.name}: catalog entries not found for {sorted(missing)} — parser may be stale"
+        )
     path.write_text(text, encoding="utf-8")
     print(f"  ok  {path.relative_to(ROOT)}: {len(seen)} entries")
 
@@ -83,7 +86,12 @@ def patch_ts(path: Path) -> None:
         seen.add(idm.group(1))
         if "sha256:" in block:
             return re.sub(r"sha256:\s*'[^']*'", f"sha256: '{h}'", block)
-        return re.sub(r"(url:\s*'[^']*',\n)", lambda u: u.group(1) + f"        sha256: '{h}',\n", block, count=1)
+        return re.sub(
+            r"(url:\s*'[^']*',\n)",
+            lambda u: u.group(1) + f"        sha256: '{h}',\n",
+            block,
+            count=1,
+        )
 
     text = re.sub(r"\{[^{}]*\}", repl, text)  # flat object literals only
     _finish(path, text, seen)
@@ -98,7 +106,7 @@ def patch_swift(path: Path) -> None:
 
     pattern = re.compile(
         r'(ModelEntry\(\s*id:\s*"([\w.\-]+)".*?urlString:\s*"[^"]*")'  # a catalog entry, up to urlString
-        rf'(?:,\s*sha256:\s*{HEX64})?',                                # consume an existing sha256 (idempotent)
+        rf"(?:,\s*sha256:\s*{HEX64})?",  # consume an existing sha256 (idempotent)
         re.DOTALL,
     )
 
@@ -127,10 +135,12 @@ def patch_kotlin(path: Path) -> None:
         seen.add(idm.group(1))
         # drop an existing hash arg (idempotent), whether it sits right before the closing
         # paren or before a trailing `, languagesLabel = "..."` named argument
-        line = re.sub(rf',\s*{HEX64}(?=\s*(?:\)|,\s*languagesLabel\s*=))', "", line)
+        line = re.sub(rf",\s*{HEX64}(?=\s*(?:\)|,\s*languagesLabel\s*=))", "", line)
         hash_arg = f', "{HASHES[idm.group(1)]}"'
-        if re.search(r',\s*languagesLabel\s*=', line):
-            return re.sub(r',\s*languagesLabel\s*=', hash_arg + r", languagesLabel =", line, count=1)
+        if re.search(r",\s*languagesLabel\s*=", line):
+            return re.sub(
+                r",\s*languagesLabel\s*=", hash_arg + r", languagesLabel =", line, count=1
+            )
         return re.sub(r"\)(\s*,?\s*)$", hash_arg + ")" + r"\1", line, count=1)
 
     text = "".join(patch_line(ln) for ln in text.splitlines(keepends=True))
@@ -141,8 +151,21 @@ def main() -> int:
     print("Injecting GGUF sha256 + Q2_K URL fix into the three source catalogs…")
     patch_ts(ROOT / "src" / "constants.ts")
     patch_swift(ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "ModelCatalog.swift")
-    patch_kotlin(ROOT / "android" / "quenderin-core" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "core" / "ModelCatalog.kt")
-    print("Done. Now run:  python3 scripts/export_catalog.py && python3 scripts/check_catalog_parity.py")
+    patch_kotlin(
+        ROOT
+        / "android"
+        / "quenderin-core"
+        / "src"
+        / "main"
+        / "kotlin"
+        / "ai"
+        / "quenderin"
+        / "core"
+        / "ModelCatalog.kt"
+    )
+    print(
+        "Done. Now run:  python3 scripts/export_catalog.py && python3 scripts/check_catalog_parity.py"
+    )
     return 0
 
 

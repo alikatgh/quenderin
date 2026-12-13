@@ -39,9 +39,7 @@ export function DownloadWaitPlayground({ progress }: { progress: number }) {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       setTokens((prev) => {
-        const next = prev
-          .map((t) => ({ ...t, y: t.y + t.speed * dt }))
-          .filter((t) => t.y <= 1.12);
+        const next = prev.map((t) => ({ ...t, y: t.y + t.speed * dt })).filter((t) => t.y <= 1.12);
         spawnAccum.current += dt * 1.35;
         while (spawnAccum.current >= 1) {
           spawnAccum.current -= 1;
@@ -112,13 +110,21 @@ export function DownloadWaitPlayground({ progress }: { progress: number }) {
         </p>
       </div>
 
-      <p className="text-xs text-zinc-500 dark:text-zinc-400 text-center leading-relaxed min-h-[2.5rem]" aria-live="polite">
+      <p
+        className="text-xs text-zinc-500 dark:text-zinc-400 text-center leading-relaxed min-h-[2.5rem]"
+        aria-live="polite"
+      >
         {TIPS[tipIndex]}
       </p>
 
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Catch the tokens</span>
-        <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums" aria-label={`Score ${score}`}>
+        <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          Catch the tokens
+        </span>
+        <span
+          className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums"
+          aria-label={`Score ${score}`}
+        >
           Score {score}
         </span>
       </div>

@@ -8,17 +8,17 @@ import { SessionService } from '../src/services/session.service.js';
  * for the active id. Fake timers freeze the flush so this test does no disk I/O.
  */
 describe('SessionService.loadSession freshness (Q-297)', () => {
-    afterEach(() => vi.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
-    it('serves the live in-memory transcript for the active id, not the un-flushed disk copy', () => {
-        vi.useFakeTimers();
-        const svc = new SessionService();
-        const id = svc.activeSessionId();
-        svc.addMessage('user', 'fresh message not yet flushed');
+  it('serves the live in-memory transcript for the active id, not the un-flushed disk copy', () => {
+    vi.useFakeTimers();
+    const svc = new SessionService();
+    const id = svc.activeSessionId();
+    svc.addMessage('user', 'fresh message not yet flushed');
 
-        const loaded = svc.loadSession(id);
-        expect(loaded).not.toBeNull();
-        expect(loaded!.id).toBe(id);
-        expect(loaded!.messages.map(m => m.content)).toContain('fresh message not yet flushed');
-    });
+    const loaded = svc.loadSession(id);
+    expect(loaded).not.toBeNull();
+    expect(loaded!.id).toBe(id);
+    expect(loaded!.messages.map((m) => m.content)).toContain('fresh message not yet flushed');
+  });
 });

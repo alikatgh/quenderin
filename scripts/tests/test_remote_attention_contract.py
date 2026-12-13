@@ -5,11 +5,20 @@ from scripts.check_remote_attention_contract import ContractError, fixture_ids, 
 
 class AttentionExecutionGateTests(unittest.TestCase):
     def test_requires_every_case_once(self):
-        self.assertEqual(validate_report("REMOTE_ATTENTION_CASE_PASS a\nREMOTE_ATTENTION_CASE_PASS b\n", ["a", "b"]), 2)
+        self.assertEqual(
+            validate_report(
+                "REMOTE_ATTENTION_CASE_PASS a\nREMOTE_ATTENTION_CASE_PASS b\n", ["a", "b"]
+            ),
+            2,
+        )
 
     def test_failed_check_blocks_next_action(self):
-        for log in ("", "REMOTE_ATTENTION_CASE_PASS a\n", "REMOTE_ATTENTION_CASE_PASS a\nREMOTE_ATTENTION_CASE_PASS a\nREMOTE_ATTENTION_CASE_PASS b\n",
-                    "REMOTE_ATTENTION_CASE_PASS a\nREMOTE_ATTENTION_CASE_PASS b\nREMOTE_ATTENTION_CASE_PASS extra\n"):
+        for log in (
+            "",
+            "REMOTE_ATTENTION_CASE_PASS a\n",
+            "REMOTE_ATTENTION_CASE_PASS a\nREMOTE_ATTENTION_CASE_PASS a\nREMOTE_ATTENTION_CASE_PASS b\n",
+            "REMOTE_ATTENTION_CASE_PASS a\nREMOTE_ATTENTION_CASE_PASS b\nREMOTE_ATTENTION_CASE_PASS extra\n",
+        ):
             with self.subTest(log=log):
                 reached = []
                 with self.assertRaises(ContractError):
@@ -22,13 +31,18 @@ class AttentionExecutionGateTests(unittest.TestCase):
             validate_report('print("REMOTE_ATTENTION_CASE_PASS a")\n', ["a"])
 
     def test_valid_fixture_identity(self):
-        self.assertEqual(fixture_ids({"schemaVersion": 1, "cases": [{"id": "a", "steps": [{}]}]}), ["a"])
+        self.assertEqual(
+            fixture_ids({"schemaVersion": 1, "cases": [{"id": "a", "steps": [{}]}]}), ["a"]
+        )
 
     def test_invalid_fixture_identity(self):
-        for value in ({"schemaVersion": True, "cases": []}, {"schemaVersion": 1, "cases": []},
-                      {"schemaVersion": 1, "cases": [{"id": "a\nb", "steps": [{}]}]},
-                      {"schemaVersion": 1, "cases": [{"id": "a", "steps": []}]},
-                      {"schemaVersion": 1, "cases": [{"id": "a", "steps": [{}]}] * 2}):
+        for value in (
+            {"schemaVersion": True, "cases": []},
+            {"schemaVersion": 1, "cases": []},
+            {"schemaVersion": 1, "cases": [{"id": "a\nb", "steps": [{}]}]},
+            {"schemaVersion": 1, "cases": [{"id": "a", "steps": []}]},
+            {"schemaVersion": 1, "cases": [{"id": "a", "steps": [{}]}] * 2},
+        ):
             with self.subTest(value=value), self.assertRaises(ContractError):
                 fixture_ids(value)
 

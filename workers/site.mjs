@@ -2,11 +2,13 @@ import { discoverReleases } from './model-releases.mjs';
 let refreshing;
 
 function json(data, maxAge = 300) {
-  return new Response(JSON.stringify(data), { headers: {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'public, max-age=' + maxAge,
-    'X-Content-Type-Options': 'nosniff',
-  } });
+  return new Response(JSON.stringify(data), {
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=' + maxAge,
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
 }
 
 export async function releaseResponse(request, env, ctx, cache = caches.default, fetcher = fetch) {
@@ -26,7 +28,10 @@ export async function releaseResponse(request, env, ctx, cache = caches.default,
   }
   try {
     // Coalesce concurrent cold-cache requests within an isolate.
-    if (!refreshing) refreshing = discoverReleases(fetcher).finally(() => { refreshing = undefined; });
+    if (!refreshing)
+      refreshing = discoverReleases(fetcher).finally(() => {
+        refreshing = undefined;
+      });
     data = await refreshing;
     // Retain the last successful snapshot for a week so an upstream outage doesn't
     // erase the list. checkedAt, not cache expiry, determines whether it's current.
@@ -34,7 +39,9 @@ export async function releaseResponse(request, env, ctx, cache = caches.default,
     data = { ...data, freshness: 'live' };
   } catch {
     if (!data) {
-      const fallback = await env.ASSETS.fetch(new Request(new URL('/data/model-releases.json', request.url)));
+      const fallback = await env.ASSETS.fetch(
+        new Request(new URL('/data/model-releases.json', request.url))
+      );
       if (!fallback.ok) return new Response('Catalog temporarily unavailable', { status: 503 });
       data = await fallback.json();
     }
@@ -46,7 +53,8 @@ export async function releaseResponse(request, env, ctx, cache = caches.default,
 
 export default {
   async fetch(request, env, ctx) {
-    if (new URL(request.url).pathname === '/api/model-releases') return releaseResponse(request, env, ctx);
+    if (new URL(request.url).pathname === '/api/model-releases')
+      return releaseResponse(request, env, ctx);
     return env.ASSETS.fetch(request);
   },
 };

@@ -12,6 +12,7 @@ Usage: python3 scripts/generate_model_logos.py
 Writes: apple/QuenderinKit/Sources/QuenderinKit/Resources/logo-<family>.png (256px)
         android/app/src/main/res/drawable-nodpi/logo_<family>.png
 """
+
 import subprocess
 import tempfile
 from pathlib import Path
@@ -22,12 +23,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # family id prefix -> (svg name, official brand color)
 LOGOS = {
-    "llama": ("llama", "#0668E1"),      # Meta blue
-    "qwen": ("qwen", "#615CED"),        # Qwen violet
+    "llama": ("llama", "#0668E1"),  # Meta blue
+    "qwen": ("qwen", "#615CED"),  # Qwen violet
     "deepseek": ("deepseek", "#4D6BFE"),
-    "gemma": ("gemma", "#4285F4"),      # Google blue
+    "gemma": ("gemma", "#4285F4"),  # Google blue
     "mistral": ("mistral", "#FA5210"),
-    "phi": ("phi", "#0078D4"),          # Microsoft blue
+    "phi": ("phi", "#0078D4"),  # Microsoft blue
 }
 
 
@@ -37,10 +38,11 @@ def main():
     with tempfile.TemporaryDirectory() as td:
         for family, (svg, color) in LOGOS.items():
             src = ROOT / f"website/icons/{svg}.svg"
-            subprocess.run(["qlmanage", "-t", "-s", "256", "-o", td, str(src)],
-                           check=True, capture_output=True)
+            subprocess.run(
+                ["qlmanage", "-t", "-s", "256", "-o", td, str(src)], check=True, capture_output=True
+            )
             im = Image.open(Path(td) / f"{svg}.svg.png").convert("L")
-            r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+            r, g, b = (int(color[i : i + 2], 16) for i in (1, 3, 5))
             out = Image.new("RGBA", im.size, (r, g, b, 0))
             # Black glyph on white -> brand color with luminance-derived alpha.
             out.putalpha(im.point(lambda v: 255 - v))

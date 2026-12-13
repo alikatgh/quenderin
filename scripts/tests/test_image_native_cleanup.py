@@ -1,4 +1,5 @@
 """Compile the actual Swift image adapter and join a deliberately slow synthetic C destructor."""
+
 from pathlib import Path
 import platform
 import shutil
@@ -9,15 +10,23 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@unittest.skipUnless(platform.system() == 'Darwin' and shutil.which('swiftc'), 'Swift host compiler unavailable')
+@unittest.skipUnless(
+    platform.system() == "Darwin" and shutil.which("swiftc"), "Swift host compiler unavailable"
+)
 class ImageNativeCleanupTests(unittest.TestCase):
     def test_native_resources_are_freed_before_success_failure_and_cancel_resume(self):
-        with tempfile.TemporaryDirectory(prefix='image-cleanup-') as temporary:
+        with tempfile.TemporaryDirectory(prefix="image-cleanup-") as temporary:
             folder = Path(temporary)
-            (folder / 'shim.h').write_text('#include "' + str(ROOT / 'native/diffusion/quenderin_diffusion.h') + '"\nint qd_fixture_active(void);\n')
-            (folder / 'module.modulemap').write_text('module QuenderinDiffusion { header "shim.h" export * }\n')
-            native = folder / 'stub.c'
-            native.write_text(r'''
+            (folder / "shim.h").write_text(
+                '#include "'
+                + str(ROOT / "native/diffusion/quenderin_diffusion.h")
+                + '"\nint qd_fixture_active(void);\n'
+            )
+            (folder / "module.modulemap").write_text(
+                'module QuenderinDiffusion { header "shim.h" export * }\n'
+            )
+            native = folder / "stub.c"
+            native.write_text(r"""
 #include "shim.h"
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -49,9 +58,9 @@ quenderin_diffusion_status quenderin_diffusion_generate(quenderin_diffusion_engi
     FILE *file = fopen(request->output_path, "wb"); if (!file) return QUENDERIN_DIFFUSION_OUTPUT_FAILED;
     fwrite(png, 1, sizeof(png), file); fclose(file); return QUENDERIN_DIFFUSION_OK;
 }
-''')
-            client = folder / 'client.swift'
-            client.write_text(r'''
+""")
+            client = folder / "client.swift"
+            client.write_text(r"""
 import Foundation
 import QuenderinDiffusion
 public struct ImageModel: Sendable {
@@ -85,17 +94,32 @@ enum ImageModelInstaller {
         print("PASS: native image cleanup joined before continuation")
     }
 }
-''')
+""")
             for args in [
-                ['clang', '-std=c11', '-I', folder, '-c', native, '-o', folder / 'stub.o'],
-                ['swiftc', '-swift-version', '6', '-module-cache-path', folder / 'module-cache', '-I', folder,
-                 ROOT / 'apple/QuenderinKit/Sources/QuenderinKit/ImageGenerationEngine.swift', client,
-                 folder / 'stub.o', '-o', folder / 'verify'],
-                [folder / 'verify', folder],
+                ["clang", "-std=c11", "-I", folder, "-c", native, "-o", folder / "stub.o"],
+                [
+                    "swiftc",
+                    "-swift-version",
+                    "6",
+                    "-module-cache-path",
+                    folder / "module-cache",
+                    "-I",
+                    folder,
+                    ROOT / "apple/QuenderinKit/Sources/QuenderinKit/ImageGenerationEngine.swift",
+                    client,
+                    folder / "stub.o",
+                    "-o",
+                    folder / "verify",
+                ],
+                [folder / "verify", folder],
             ]:
-                result = subprocess.run(list(map(str, args)), capture_output=True, text=True, timeout=45)
-                self.assertEqual(result.returncode, 0, result.stdout[-2000:] + result.stderr[-5000:])
+                result = subprocess.run(
+                    list(map(str, args)), capture_output=True, text=True, timeout=45
+                )
+                self.assertEqual(
+                    result.returncode, 0, result.stdout[-2000:] + result.stderr[-5000:]
+                )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

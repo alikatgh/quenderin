@@ -1,4 +1,5 @@
 """Failure tests for runtime parity evidence; no networking or native execution."""
+
 from __future__ import annotations
 
 import copy
@@ -7,18 +8,29 @@ from pathlib import Path
 import unittest
 
 from scripts.check_native_connections_contract import (
-    ContractError, MAX_FIXTURE_BYTES, checked_json, fixture_ids, validate_report,
+    ContractError,
+    MAX_FIXTURE_BYTES,
+    checked_json,
+    fixture_ids,
+    validate_report,
 )
 
 
 class NativeConnectionEvidenceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.document = checked_json((Path(__file__).resolve().parents[2] / "shared/native-connections-fixtures.json").read_bytes())
+        cls.document = checked_json(
+            (
+                Path(__file__).resolve().parents[2] / "shared/native-connections-fixtures.json"
+            ).read_bytes()
+        )
         cls.ids = fixture_ids(cls.document)
 
     def report(self, ids=None):
-        return "\n".join(f"NATIVE_CONNECTION_FIXTURE_PASS {case_id}" for case_id in (self.ids if ids is None else ids))
+        return "\n".join(
+            f"NATIVE_CONNECTION_FIXTURE_PASS {case_id}"
+            for case_id in (self.ids if ids is None else ids)
+        )
 
     def test_canonical_cases_cover_all_groups_and_destinations(self):
         self.assertGreaterEqual(len(self.ids), 80)
@@ -29,7 +41,9 @@ class NativeConnectionEvidenceTests(unittest.TestCase):
         self.assertEqual(validate_report(log, self.ids), len(self.ids))
 
     def test_coverage_is_order_independent(self):
-        self.assertEqual(validate_report(self.report(list(reversed(self.ids))), self.ids), len(self.ids))
+        self.assertEqual(
+            validate_report(self.report(list(reversed(self.ids))), self.ids), len(self.ids)
+        )
 
     def test_missing_case_fails(self):
         with self.assertRaises(ContractError):
@@ -78,7 +92,7 @@ class NativeConnectionEvidenceTests(unittest.TestCase):
             checked_json(b'{"schemaVersion":1,"schemaVersion":2}')
 
     def test_malformed_utf8_and_oversized_fixture_fail(self):
-        for data in (b'\xff', b" " * (MAX_FIXTURE_BYTES + 1)):
+        for data in (b"\xff", b" " * (MAX_FIXTURE_BYTES + 1)):
             with self.assertRaises(ContractError):
                 checked_json(data)
 

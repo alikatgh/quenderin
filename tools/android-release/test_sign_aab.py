@@ -1,4 +1,5 @@
 """Pure synthetic signing-boundary tests; no key, Java signing or download runs."""
+
 import base64
 import copy
 from contextlib import redirect_stderr
@@ -27,7 +28,11 @@ class SigningTests(unittest.TestCase):
         self.fixture = Fixture(self.root)
         for module, name, value in (
             (signer.candidate, "BUNDLETOOL_SIZE", self.fixture.bundletool.stat().st_size),
-            (signer.candidate, "BUNDLETOOL_SHA256", signer.candidate.digest(self.fixture.bundletool)[7:]),
+            (
+                signer.candidate,
+                "BUNDLETOOL_SHA256",
+                signer.candidate.digest(self.fixture.bundletool)[7:],
+            ),
             (native_sdk, "JNA_BYTES", self.fixture.aar.stat().st_size),
             (native_sdk, "JNA_SHA1", native_sdk.digest(self.fixture.aar, "sha1")),
             (native_sdk, "JNA_SHA256", native_sdk.digest(self.fixture.aar)),
@@ -38,7 +43,9 @@ class SigningTests(unittest.TestCase):
         self.files = self.fixture.export()
         self.keystore = self.root / "opaque-existing-placeholder"
         self.keystore.write_bytes(b"synthetic placeholder, never passed to real keytool")
-        self.environment = dict(zip(signer.KEYS, (str(self.keystore), "synthetic-alias", "dummy-store", "dummy-key")))
+        self.environment = dict(
+            zip(signer.KEYS, (str(self.keystore), "synthetic-alias", "dummy-store", "dummy-key"))
+        )
         mocked = patch.dict(os.environ, self.environment)
         mocked.start()
         self.addCleanup(mocked.stop)
@@ -61,7 +68,11 @@ class SigningTests(unittest.TestCase):
             return self.certificate
         if args[:2] == ["keytool", "-printcert"]:
             cert = b"wrong" if self.wrong_signed_certificate else self.certificate
-            return b"-----BEGIN CERTIFICATE-----\n" + base64.b64encode(cert) + b"\n-----END CERTIFICATE-----\n"
+            return (
+                b"-----BEGIN CERTIFICATE-----\n"
+                + base64.b64encode(cert)
+                + b"\n-----END CERTIFICATE-----\n"
+            )
         if args[0] == "jarsigner" and "-verify" in args:
             return b"jar verified.\n" if self.verified else b"jar is unsigned.\n"
         if args[0] == "jarsigner":
@@ -80,27 +91,50 @@ class SigningTests(unittest.TestCase):
         raise AssertionError("Unexpected synthetic command")
 
     def sign(self, output="signed"):
-        return signer.sign(self.files[0], self.files[2], self.root / output,
-                           CANDIDATE.source_sha, CANDIDATE.version, CANDIDATE.version_code,
-                           signer.candidate.digest(self.files[2])[7:], self.fake_run)
+        return signer.sign(
+            self.files[0],
+            self.files[2],
+            self.root / output,
+            CANDIDATE.source_sha,
+            CANDIDATE.version,
+            CANDIDATE.version_code,
+            signer.candidate.digest(self.files[2])[7:],
+            self.fake_run,
+        )
 
     def test_exact_candidate_and_certificate_create_three_new_verified_assets(self):
         original = self.files[0].read_bytes()
         signed = self.sign()
         self.assertEqual(len(list(signed.parent.iterdir())), 3)
         receipt = json.loads(signed.with_name(signed.name + ".receipt.json").read_text())
-        self.assertTrue(receipt["signed"] and receipt["payloadPreserved"] and receipt["signatureVerified"])
+        self.assertTrue(
+            receipt["signed"] and receipt["payloadPreserved"] and receipt["signatureVerified"]
+        )
         self.assertFalse(receipt["uploaded"])
         self.assertEqual(receipt["unsignedDigest"], signer.candidate.digest(self.files[0]))
         self.assertEqual(receipt["digest"], signer.candidate.digest(signed))
         self.assertEqual(self.files[0].read_bytes(), original)
 
     def test_wrong_source_version_or_code_stops_before_key_access(self):
-        for source, version, code in (("a" * 40, "0.6.0", 6), (CANDIDATE.source_sha, "0.5.0", 6),
-                                      (CANDIDATE.source_sha, "0.6.0", 5)):
-            with self.subTest(source=source, version=version, code=code), self.assertRaises(ValueError):
-                signer.sign(self.files[0], self.files[2], self.root / "signed", source, version, code,
-                            signer.candidate.digest(self.files[2])[7:], self.fake_run)
+        for source, version, code in (
+            ("a" * 40, "0.6.0", 6),
+            (CANDIDATE.source_sha, "0.5.0", 6),
+            (CANDIDATE.source_sha, "0.6.0", 5),
+        ):
+            with (
+                self.subTest(source=source, version=version, code=code),
+                self.assertRaises(ValueError),
+            ):
+                signer.sign(
+                    self.files[0],
+                    self.files[2],
+                    self.root / "signed",
+                    source,
+                    version,
+                    code,
+                    signer.candidate.digest(self.files[2])[7:],
+                    self.fake_run,
+                )
         self.assertEqual(self.calls, [])
 
     def test_missing_or_stale_noise_provenance_stops_before_key_access(self):
@@ -127,8 +161,16 @@ class SigningTests(unittest.TestCase):
 
     def test_wrong_github_receipt_digest_stops_before_key_access(self):
         with self.assertRaises(ValueError):
-            signer.sign(self.files[0], self.files[2], self.root / "signed", CANDIDATE.source_sha,
-                        CANDIDATE.version, CANDIDATE.version_code, "f" * 64, self.fake_run)
+            signer.sign(
+                self.files[0],
+                self.files[2],
+                self.root / "signed",
+                CANDIDATE.source_sha,
+                CANDIDATE.version,
+                CANDIDATE.version_code,
+                "f" * 64,
+                self.fake_run,
+            )
         self.assertEqual(self.calls, [])
 
     def test_invalid_cli_arguments_never_echo_arbitrary_values(self):
@@ -159,22 +201,53 @@ class SigningTests(unittest.TestCase):
     @unittest.skipUnless(signer.VARLOCK.is_file(), "Optional installed Mac Varlock 1.23.0 check")
     def test_real_pinned_varlock_validates_only_synthetic_exported_inputs(self):
         status = signer.check_tools()
-        self.assertEqual(status, {"varlock1230": True, "jdkSigningTools": True, "credentialsValidated": True})
+        self.assertEqual(
+            status, {"varlock1230": True, "jdkSigningTools": True, "credentialsValidated": True}
+        )
         # An arbitrary explicit schema filename must still enforce every required
         # field, rather than merely accepting inherited synthetic environment vars.
         for key in signer.KEYS:
             env = signer.varlock_environment()
             del env[key]
             with self.subTest(missing=key), self.assertRaises(ValueError):
-                signer.command([str(signer.VARLOCK), "load", "--agent", "--skip-cache",
-                                "--path", str(signer.SCHEMA)], env=env, timeout=30)
+                signer.command(
+                    [
+                        str(signer.VARLOCK),
+                        "load",
+                        "--agent",
+                        "--skip-cache",
+                        "--path",
+                        str(signer.SCHEMA),
+                    ],
+                    env=env,
+                    timeout=30,
+                )
         # Exercise the exact run/path/injection options used by the wrapper, with
         # a presence-only child instead of accessing even a synthetic key file.
-        program = "import os; assert all(k in os.environ for k in " + repr(signer.KEYS) + "); print('validated')"
-        output = signer.command([str(signer.VARLOCK), "run", "--skip-cache", "--inject", "vars",
-                                 "--filter", "QUENDERIN_UPLOAD_*", "--path", str(signer.SCHEMA),
-                                 "--", signer.sys.executable, "-c", program],
-                                env=signer.varlock_environment(), timeout=30)
+        program = (
+            "import os; assert all(k in os.environ for k in "
+            + repr(signer.KEYS)
+            + "); print('validated')"
+        )
+        output = signer.command(
+            [
+                str(signer.VARLOCK),
+                "run",
+                "--skip-cache",
+                "--inject",
+                "vars",
+                "--filter",
+                "QUENDERIN_UPLOAD_*",
+                "--path",
+                str(signer.SCHEMA),
+                "--",
+                signer.sys.executable,
+                "-c",
+                program,
+            ],
+            env=signer.varlock_environment(),
+            timeout=30,
+        )
         self.assertIn(b"validated", output)
 
 

@@ -1,4 +1,5 @@
 """Small generated Mach-O fixtures verify guards without downloading/building a runtime."""
+
 import importlib.util
 import gzip
 import io
@@ -19,7 +20,9 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-SPEC = importlib.util.spec_from_file_location("apple_prism", Path(__file__).resolve().parents[1] / "verify_prism_apple_runtime.py")
+SPEC = importlib.util.spec_from_file_location(
+    "apple_prism", Path(__file__).resolve().parents[1] / "verify_prism_apple_runtime.py"
+)
 prism = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(prism)
 
@@ -28,20 +31,61 @@ def thin(arch, target, code=b"verified-prism-code", signed=False, executable=Fal
     cpu = {"arm64": 0x0100000C, "x86_64": 0x01000007}[arch]
     commands_size = 152 + 24 + 24 + (16 if signed else 0)
     offset = 32 + commands_size
-    segment = struct.pack("<II16sQQQQiiII", 0x19, 152, b"__TEXT", 0, len(code), offset, len(code), 7, 5, 1, 0)
-    section = struct.pack("<16s16sQQIIIIIIII", b"__text", b"__TEXT", 0, len(code), offset, 0, 0, 0, 0x80000400, 0, 0, 0)
+    segment = struct.pack(
+        "<II16sQQQQiiII", 0x19, 152, b"__TEXT", 0, len(code), offset, len(code), 7, 5, 1, 0
+    )
+    section = struct.pack(
+        "<16s16sQQIIIIIIII",
+        b"__text",
+        b"__TEXT",
+        0,
+        len(code),
+        offset,
+        0,
+        0,
+        0,
+        0x80000400,
+        0,
+        0,
+        0,
+    )
     uuid = struct.pack("<II16s", 0x1B, 24, bytes([target]) * 16)
     minimum = (13 << 16 | 3 << 8) if target == 1 else (16 << 16 | 4 << 8)
     build = struct.pack("<IIIIII", 0x32, 24, target, minimum, minimum, 0)
     signature = struct.pack("<IIII", 0x1D, 16, offset + len(code), 9) if signed else b""
-    header = struct.pack("<IIIIIIII", 0xFEEDFACF, cpu, 0, 2 if executable else 6, 4 if signed else 3, commands_size, 0, 0)
-    return header + segment + section + uuid + build + signature + code + (b"signature" if signed else b"")
+    header = struct.pack(
+        "<IIIIIIII",
+        0xFEEDFACF,
+        cpu,
+        0,
+        2 if executable else 6,
+        4 if signed else 3,
+        commands_size,
+        0,
+        0,
+    )
+    return (
+        header
+        + segment
+        + section
+        + uuid
+        + build
+        + signature
+        + code
+        + (b"signature" if signed else b"")
+    )
 
 
 def fat(target, **kwargs):
     arm, intel = thin("arm64", target, **kwargs), thin("x86_64", target, **kwargs)
     offset = 8 + 2 * 20
-    return struct.pack(">II", 0xCAFEBABE, 2) + struct.pack(">IIIII", 0x0100000C, 0, offset, len(arm), 0) + struct.pack(">IIIII", 0x01000007, 0, offset + len(arm), len(intel), 0) + arm + intel
+    return (
+        struct.pack(">II", 0xCAFEBABE, 2)
+        + struct.pack(">IIIII", 0x0100000C, 0, offset, len(arm), 0)
+        + struct.pack(">IIIII", 0x01000007, 0, offset + len(arm), len(intel), 0)
+        + arm
+        + intel
+    )
 
 
 def uleb(value):
@@ -49,7 +93,8 @@ def uleb(value):
     while True:
         byte, value = value & 127, value >> 7
         result.append(byte | (128 if value else 0))
-        if not value: return bytes(result)
+        if not value:
+            return bytes(result)
 
 
 def remote_thin(arch, target, names, *, flags=0, outside_code=False, legacy=False):
@@ -59,7 +104,9 @@ def remote_thin(arch, target, names, *, flags=0, outside_code=False, legacy=Fals
     offset, code, vmaddr = 32 + commands_size, b"actual-static-crypto-code" * 16, 0x100000000
     terminals = []
     for index, name in enumerate(names):
-        address = offset + (len(code) if outside_code and name.startswith("_quenderin_remote_sdk_") else 0)
+        address = offset + (
+            len(code) if outside_code and name.startswith("_quenderin_remote_sdk_") else 0
+        )
         body = uleb(flags) + uleb(address)
         terminals.append(uleb(len(body)) + body + b"\0")
     root = b""
@@ -75,13 +122,43 @@ def remote_thin(arch, target, names, *, flags=0, outside_code=False, legacy=Fals
             break
         root = candidate
     trie = root + b"".join(terminals)
-    segment = struct.pack("<II16sQQQQiiII", 0x19, 152, b"__TEXT", vmaddr, offset + len(code), 0, offset + len(code), 7, 5, 1, 0)
-    section = struct.pack("<16s16sQQIIIIIIII", b"__text", b"__TEXT", vmaddr + offset, len(code), offset, 0, 0, 0, 0x80000400, 0, 0, 0)
+    segment = struct.pack(
+        "<II16sQQQQiiII",
+        0x19,
+        152,
+        b"__TEXT",
+        vmaddr,
+        offset + len(code),
+        0,
+        offset + len(code),
+        7,
+        5,
+        1,
+        0,
+    )
+    section = struct.pack(
+        "<16s16sQQIIIIIIII",
+        b"__text",
+        b"__TEXT",
+        vmaddr + offset,
+        len(code),
+        offset,
+        0,
+        0,
+        0,
+        0x80000400,
+        0,
+        0,
+        0,
+    )
     uuid = struct.pack("<II16s", 0x1B, 24, bytes([target]) * 16)
     minimum = (13 << 16 | 3 << 8) if target == 1 else (16 << 16 | 4 << 8)
     build = struct.pack("<IIIIII", 0x32, 24, target, minimum, minimum, 0)
-    exports = (struct.pack("<12I", 0x80000022, 48, 0, 0, 0, 0, 0, 0, 0, 0, offset + len(code), len(trie)) if legacy
-               else struct.pack("<IIII", 0x80000033, 16, offset + len(code), len(trie)))
+    exports = (
+        struct.pack("<12I", 0x80000022, 48, 0, 0, 0, 0, 0, 0, 0, 0, offset + len(code), len(trie))
+        if legacy
+        else struct.pack("<IIII", 0x80000033, 16, offset + len(code), len(trie))
+    )
     header = struct.pack("<IIIIIIII", 0xFEEDFACF, cpu, 0, 2, 4, commands_size, 0, 0)
     return header + segment + section + uuid + build + exports + code + trie
 
@@ -104,11 +181,20 @@ class AppleRemotePackageTests(unittest.TestCase):
     def test_clean_apple_executable_has_no_bundled_remote_crypto_exports(self):
         for legacy in (False, True):
             with self.subTest(legacy=legacy):
-                self.assertEqual(prism.bundled_remote_crypto_exports(self.binary(["_main"], legacy=legacy)), {"arm64": []})
+                self.assertEqual(
+                    prism.bundled_remote_crypto_exports(self.binary(["_main"], legacy=legacy)),
+                    {"arm64": []},
+                )
 
     def test_generated_release_apps_preserve_external_symbols_without_changing_test_targets(self):
-        project = (prism.ROOT / "apple/QuenderinApp/Quenderin.xcodeproj/project.pbxproj").read_text()
-        objects = dict(re.findall(r"^\t\t([A-F0-9]{24}) /\* [^\n]+ \*/ = \{\n(.*?)^\t\t\};", project, re.M | re.S))
+        project = (
+            prism.ROOT / "apple/QuenderinApp/Quenderin.xcodeproj/project.pbxproj"
+        ).read_text()
+        objects = dict(
+            re.findall(
+                r"^\t\t([A-F0-9]{24}) /\* [^\n]+ \*/ = \{\n(.*?)^\t\t\};", project, re.M | re.S
+            )
+        )
         applications = set()
         for target in objects.values():
             if "isa = PBXNativeTarget;" not in target:
@@ -117,14 +203,22 @@ class AppleRemotePackageTests(unittest.TestCase):
             application = 'productType = "com.apple.product-type.application";' in target
             if application:
                 applications.add(name)
-            configuration_list = re.search(r"buildConfigurationList = ([A-F0-9]{24})", target).group(1)
-            configurations = re.findall(r"([A-F0-9]{24}) /\* (Debug|Release) \*/", objects[configuration_list])
-            self.assertEqual({configuration for _, configuration in configurations}, {"Debug", "Release"})
+            configuration_list = re.search(
+                r"buildConfigurationList = ([A-F0-9]{24})", target
+            ).group(1)
+            configurations = re.findall(
+                r"([A-F0-9]{24}) /\* (Debug|Release) \*/", objects[configuration_list]
+            )
+            self.assertEqual(
+                {configuration for _, configuration in configurations}, {"Debug", "Release"}
+            )
             for identifier, configuration in configurations:
                 with self.subTest(target=name, configuration=configuration):
                     strip = re.search(r'^\s+STRIP_STYLE = "?([^";]+)"?;', objects[identifier], re.M)
-                    self.assertEqual(strip.group(1) if strip else None,
-                                     "non-global" if application and configuration == "Release" else None)
+                    self.assertEqual(
+                        strip.group(1) if strip else None,
+                        "non-global" if application and configuration == "Release" else None,
+                    )
         self.assertEqual(applications, {"Quenderin", "QuenderinMac"})
 
     def test_signed_app_rejects_bundled_rust_remote_crypto_receipt_or_symbols(self):
@@ -157,9 +251,12 @@ class AppleRemotePackageTests(unittest.TestCase):
                 struct.pack_into("<I", data, command + 8, len(data) + 1)
             else:
                 trie = struct.unpack_from("<I", data, command + 8)[0]
-                data[trie:trie + 5] = b"\0\1x\0\0"
+                data[trie : trie + 5] = b"\0\1x\0\0"
             binary.write_bytes(data)
-            with self.subTest(mutation=mutation), self.assertRaisesRegex(ValueError, "bounds|Cyclic"):
+            with (
+                self.subTest(mutation=mutation),
+                self.assertRaisesRegex(ValueError, "bounds|Cyclic"),
+            ):
                 prism.bundled_remote_crypto_exports(binary)
 
     def test_mac_rejects_bundled_crypto_in_either_architecture(self):
@@ -167,9 +264,13 @@ class AppleRemotePackageTests(unittest.TestCase):
         intel = remote_thin("x86_64", 1, ["_main", self.forbidden[0]])
         offset = 8 + 2 * 20
         binary = self.root / "universal"
-        binary.write_bytes(struct.pack(">II", 0xCAFEBABE, 2)
-                           + struct.pack(">IIIII", 0x0100000C, 0, offset, len(arm), 0)
-                           + struct.pack(">IIIII", 0x01000007, 0, offset + len(arm), len(intel), 0) + arm + intel)
+        binary.write_bytes(
+            struct.pack(">II", 0xCAFEBABE, 2)
+            + struct.pack(">IIIII", 0x0100000C, 0, offset, len(arm), 0)
+            + struct.pack(">IIIII", 0x01000007, 0, offset + len(arm), len(intel), 0)
+            + arm
+            + intel
+        )
         found = prism.bundled_remote_crypto_exports(binary)
         self.assertEqual(found, {"arm64": [], "x86_64": [self.forbidden[0]]})
 
@@ -178,8 +279,19 @@ def cpio_fixture(entries):
     data = bytearray()
     for inode, (name, mode, content) in enumerate(entries + [("TRAILER!!!", 0, b"")]):
         name = name.encode() + b"\0"
-        fields = ("070707", f"{0:06o}", f"{inode:06o}", f"{mode:06o}", f"{0:06o}",
-                  f"{0:06o}", f"{1:06o}", f"{0:06o}", f"{0:011o}", f"{len(name):06o}", f"{len(content):011o}")
+        fields = (
+            "070707",
+            f"{0:06o}",
+            f"{inode:06o}",
+            f"{mode:06o}",
+            f"{0:06o}",
+            f"{0:06o}",
+            f"{1:06o}",
+            f"{0:06o}",
+            f"{0:011o}",
+            f"{len(name):06o}",
+            f"{len(content):011o}",
+        )
         data.extend("".join(fields).encode() + name + content)
     return gzip.compress(bytes(data))
 
@@ -188,7 +300,7 @@ def pkg_fixture(path, entries, second_payload=False):
     payload = cpio_fixture(entries)
     xar = ET.Element("xar")
     toc = ET.SubElement(xar, "toc")
-    for name in (["Quenderin.pkg", "Other.pkg"] if second_payload else ["Quenderin.pkg"]):
+    for name in ["Quenderin.pkg", "Other.pkg"] if second_payload else ["Quenderin.pkg"]:
         component = ET.SubElement(toc, "file")
         ET.SubElement(component, "name").text = name
         ET.SubElement(component, "type").text = "directory"
@@ -201,7 +313,9 @@ def pkg_fixture(path, entries, second_payload=False):
         ET.SubElement(data, "encoding", style="application/octet-stream")
     xml = ET.tostring(xar)
     compressed = zlib.compress(xml)
-    path.write_bytes(struct.pack(">4sHHQQI", b"xar!", 28, 1, len(compressed), len(xml), 0) + compressed + payload)
+    path.write_bytes(
+        struct.pack(">4sHHQQI", b"xar!", 28, 1, len(compressed), len(xml), 0) + compressed + payload
+    )
     return path
 
 
@@ -209,15 +323,16 @@ class ApplePrismTests(unittest.TestCase):
     def setUp(self):
         # Image artifact guards have their own real Mach-O fixture suite. Keep
         # text/source-recovery fixtures independent of that second framework.
-        for name in ('embed_image_evidence', 'verify_image_app', 'verify_no_bundled_remote_crypto'):
+        for name in ("embed_image_evidence", "verify_image_app", "verify_no_bundled_remote_crypto"):
             mock = patch.object(prism, name, return_value={})
-            mock.start(); self.addCleanup(mock.stop)
+            mock.start()
+            self.addCleanup(mock.stop)
         self.scratch = tempfile.TemporaryDirectory(prefix="apple-prism-test-")
         self.addCleanup(self.scratch.cleanup)
         self.root = Path(self.scratch.name)
         for rel in ("shared", "apple/QuenderinKit/Sources/QuenderinKit", "apple/QuenderinApp"):
             (self.root / rel).mkdir(parents=True)
-        (self.root / "apple/QuenderinApp/project.yml").write_text('''targets:
+        (self.root / "apple/QuenderinApp/project.yml").write_text("""targets:
   Quenderin:
     settings:
       base:
@@ -228,14 +343,25 @@ class ApplePrismTests(unittest.TestCase):
       base:
         MARKETING_VERSION: "0.4.0"
         CURRENT_PROJECT_VERSION: 16
-''')
-        for rel in ("shared/prism-runtime.json", "shared/model-catalog.json", "apple/QuenderinKit/Sources/QuenderinKit/ModelCatalog.swift"):
+""")
+        for rel in (
+            "shared/prism-runtime.json",
+            "shared/model-catalog.json",
+            "apple/QuenderinKit/Sources/QuenderinKit/ModelCatalog.swift",
+        ):
             shutil.copyfile(prism.ROOT / rel, self.root / rel)
         self.framework = self.root / "prism-llama.xcframework"
         self.framework.mkdir()
         self.lock = json.loads((self.root / "shared/prism-runtime.json").read_text())
-        for key in ("sourcePatch", "weeklyTextPatch", "beamPatch", "visionPatch", "graniteConverterPatch"):
-            if key not in self.lock: continue
+        for key in (
+            "sourcePatch",
+            "weeklyTextPatch",
+            "beamPatch",
+            "visionPatch",
+            "graniteConverterPatch",
+        ):
+            if key not in self.lock:
+                continue
             patch_path = self.root / self.lock[key]["path"]
             patch_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(prism.ROOT / self.lock[key]["path"], patch_path)
@@ -246,19 +372,36 @@ class ApplePrismTests(unittest.TestCase):
             native = self.framework / identifier / "llama.framework"
             (native / "Headers").mkdir(parents=True)
             (native / "Headers/ggml.h").write_text("GGML_TYPE_PQ2_0 GGML_TYPE_PTQ1_0")
-            (native / "Headers/llama.h").write_text("int quenderin_muse_spark_runtime_abi(void); int quenderin_weekly_text_runtime_abi(void); int quenderin_beam_runtime_abi(void);")
-            (native / "Headers/quenderin_vision.h").write_text("unsigned quenderin_vision_runtime_abi(void);")
-            binary_rel = "llama.framework/Versions/A/llama" if target == 1 else "llama.framework/llama"
+            (native / "Headers/llama.h").write_text(
+                "int quenderin_muse_spark_runtime_abi(void); int quenderin_weekly_text_runtime_abi(void); int quenderin_beam_runtime_abi(void);"
+            )
+            (native / "Headers/quenderin_vision.h").write_text(
+                "unsigned quenderin_vision_runtime_abi(void);"
+            )
+            binary_rel = (
+                "llama.framework/Versions/A/llama" if target == 1 else "llama.framework/llama"
+            )
             binary = self.framework / identifier / binary_rel
             binary.parent.mkdir(parents=True, exist_ok=True)
             binary.write_bytes(fat(target) if target == 1 else thin("arm64", target))
-            libs.append({"LibraryIdentifier": identifier, "LibraryPath": "llama.framework", "BinaryPath": binary_rel,
-                         "SupportedArchitectures": ["arm64", "x86_64"] if target == 1 else ["arm64"],
-                         "SupportedPlatform": "macos" if target == 1 else "ios"})
+            libs.append(
+                {
+                    "LibraryIdentifier": identifier,
+                    "LibraryPath": "llama.framework",
+                    "BinaryPath": binary_rel,
+                    "SupportedArchitectures": ["arm64", "x86_64"] if target == 1 else ["arm64"],
+                    "SupportedPlatform": "macos" if target == 1 else "ios",
+                }
+            )
         (self.framework / "Info.plist").write_bytes(plistlib.dumps({"AvailableLibraries": libs}))
         actual_run = prism.run
-        native_tools = patch.object(prism, "run", side_effect=lambda *args:
-                                    self.tool(*args) if args[:2] == ("xcrun", "nm") else actual_run(*args))
+        native_tools = patch.object(
+            prism,
+            "run",
+            side_effect=lambda *args: (
+                self.tool(*args) if args[:2] == ("xcrun", "nm") else actual_run(*args)
+            ),
+        )
         native_tools.start()
         self.addCleanup(native_tools.stop)
 
@@ -270,27 +413,51 @@ class ApplePrismTests(unittest.TestCase):
         app = self.root / "Quenderin.app"
         contents = app / "Contents" if target == "macos" else app
         contents.mkdir(parents=True)
-        info = {"CFBundleIdentifier": "ai.quenderin.Quenderin", "CFBundleVersion": "16", "CFBundleShortVersionString": "0.4.0", "CFBundleExecutable": "Quenderin"}
+        info = {
+            "CFBundleIdentifier": "ai.quenderin.Quenderin",
+            "CFBundleVersion": "16",
+            "CFBundleShortVersionString": "0.4.0",
+            "CFBundleExecutable": "Quenderin",
+        }
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
         identifier = "macos-arm64_x86_64" if target == "macos" else "ios-arm64"
         native = contents / "Frameworks/llama.framework"
         shutil.copytree(self.framework / identifier / "llama.framework", native)
         executable = contents / ("MacOS/Quenderin" if target == "macos" else "Quenderin")
         executable.parent.mkdir(exist_ok=True)
-        executable.write_bytes(fat(1, executable=True) if target == "macos" else thin("arm64", 2, executable=True))
+        executable.write_bytes(
+            fat(1, executable=True) if target == "macos" else thin("arm64", 2, executable=True)
+        )
         return app, contents, native
 
     def tool(self, *args):
         if args[:2] == ("xcrun", "nm"):
-            return "0000000000000100 T _quenderin_muse_spark_runtime_abi\n0000000000000120 T _quenderin_weekly_text_runtime_abi\n0000000000000140 T _quenderin_beam_runtime_abi\n" + "\n".join("0000000000000200 T _quenderin_vision_" + symbol for symbol in ("runtime_abi", "runtime_revision", "patch_sha256", "create", "load", "generate", "cancel", "free"))
+            return (
+                "0000000000000100 T _quenderin_muse_spark_runtime_abi\n0000000000000120 T _quenderin_weekly_text_runtime_abi\n0000000000000140 T _quenderin_beam_runtime_abi\n"
+                + "\n".join(
+                    "0000000000000200 T _quenderin_vision_" + symbol
+                    for symbol in (
+                        "runtime_abi",
+                        "runtime_revision",
+                        "patch_sha256",
+                        "create",
+                        "load",
+                        "generate",
+                        "cancel",
+                        "free",
+                    )
+                )
+            )
         if args[:3] == ("xcrun", "otool", "-L"):
             return "@rpath/llama.framework/llama"
         if args[:2] == ("codesign", "-d"):
             return "Authority=Apple Distribution\nTeamIdentifier=9M2B2P4KSA"
         if args[:2] == ("pkgutil", "--check-signature"):
-            return ("Status: signed by a developer certificate issued by Apple (Development)\nCertificate Chain:\n"
-                    "    1. 3rd Party Mac Developer Installer: Fixture (9M2B2P4KSA)\n"
-                    "    2. Apple Worldwide Developer Relations Certification Authority\n    3. Apple Root CA")
+            return (
+                "Status: signed by a developer certificate issued by Apple (Development)\nCertificate Chain:\n"
+                "    1. 3rd Party Mac Developer Installer: Fixture (9M2B2P4KSA)\n"
+                "    2. Apple Worldwide Developer Relations Certification Authority\n    3. Apple Root CA"
+            )
         return ""
 
     def ipa(self, app, extra=()):
@@ -381,11 +548,15 @@ class ApplePrismTests(unittest.TestCase):
         self.seal()
         provenance = self.framework / "quenderin-prism-runtime.json"
         valid = provenance.read_text()
-        provenance.write_text(json.dumps({"repository": self.lock["repository"], "revision": "stock"}))
+        provenance.write_text(
+            json.dumps({"repository": self.lock["repository"], "revision": "stock"})
+        )
         with self.assertRaisesRegex(ValueError, "provenance"):
             prism.verify_framework(self.framework, self.root)
         provenance.write_text(valid)
-        (self.framework / "ios-arm64/llama.framework/llama").write_bytes(thin("arm64", 2, code=b"stock"))
+        (self.framework / "ios-arm64/llama.framework/llama").write_bytes(
+            thin("arm64", 2, code=b"stock")
+        )
         with self.assertRaisesRegex(ValueError, "files changed"):
             prism.verify_framework(self.framework, self.root)
 
@@ -418,8 +589,8 @@ class ApplePrismTests(unittest.TestCase):
             (native / "llama").write_bytes(thin("arm64", 2, signed=True))
             result = prism.verify_app(app, "ios", stamp, self.root, signed=True)
             self.assertEqual(result["architectures"], ["arm64"])
-            prism.verify_image_app.assert_called_with(app, 'ios', self.root, True)
-            prism.verify_no_bundled_remote_crypto.assert_called_with(app, 'ios')
+            prism.verify_image_app.assert_called_with(app, "ios", self.root, True)
+            prism.verify_no_bundled_remote_crypto.assert_called_with(app, "ios")
             (contents / "quenderin-model-catalog.json").write_text("{}")
             with self.assertRaisesRegex(ValueError, "Archive catalog"):
                 prism.verify_app(app, "ios", stamp, self.root, signed=True)
@@ -437,9 +608,13 @@ class ApplePrismTests(unittest.TestCase):
             (native / "Headers").rmdir()
             (native / "Versions/A/llama").write_bytes(fat(1, signed=True))
             with patch.object(prism, "native_probe", return_value=prism.PROBE) as probe:
-                result = prism.verify_app(app, "macos", stamp, self.root, signed=True, source_framework=self.framework)
+                result = prism.verify_app(
+                    app, "macos", stamp, self.root, signed=True, source_framework=self.framework
+                )
                 self.assertEqual(result["architectures"], ["arm64", "x86_64"])
-                probe.assert_called_once_with(native, self.framework / "macos-arm64_x86_64/llama.framework/Headers")
+                probe.assert_called_once_with(
+                    native, self.framework / "macos-arm64_x86_64/llama.framework/Headers"
+                )
 
     def test_archive_rejects_unlinked_runtime_and_wrong_app_identity(self):
         stamp = self.seal()
@@ -475,11 +650,15 @@ class ApplePrismTests(unittest.TestCase):
     def test_release_version_follows_source_and_rejects_mismatched_targets(self):
         spec = self.root / "apple/QuenderinApp/project.yml"
         original = spec.read_text()
-        spec.write_text(original.replace('"0.4.0"', '"0.5.0"').replace("VERSION: 16", "VERSION: 18"))
+        spec.write_text(
+            original.replace('"0.4.0"', '"0.5.0"').replace("VERSION: 16", "VERSION: 18")
+        )
         self.assertEqual(prism.release_version(self.root), ("0.5.0", 18))
-        for drift in (original.replace('"0.4.0"', '"0.5.0"', 1),
-                      original.replace("VERSION: 16", "VERSION: 18", 1),
-                      original.replace("CURRENT_PROJECT_VERSION: 16", "CURRENT_PROJECT_VERSION: invalid", 1)):
+        for drift in (
+            original.replace('"0.4.0"', '"0.5.0"', 1),
+            original.replace("VERSION: 16", "VERSION: 18", 1),
+            original.replace("CURRENT_PROJECT_VERSION: 16", "CURRENT_PROJECT_VERSION: invalid", 1),
+        ):
             with self.subTest(spec=drift):
                 spec.write_text(drift)
                 with self.assertRaisesRegex(ValueError, "matching release versions"):
@@ -498,7 +677,15 @@ class ApplePrismTests(unittest.TestCase):
                 prism.verify_app(app, "ios", stamp, self.root, signed=True)
             info["CFBundleVersion"] = "16"
             info_path.write_bytes(plistlib.dumps(info))
-            with patch.object(prism, "run", side_effect=lambda *a: "Signature=adhoc\nTeamIdentifier=9M2B2P4KSA" if a[:2] == ("codesign", "-d") else self.tool(*a)):
+            with patch.object(
+                prism,
+                "run",
+                side_effect=lambda *a: (
+                    "Signature=adhoc\nTeamIdentifier=9M2B2P4KSA"
+                    if a[:2] == ("codesign", "-d")
+                    else self.tool(*a)
+                ),
+            ):
                 with self.assertRaisesRegex(ValueError, "signature"):
                     prism.verify_app(app, "ios", stamp, self.root, signed=True)
             (native / "llama").write_bytes(thin("arm64", 2, code=b"stock runtime"))
@@ -511,13 +698,24 @@ class ApplePrismTests(unittest.TestCase):
     def test_signed_ipa_export_uses_strict_app_checks_and_cleans_scratch(self):
         stamp, app, contents, native = self.packaged_app("ios")
         (native / "llama").write_bytes(thin("arm64", 2, signed=True))
-        package = self.ipa(app, [("Signatures/", b""), ("Signatures/prism-llama.xcframework-ios.signature", b"framework-signature")])
+        package = self.ipa(
+            app,
+            [
+                ("Signatures/", b""),
+                ("Signatures/prism-llama.xcframework-ios.signature", b"framework-signature"),
+            ],
+        )
         export = self.root / "appstoreexport"
         export.mkdir()
         package = package.rename(export / package.name)
         digest = prism.sha(package)
-        (export / "ExportOptions.plist").write_bytes(plistlib.dumps({"method": "app-store-connect"}))
-        with patch.object(prism, "run", side_effect=self.tool), patch.object(prism, "verify_app", wraps=prism.verify_app) as verify:
+        (export / "ExportOptions.plist").write_bytes(
+            plistlib.dumps({"method": "app-store-connect"})
+        )
+        with (
+            patch.object(prism, "run", side_effect=self.tool),
+            patch.object(prism, "verify_app", wraps=prism.verify_app) as verify,
+        ):
             result = prism.verify_distribution(export, "ios", stamp, self.root, self.framework)
             self.assertEqual(result["build"], "16")
             self.assertTrue(verify.call_args.kwargs["signed"])
@@ -533,17 +731,29 @@ class ApplePrismTests(unittest.TestCase):
         entries = [(".", stat.S_IFDIR | 0o755, b""), ("Quenderin.app", stat.S_IFDIR | 0o755, b"")]
         for path in sorted(app.rglob("*")):
             mode = path.lstat().st_mode
-            data = os.readlink(path).encode() if path.is_symlink() else (path.read_bytes() if path.is_file() else b"")
+            data = (
+                os.readlink(path).encode()
+                if path.is_symlink()
+                else (path.read_bytes() if path.is_file() else b"")
+            )
             entries.append(("./Quenderin.app/" + path.relative_to(app).as_posix(), mode, data))
         package = pkg_fixture(self.root / "Quenderin.pkg", entries)
         digest = prism.sha(package)
-        with patch.object(prism, "run", side_effect=self.tool) as tool, patch.object(prism, "native_probe", return_value=prism.PROBE) as probe:
+        with (
+            patch.object(prism, "run", side_effect=self.tool) as tool,
+            patch.object(prism, "native_probe", return_value=prism.PROBE) as probe,
+        ):
             result = prism.verify_distribution(package, "macos", stamp, self.root, self.framework)
-            self.assertEqual(tool.call_args_list[0].args, ("pkgutil", "--check-signature", str(package)))
+            self.assertEqual(
+                tool.call_args_list[0].args, ("pkgutil", "--check-signature", str(package))
+            )
             self.assertEqual(result["architectures"], ["arm64", "x86_64"])
             extracted_framework = probe.call_args.args[0]
             self.assertNotEqual(extracted_framework, native)
-            self.assertEqual(probe.call_args.args[1], self.framework / "macos-arm64_x86_64/llama.framework/Headers")
+            self.assertEqual(
+                probe.call_args.args[1],
+                self.framework / "macos-arm64_x86_64/llama.framework/Headers",
+            )
         self.assertFalse(extracted_framework.exists())
         self.assertEqual(prism.sha(package), digest)
         self.assertTrue((native / "llama").is_symlink())
@@ -561,14 +771,35 @@ class ApplePrismTests(unittest.TestCase):
         archived_app = archive / "Products/Applications/Quenderin.app"
         archived_app.parent.mkdir(parents=True)
         shutil.copytree(app, archived_app)
-        for command, flag, path in (("verify-distribution", "--distribution", package),
-                                    ("verify-archive", "--archive", archive)):
-            with self.subTest(command=command), patch.object(prism, "verify_framework", return_value=stamp) as framework, \
-                    patch.object(prism, "release_profile") as profile, patch.object(prism, "run", side_effect=self.tool), \
-                    patch.object(prism, "verify_app", wraps=prism.verify_app) as verify, patch("sys.stdout", new_callable=io.StringIO) as output, \
-                    patch("sys.argv", ["verify_prism_apple_runtime.py", command, flag, str(path), "--platform", "ios", "--framework", str(self.framework)]):
+        for command, flag, path in (
+            ("verify-distribution", "--distribution", package),
+            ("verify-archive", "--archive", archive),
+        ):
+            with (
+                self.subTest(command=command),
+                patch.object(prism, "verify_framework", return_value=stamp) as framework,
+                patch.object(prism, "release_profile") as profile,
+                patch.object(prism, "run", side_effect=self.tool),
+                patch.object(prism, "verify_app", wraps=prism.verify_app) as verify,
+                patch("sys.stdout", new_callable=io.StringIO) as output,
+                patch(
+                    "sys.argv",
+                    [
+                        "verify_prism_apple_runtime.py",
+                        command,
+                        flag,
+                        str(path),
+                        "--platform",
+                        "ios",
+                        "--framework",
+                        str(self.framework),
+                    ],
+                ),
+            ):
                 prism.main()
-                self.assertEqual(json.loads(output.getvalue())["runtimeRevision"], self.lock["revision"])
+                self.assertEqual(
+                    json.loads(output.getvalue())["runtimeRevision"], self.lock["revision"]
+                )
                 framework.assert_called_once_with(self.framework)
                 profile.assert_called_once_with()
                 self.assertTrue(verify.call_args.kwargs["signed"])
@@ -591,7 +822,9 @@ class ApplePrismTests(unittest.TestCase):
     def test_distribution_accepts_direct_app_but_rejects_external_links(self):
         stamp, app, _, _ = self.packaged_app("ios")
         with patch.object(prism, "run", side_effect=self.tool):
-            self.assertEqual(prism.verify_distribution(app, "ios", stamp, self.root)["platform"], "ios")
+            self.assertEqual(
+                prism.verify_distribution(app, "ios", stamp, self.root)["platform"], "ios"
+            )
         (app / "outside").symlink_to(self.root / "shared")
         with self.assertRaisesRegex(ValueError, "symlink escapes"):
             prism.verify_distribution(app, "ios", stamp, self.root)
@@ -626,7 +859,9 @@ class ApplePrismTests(unittest.TestCase):
         with patch.object(prism, "MAX_EXPORT_BYTES", 32):
             with self.assertRaisesRegex(ValueError, "size limit"):
                 prism.verify_distribution(package, "ios", stamp)
-        with patch.object(prism.shutil, "disk_usage", return_value=shutil._ntuple_diskusage(100, 100, 0)):
+        with patch.object(
+            prism.shutil, "disk_usage", return_value=shutil._ntuple_diskusage(100, 100, 0)
+        ):
             with self.assertRaisesRegex(ValueError, "scratch space"):
                 prism.verify_distribution(package, "ios", stamp)
         self.assertFalse((self.root / "escaped").exists())
@@ -642,13 +877,30 @@ class ApplePrismTests(unittest.TestCase):
             scratch.append(Path(result.name))
             return result
 
-        with patch.object(prism.tempfile, "TemporaryDirectory", side_effect=record_scratch), patch.object(prism, "run", side_effect=lambda *a: "Signature=adhoc\nTeamIdentifier=9M2B2P4KSA" if a[:2] == ("codesign", "-d") else self.tool(*a)):
+        with (
+            patch.object(prism.tempfile, "TemporaryDirectory", side_effect=record_scratch),
+            patch.object(
+                prism,
+                "run",
+                side_effect=lambda *a: (
+                    "Signature=adhoc\nTeamIdentifier=9M2B2P4KSA"
+                    if a[:2] == ("codesign", "-d")
+                    else self.tool(*a)
+                ),
+            ),
+        ):
             with self.assertRaisesRegex(ValueError, "signature"):
                 prism.verify_distribution(package, "ios", stamp, self.root)
         self.assertTrue(scratch)
         self.assertTrue(all(not path.exists() for path in scratch))
         self.assertEqual(prism.sha(package), digest)
-        with patch.object(prism, "run", side_effect=lambda *a: "TeamIdentifier=WRONGTEAM" if a[:2] == ("codesign", "-d") else self.tool(*a)):
+        with patch.object(
+            prism,
+            "run",
+            side_effect=lambda *a: (
+                "TeamIdentifier=WRONGTEAM" if a[:2] == ("codesign", "-d") else self.tool(*a)
+            ),
+        ):
             with self.assertRaisesRegex(ValueError, "signature"):
                 prism.verify_distribution(package, "ios", stamp, self.root)
         (native / "llama").write_bytes(thin("arm64", 2, code=b"wrong-payload"))
@@ -670,9 +922,11 @@ class ApplePrismTests(unittest.TestCase):
         package = self.ipa(app)
         data = bytearray(package.read_bytes())
         end = data.rfind(b"PK\x05\x06")
-        struct.pack_into("<I", data, end + 12, 17 * 1024 ** 2)
+        struct.pack_into("<I", data, end + 12, 17 * 1024**2)
         package.write_bytes(data)
-        with patch.object(prism.zipfile, "ZipFile", side_effect=AssertionError("must not load metadata")):
+        with patch.object(
+            prism.zipfile, "ZipFile", side_effect=AssertionError("must not load metadata")
+        ):
             with self.assertRaisesRegex(ValueError, "oversized IPA ZIP directory"):
                 prism.verify_distribution(package, "ios", stamp)
 
@@ -684,15 +938,23 @@ class ApplePrismTests(unittest.TestCase):
         pkg_fixture(package, [], second_payload=True)
         with self.assertRaisesRegex(ValueError, "exactly one PKG"):
             prism.verify_distribution(package, "macos", stamp)
-        for name, mode, data, reason in (("../escaped", stat.S_IFREG | 0o644, b"unsafe", "escapes"),
-                                         ("Quenderin.app/link", stat.S_IFLNK | 0o777, b"../../escaped", "symlink escapes"),
-                                         ("Quenderin.app/device", stat.S_IFCHR | 0o600, b"", "file type")):
+        for name, mode, data, reason in (
+            ("../escaped", stat.S_IFREG | 0o644, b"unsafe", "escapes"),
+            ("Quenderin.app/link", stat.S_IFLNK | 0o777, b"../../escaped", "symlink escapes"),
+            ("Quenderin.app/device", stat.S_IFCHR | 0o600, b"", "file type"),
+        ):
             with self.subTest(name=name):
                 pkg_fixture(package, [(name, mode, data)])
                 with self.assertRaisesRegex(ValueError, reason):
                     prism.verify_distribution(package, "macos", stamp)
         self.assertFalse((self.root / "escaped").exists())
-        pkg_fixture(package, [("Quenderin.app", stat.S_IFDIR | 0o755, b""), ("Other.app", stat.S_IFDIR | 0o755, b"")])
+        pkg_fixture(
+            package,
+            [
+                ("Quenderin.app", stat.S_IFDIR | 0o755, b""),
+                ("Other.app", stat.S_IFDIR | 0o755, b""),
+            ],
+        )
         with self.assertRaisesRegex(ValueError, "exactly one exported PKG app"):
             prism.verify_distribution(package, "macos", stamp)
 
@@ -701,18 +963,47 @@ class ApplePrismTests(unittest.TestCase):
         digest = prism.sha(package)
         trusted = self.tool("pkgutil", "--check-signature", str(package))
         for status in ("Status: no signature", "Status: signed by untrusted certificate"):
-            with self.subTest(status=status), patch.object(prism.subprocess, "check_output", side_effect=subprocess.CalledProcessError(
-                    1, ["pkgutil", "--check-signature", str(package)], output=status)), \
-                    patch.object(prism.tempfile, "TemporaryDirectory", side_effect=AssertionError("must not allocate extraction scratch")), \
-                    patch.object(prism, "extract_pkg", side_effect=AssertionError("must not extract untrusted package")):
+            with (
+                self.subTest(status=status),
+                patch.object(
+                    prism.subprocess,
+                    "check_output",
+                    side_effect=subprocess.CalledProcessError(
+                        1, ["pkgutil", "--check-signature", str(package)], output=status
+                    ),
+                ),
+                patch.object(
+                    prism.tempfile,
+                    "TemporaryDirectory",
+                    side_effect=AssertionError("must not allocate extraction scratch"),
+                ),
+                patch.object(
+                    prism,
+                    "extract_pkg",
+                    side_effect=AssertionError("must not extract untrusted package"),
+                ),
+            ):
                 with self.assertRaisesRegex(ValueError, "Native command failed.*pkgutil"):
                     prism.verify_distribution(package, "macos", {})
-        for signature in (trusted.replace("(9M2B2P4KSA)", "(WRONGTEAM)") + "\n    4. Unrelated (9M2B2P4KSA)",
-                          trusted.replace("3rd Party Mac Developer Installer:", "Developer ID Installer:"),
-                          trusted + "\n    1. 3rd Party Mac Developer Installer: Other (WRONGTEAM)"):
-            with self.subTest(signature=signature), patch.object(prism.subprocess, "check_output", return_value=signature), \
-                    patch.object(prism.tempfile, "TemporaryDirectory", side_effect=AssertionError("must not allocate extraction scratch")), \
-                    patch.object(prism, "extract_pkg", side_effect=AssertionError("must not extract wrong installer package")):
+        for signature in (
+            trusted.replace("(9M2B2P4KSA)", "(WRONGTEAM)") + "\n    4. Unrelated (9M2B2P4KSA)",
+            trusted.replace("3rd Party Mac Developer Installer:", "Developer ID Installer:"),
+            trusted + "\n    1. 3rd Party Mac Developer Installer: Other (WRONGTEAM)",
+        ):
+            with (
+                self.subTest(signature=signature),
+                patch.object(prism.subprocess, "check_output", return_value=signature),
+                patch.object(
+                    prism.tempfile,
+                    "TemporaryDirectory",
+                    side_effect=AssertionError("must not allocate extraction scratch"),
+                ),
+                patch.object(
+                    prism,
+                    "extract_pkg",
+                    side_effect=AssertionError("must not extract wrong installer package"),
+                ),
+            ):
                 with self.assertRaisesRegex(ValueError, "trusted installer signature"):
                     prism.verify_distribution(package, "macos", {})
         self.assertEqual(prism.sha(package), digest)
@@ -724,7 +1015,7 @@ class ApplePrismTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "bounds"):
             prism.pkg_payload(package)
         header = list(struct.unpack(">4sHHQQI", original[:28]))
-        header[4] = 9 * 1024 ** 2
+        header[4] = 9 * 1024**2
         package.write_bytes(struct.pack(">4sHHQQI", *header) + original[28:])
         with self.assertRaisesRegex(ValueError, "size limit"):
             prism.pkg_payload(package)
@@ -734,20 +1025,29 @@ class ApplePrismTests(unittest.TestCase):
 
     def test_cloud_pre_clone_rejects_missing_explicit_profile_before_mutation(self):
         script = prism.ROOT / "apple/QuenderinApp/ci_scripts/ci_post_clone.sh"
-        env = os.environ | {"CI": "TRUE", "QUENDERIN_RUNTIME": "standard", "CI_PRIMARY_REPOSITORY_PATH": str(prism.ROOT)}
+        env = os.environ | {
+            "CI": "TRUE",
+            "QUENDERIN_RUNTIME": "standard",
+            "CI_PRIMARY_REPOSITORY_PATH": str(prism.ROOT),
+        }
         result = subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("explicit QUENDERIN_RUNTIME=prism", result.stderr)
-
 
     def test_all_cloud_hooks_reject_missing_relative_and_wrong_repository_paths(self):
         scripts = prism.ROOT / "apple/QuenderinApp/ci_scripts"
         for name in ("ci_post_clone.sh", "ci_pre_xcodebuild.sh", "ci_post_xcodebuild.sh"):
             for path in ("", ".", str(self.root / "missing"), str(self.root)):
                 with self.subTest(hook=name, repository=path):
-                    env = os.environ | {"CI": "TRUE", "QUENDERIN_RUNTIME": "prism", "CI_XCODEBUILD_ACTION": "archive",
-                                        "CI_PRIMARY_REPOSITORY_PATH": path}
-                    result = subprocess.run(["bash", str(scripts / name)], env=env, capture_output=True, text=True)
+                    env = os.environ | {
+                        "CI": "TRUE",
+                        "QUENDERIN_RUNTIME": "prism",
+                        "CI_XCODEBUILD_ACTION": "archive",
+                        "CI_PRIMARY_REPOSITORY_PATH": path,
+                    }
+                    result = subprocess.run(
+                        ["bash", str(scripts / name)], env=env, capture_output=True, text=True
+                    )
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn("CI_PRIMARY_REPOSITORY_PATH", result.stderr)
 
@@ -761,29 +1061,60 @@ class ApplePrismTests(unittest.TestCase):
         (self.root / "apple/QuenderinApp").mkdir(exist_ok=True)
         (self.root / "apple/QuenderinKit/Package.swift").write_text("// fixture package")
         (self.root / "apple/QuenderinApp/project.yml").write_text("name: Fixture")
-        (self.root / "scripts/verify_prism_apple_runtime.py").write_text("import sys; print('REPOSITORY_VERIFIER', ' '.join(sys.argv[1:]))")
+        (self.root / "scripts/verify_prism_apple_runtime.py").write_text(
+            "import sys; print('REPOSITORY_VERIFIER', ' '.join(sys.argv[1:]))"
+        )
         native_tools = self.root / "native/remote-crypto/tools"
         native_tools.mkdir(parents=True)
         (native_tools / "native_sdk.py").write_text("# fixture native verifier")
         (self.root / "apple/QuenderinKit/.quenderin-prism-release").write_text("prism\n")
-        env = os.environ | {"CI": "TRUE", "CI_XCODE_CLOUD": "TRUE", "QUENDERIN_RUNTIME": "prism", "QUENDERIN_LLAMA_DIR": "",
-                            "CI_PRIMARY_REPOSITORY_PATH": str(self.root), "CI_XCODEBUILD_ACTION": "archive",
-                            "CI_XCODEBUILD_EXIT_CODE": "0", "CI_PRODUCT_PLATFORM": "iOS", "CI_ARCHIVE_PATH": str(self.root / "adhoc.xcarchive"),
-                            "CI_APP_STORE_SIGNED_APP_PATH": str(self.root / "signed export")}
-        clone = subprocess.run(["bash", str(isolated / "ci_post_clone.sh")], cwd=isolated,
-                               env=env | {"QUENDERIN_RUNTIME": "standard"}, capture_output=True, text=True)
+        env = os.environ | {
+            "CI": "TRUE",
+            "CI_XCODE_CLOUD": "TRUE",
+            "QUENDERIN_RUNTIME": "prism",
+            "QUENDERIN_LLAMA_DIR": "",
+            "CI_PRIMARY_REPOSITORY_PATH": str(self.root),
+            "CI_XCODEBUILD_ACTION": "archive",
+            "CI_XCODEBUILD_EXIT_CODE": "0",
+            "CI_PRODUCT_PLATFORM": "iOS",
+            "CI_ARCHIVE_PATH": str(self.root / "adhoc.xcarchive"),
+            "CI_APP_STORE_SIGNED_APP_PATH": str(self.root / "signed export"),
+        }
+        clone = subprocess.run(
+            ["bash", str(isolated / "ci_post_clone.sh")],
+            cwd=isolated,
+            env=env | {"QUENDERIN_RUNTIME": "standard"},
+            capture_output=True,
+            text=True,
+        )
         self.assertNotEqual(clone.returncode, 0)
         self.assertIn("explicit QUENDERIN_RUNTIME=prism", clone.stderr)
-        for name, command in (("ci_pre_xcodebuild.sh", "verify-release"), ("ci_post_xcodebuild.sh", "verify-distribution")):
+        for name, command in (
+            ("ci_pre_xcodebuild.sh", "verify-release"),
+            ("ci_post_xcodebuild.sh", "verify-distribution"),
+        ):
             with self.subTest(hook=name):
-                result = subprocess.run(["bash", str(isolated / name)], cwd=isolated, env=env, capture_output=True, text=True)
+                result = subprocess.run(
+                    ["bash", str(isolated / name)],
+                    cwd=isolated,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("REPOSITORY_VERIFIER " + command, result.stdout)
                 if command == "verify-distribution":
-                    self.assertIn("--distribution " + env["CI_APP_STORE_SIGNED_APP_PATH"], result.stdout)
+                    self.assertIn(
+                        "--distribution " + env["CI_APP_STORE_SIGNED_APP_PATH"], result.stdout
+                    )
                     self.assertNotIn(env["CI_ARCHIVE_PATH"], result.stdout)
-        missing_export = subprocess.run(["bash", str(isolated / "ci_post_xcodebuild.sh")], cwd=isolated,
-                                        env=env | {"CI_APP_STORE_SIGNED_APP_PATH": ""}, capture_output=True, text=True)
+        missing_export = subprocess.run(
+            ["bash", str(isolated / "ci_post_xcodebuild.sh")],
+            cwd=isolated,
+            env=env | {"CI_APP_STORE_SIGNED_APP_PATH": ""},
+            capture_output=True,
+            text=True,
+        )
         self.assertNotEqual(missing_export.returncode, 0)
         self.assertIn("CI_APP_STORE_SIGNED_APP_PATH", missing_export.stderr)
         self.assertNotIn("REPOSITORY_VERIFIER", missing_export.stdout)
@@ -791,7 +1122,7 @@ class ApplePrismTests(unittest.TestCase):
 
 # Native commands produce only a small platform manifest. This lets the actual
 # shell builders run end to end without source downloads, compilation or weights.
-CLOUD_TOOLS = r'''
+CLOUD_TOOLS = r"""
 import json, os, pathlib, plistlib, sys
 tool = pathlib.Path(sys.argv[0]).name
 args = sys.argv[1:]
@@ -830,84 +1161,123 @@ elif tool == 'xcodebuild':
     frameworks = [pathlib.Path(args[i+1]) for i,a in enumerate(args) if a == '-framework']
     platforms = [json.loads((f / 'fixture.json').read_text()) for f in frameworks]
     output(pathlib.Path(args[args.index('-output') + 1]), platforms)
-'''
+"""
 
 
 class CloudPrerequisiteTests(unittest.TestCase):
     def setUp(self):
-        scratch = os.environ.get('QUENDERIN_DIFFUSION_TEST_SCRATCH') or os.environ.get('RUNNER_TEMP')
+        scratch = os.environ.get("QUENDERIN_DIFFUSION_TEST_SCRATCH") or os.environ.get(
+            "RUNNER_TEMP"
+        )
         if not scratch:
-            raise RuntimeError('Use registered session scratch or hosted RUNNER_TEMP')
-        temporary = tempfile.TemporaryDirectory(dir=scratch, prefix='cloud-prerequisites-')
+            raise RuntimeError("Use registered session scratch or hosted RUNNER_TEMP")
+        temporary = tempfile.TemporaryDirectory(dir=scratch, prefix="cloud-prerequisites-")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.tools = self.root / 'tools'
+        self.tools = self.root / "tools"
         self.tools.mkdir()
-        for name in ('python3', 'df', 'git', 'cmake', 'xcrun', 'xcodebuild', 'upstream'):
+        for name in ("python3", "df", "git", "cmake", "xcrun", "xcodebuild", "upstream"):
             command = self.tools / name
-            command.write_text('#!' + sys.executable + '\n' + CLOUD_TOOLS)
+            command.write_text("#!" + sys.executable + "\n" + CLOUD_TOOLS)
             command.chmod(0o755)
-        self.env = os.environ | {'PATH': str(self.tools) + ':' + os.environ['PATH'],
-                                 'FIXTURE_TOOLS': str(self.tools), 'CI': 'TRUE', 'CI_XCODE_CLOUD': 'TRUE',
-                                 'QUENDERIN_RUNTIME': 'prism', 'QUENDERIN_LLAMA_DIR': ''}
+        self.env = os.environ | {
+            "PATH": str(self.tools) + ":" + os.environ["PATH"],
+            "FIXTURE_TOOLS": str(self.tools),
+            "CI": "TRUE",
+            "CI_XCODE_CLOUD": "TRUE",
+            "QUENDERIN_RUNTIME": "prism",
+            "QUENDERIN_LLAMA_DIR": "",
+        }
 
     def build(self, name, platform, action):
-        repo = self.root / (name + '-' + platform + '-' + action)
-        (repo / 'apple').mkdir(parents=True)
-        script = repo / 'apple' / ('build-' + name + '-xcframework.sh')
-        shutil.copyfile(prism.ROOT / 'apple' / script.name, script)
-        result = subprocess.run(['bash', str(script), str(repo / 'work')],
-                                env=self.env | {'CI_PRODUCT_PLATFORM': platform, 'CI_XCODEBUILD_ACTION': action},
-                                capture_output=True, text=True)
+        repo = self.root / (name + "-" + platform + "-" + action)
+        (repo / "apple").mkdir(parents=True)
+        script = repo / "apple" / ("build-" + name + "-xcframework.sh")
+        shutil.copyfile(prism.ROOT / "apple" / script.name, script)
+        result = subprocess.run(
+            ["bash", str(script), str(repo / "work")],
+            env=self.env | {"CI_PRODUCT_PLATFORM": platform, "CI_XCODEBUILD_ACTION": action},
+            capture_output=True,
+            text=True,
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
-        framework = 'prism-llama.xcframework' if name == 'prism' else 'QuenderinDiffusion.xcframework'
-        manifest = plistlib.loads((repo / 'apple/QuenderinKit/Frameworks' / framework / 'Info.plist').read_bytes())
-        return {(item['SupportedPlatform'], item.get('SupportedPlatformVariant'))
-                for item in manifest['AvailableLibraries']}
+        framework = (
+            "prism-llama.xcframework" if name == "prism" else "QuenderinDiffusion.xcframework"
+        )
+        manifest = plistlib.loads(
+            (repo / "apple/QuenderinKit/Frameworks" / framework / "Info.plist").read_bytes()
+        )
+        return {
+            (item["SupportedPlatform"], item.get("SupportedPlatformVariant"))
+            for item in manifest["AvailableLibraries"]
+        }
 
     def test_ios_test_build_provides_simulator_for_both_real_runtime_builders(self):
-        for name in ('prism', 'diffusion'):
+        for name in ("prism", "diffusion"):
             with self.subTest(runtime=name):
-                self.assertEqual(self.build(name, 'iOS', 'build-for-testing'),
-                                 {('ios', None), ('macos', None), ('ios', 'simulator')})
+                self.assertEqual(
+                    self.build(name, "iOS", "build-for-testing"),
+                    {("ios", None), ("macos", None), ("ios", "simulator")},
+                )
 
     def test_archive_and_mac_test_builds_keep_the_existing_platform_set(self):
-        for name in ('prism', 'diffusion'):
-            for platform, action in (('iOS', 'archive'), ('macOS', 'archive'), ('macOS', 'build-for-testing')):
+        for name in ("prism", "diffusion"):
+            for platform, action in (
+                ("iOS", "archive"),
+                ("macOS", "archive"),
+                ("macOS", "build-for-testing"),
+            ):
                 with self.subTest(runtime=name, platform=platform, action=action):
-                    self.assertEqual(self.build(name, platform, action), {('ios', None), ('macos', None)})
+                    self.assertEqual(
+                        self.build(name, platform, action), {("ios", None), ("macos", None)}
+                    )
 
     def pre_hook(self, **overrides):
-        return subprocess.run(['bash', str(prism.ROOT / 'apple/QuenderinApp/ci_scripts/ci_pre_xcodebuild.sh')],
-                              env=self.env | {'CI_PRIMARY_REPOSITORY_PATH': '',
-                                              'CI_XCODEBUILD_ACTION': 'test-without-building',
-                                              'CI_PRODUCT_PLATFORM': 'macOS'} | overrides,
-                              capture_output=True, text=True)
+        return subprocess.run(
+            ["bash", str(prism.ROOT / "apple/QuenderinApp/ci_scripts/ci_pre_xcodebuild.sh")],
+            env=self.env
+            | {
+                "CI_PRIMARY_REPOSITORY_PATH": "",
+                "CI_XCODEBUILD_ACTION": "test-without-building",
+                "CI_PRODUCT_PLATFORM": "macOS",
+            }
+            | overrides,
+            capture_output=True,
+            text=True,
+        )
 
     def test_transported_test_products_do_not_require_a_source_checkout(self):
-        products = self.root / 'Quenderin.xctestproducts'
+        products = self.root / "Quenderin.xctestproducts"
         products.mkdir()
         result = self.pre_hook(CI_TEST_PRODUCTS_PATH=str(products))
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_test_host_rejects_wrong_profile_noncloud_context_and_missing_products(self):
-        products = self.root / 'Quenderin.xctestproducts'
+        products = self.root / "Quenderin.xctestproducts"
         products.mkdir()
-        for override in ({'QUENDERIN_RUNTIME': 'standard'}, {'QUENDERIN_LLAMA_DIR': '/local/source'},
-                         {'CI': ''}, {'CI_XCODE_CLOUD': ''}, {'CI_TEST_PRODUCTS_PATH': ''},
-                         {'CI_TEST_PRODUCTS_PATH': '.'}, {'CI_TEST_PRODUCTS_PATH': str(products / 'missing')}):
+        for override in (
+            {"QUENDERIN_RUNTIME": "standard"},
+            {"QUENDERIN_LLAMA_DIR": "/local/source"},
+            {"CI": ""},
+            {"CI_XCODE_CLOUD": ""},
+            {"CI_TEST_PRODUCTS_PATH": ""},
+            {"CI_TEST_PRODUCTS_PATH": "."},
+            {"CI_TEST_PRODUCTS_PATH": str(products / "missing")},
+        ):
             with self.subTest(override=override):
-                result = self.pre_hook(**({'CI_TEST_PRODUCTS_PATH': str(products)} | override))
+                result = self.pre_hook(**({"CI_TEST_PRODUCTS_PATH": str(products)} | override))
                 self.assertNotEqual(result.returncode, 0, result.stdout)
 
     def test_build_and_archive_still_require_the_source_checkout(self):
-        products = self.root / 'Quenderin.xctestproducts'
+        products = self.root / "Quenderin.xctestproducts"
         products.mkdir()
-        for action in ('archive', 'build-for-testing', 'build'):
+        for action in ("archive", "build-for-testing", "build"):
             with self.subTest(action=action):
-                result = self.pre_hook(CI_XCODEBUILD_ACTION=action, CI_TEST_PRODUCTS_PATH=str(products))
+                result = self.pre_hook(
+                    CI_XCODEBUILD_ACTION=action, CI_TEST_PRODUCTS_PATH=str(products)
+                )
                 self.assertNotEqual(result.returncode, 0, result.stdout)
-                self.assertIn('CI_PRIMARY_REPOSITORY_PATH', result.stderr)
+                self.assertIn("CI_PRIMARY_REPOSITORY_PATH", result.stderr)
 
 
 if __name__ == "__main__":

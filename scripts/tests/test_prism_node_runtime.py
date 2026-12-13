@@ -1,4 +1,5 @@
 """Exact addon patch and fail-closed preparation tests; no runtime downloads."""
+
 import importlib.util
 import json
 from pathlib import Path
@@ -9,7 +10,9 @@ from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).resolve().parent / "fixtures/node-llama-cpp-3.19.1"
-SPEC = importlib.util.spec_from_file_location("prism_node_runtime", SCRIPTS / "prepare_prism_node_runtime.py")
+SPEC = importlib.util.spec_from_file_location(
+    "prism_node_runtime", SCRIPTS / "prepare_prism_node_runtime.py"
+)
 prism_node = importlib.util.module_from_spec(SPEC)
 sys.path.insert(0, str(SCRIPTS))
 try:
@@ -22,7 +25,9 @@ class PrismNodeRuntimeTests(unittest.TestCase):
     def package(self, root: Path) -> Path:
         package = root / "node-llama-cpp"
         (package / "llama/addon").mkdir(parents=True)
-        (package / "package.json").write_text(json.dumps({"name": "node-llama-cpp", "version": "3.19.1"}))
+        (package / "package.json").write_text(
+            json.dumps({"name": "node-llama-cpp", "version": "3.19.1"})
+        )
         for entry in prism_node.load_patch()["files"]:
             destination = package / entry["path"]
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -30,8 +35,11 @@ class PrismNodeRuntimeTests(unittest.TestCase):
         return package
 
     def provenance(self) -> dict:
-        return {"version": 1, "repository": prism_node.runtime.LOCK["repository"],
-                "revision": prism_node.runtime.LOCK["revision"]}
+        return {
+            "version": 1,
+            "repository": prism_node.runtime.LOCK["repository"],
+            "revision": prism_node.runtime.LOCK["revision"],
+        }
 
     def fetch(self, path: Path) -> dict:
         path.mkdir()
@@ -48,22 +56,37 @@ class PrismNodeRuntimeTests(unittest.TestCase):
             self.assertNotIn("model_params.use_mlock", model)
             self.assertIn("LLAMA_LOAD_MODE_MMAP_MLOCK", model)
             sampler = plan[1][2].decode()
-            self.assertIn("llama_sampler_init_penalties(\n                llama_vocab_n_tokens(model->vocab),", sampler)
-            self.assertIn("llama_sampler_init_dry(\n                model->vocab,\n                strength,", sampler)
+            self.assertIn(
+                "llama_sampler_init_penalties(\n                llama_vocab_n_tokens(model->vocab),",
+                sampler,
+            )
+            self.assertIn(
+                "llama_sampler_init_dry(\n                model->vocab,\n                strength,",
+                sampler,
+            )
             self.assertIn("quenderin-prism-node-runtime.json", plan[2][2].decode())
             self.assertEqual(json.loads(plan[3][2]), prism_node.source_info())
             self.assertIn("quenderin_weekly_text_runtime_abi()", plan[4][2].decode())
             self.assertIn("quenderin_beam_runtime_abi()", plan[4][2].decode())
             self.assertIn("quenderin_muse_spark_runtime_abi()", plan[4][2].decode())
             self.assertIn("AddonContext::ContextAbortRuntimeABI()", plan[4][2].decode())
-            context = next(after.decode() for path, _before, after in plan if path.name == "AddonContext.cpp")
+            context = next(
+                after.decode() for path, _before, after in plan if path.name == "AddonContext.cpp"
+            )
             self.assertIn("context_params.abort_callback = quenderinContextAbortCallback", context)
             self.assertIn("context_params.cb_eval = quenderinContextEvalCallback", context)
             self.assertIn("return ask || !quenderinContextAbortCallback(data)", context)
             self.assertIn('InstanceMethod("requestQuenderinAbort"', context)
-            creation = next(after.decode() for path, _before, after in plan if path.name == "LlamaContext.js")
-            self.assertLess(creation.index('createSignal?.addEventListener("abort", requestContextAbort'), creation.index('contextLoaded = await context._ctx.init()'))
-            self.assertIn('createSignal?.removeEventListener("abort", requestContextAbort)', creation)
+            creation = next(
+                after.decode() for path, _before, after in plan if path.name == "LlamaContext.js"
+            )
+            self.assertLess(
+                creation.index('createSignal?.addEventListener("abort", requestContextAbort'),
+                creation.index("contextLoaded = await context._ctx.init()"),
+            )
+            self.assertIn(
+                'createSignal?.removeEventListener("abort", requestContextAbort)', creation
+            )
             for path, before, _after in plan:
                 self.assertEqual(path.read_bytes(), before)
 
@@ -129,15 +152,21 @@ class PrismNodeRuntimeTests(unittest.TestCase):
             _source, info, backup, _stamp = prism_node.paths(package)
             official = (FIXTURES / "llama.cpp.info.json").read_bytes()
             self.assertEqual(info.read_bytes(), official)
-            with patch.object(prism_node.runtime, "fetch", side_effect=self.fetch), \
-                    patch.object(prism_node.runtime, "verify", side_effect=lambda source: self.provenance()):
+            with (
+                patch.object(prism_node.runtime, "fetch", side_effect=self.fetch),
+                patch.object(
+                    prism_node.runtime, "verify", side_effect=lambda source: self.provenance()
+                ),
+            ):
                 prism_node.prepare(package)
             self.assertEqual((backup / info.name).read_bytes(), official)
             self.assertEqual(json.loads(info.read_text()), prism_node.source_info())
 
     def test_changed_metadata_is_preserved_without_any_partial_edits(self):
-        for changed in (b'{"tag":"user-custom","llamaCppGithubRepo":"user/llama.cpp"}\n',
-                        b'{"tag":"b10068","llamaCppGithubRepo":"ggml-org/llama.cpp"}\n'):
+        for changed in (
+            b'{"tag":"user-custom","llamaCppGithubRepo":"user/llama.cpp"}\n',
+            b'{"tag":"b10068","llamaCppGithubRepo":"ggml-org/llama.cpp"}\n',
+        ):
             with self.subTest(metadata=changed), tempfile.TemporaryDirectory() as directory:
                 package = self.package(Path(directory))
                 source, info, backup, _stamp = prism_node.paths(package)
@@ -147,25 +176,43 @@ class PrismNodeRuntimeTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "preimage"):
                         prism_node.prepare(package)
                     fetch.assert_not_called()
-                self.assertEqual(before, {str(p): p.read_bytes() for p in package.rglob("*") if p.is_file()})
+                self.assertEqual(
+                    before, {str(p): p.read_bytes() for p in package.rglob("*") if p.is_file()}
+                )
                 self.assertFalse(source.exists())
                 self.assertFalse(backup.exists())
 
     def test_prepare_preserves_originals_and_repeat_only_verifies(self):
         with tempfile.TemporaryDirectory() as directory:
             package = self.package(Path(directory))
-            with patch.object(prism_node.runtime, "fetch", side_effect=self.fetch) as fetch, \
-                    patch.object(prism_node.runtime, "verify", side_effect=lambda source: self.provenance()):
+            with (
+                patch.object(prism_node.runtime, "fetch", side_effect=self.fetch) as fetch,
+                patch.object(
+                    prism_node.runtime, "verify", side_effect=lambda source: self.provenance()
+                ),
+            ):
                 first = prism_node.prepare(package)
                 snapshot = {str(p): p.read_bytes() for p in package.rglob("*") if p.is_file()}
                 self.assertEqual(prism_node.prepare(package), first)
                 fetch.assert_called_once()
-                self.assertEqual(snapshot, {str(p): p.read_bytes() for p in package.rglob("*") if p.is_file()})
+                self.assertEqual(
+                    snapshot, {str(p): p.read_bytes() for p in package.rglob("*") if p.is_file()}
+                )
                 source, info, backup, _stamp = prism_node.paths(package)
                 self.assertTrue(source.is_dir())
-                self.assertEqual(json.loads(info.read_text()), {
-                    "tag": prism_node.runtime.LOCK["revision"], "llamaCppGithubRepo": "PrismML-Eng/llama.cpp"})
-                for name in ("AddonModel.cpp", "AddonSampler.cpp", "cloneLlamaCppRepo.js", "llama.cpp.info.json"):
+                self.assertEqual(
+                    json.loads(info.read_text()),
+                    {
+                        "tag": prism_node.runtime.LOCK["revision"],
+                        "llamaCppGithubRepo": "PrismML-Eng/llama.cpp",
+                    },
+                )
+                for name in (
+                    "AddonModel.cpp",
+                    "AddonSampler.cpp",
+                    "cloneLlamaCppRepo.js",
+                    "llama.cpp.info.json",
+                ):
                     self.assertEqual((backup / name).read_bytes(), (FIXTURES / name).read_bytes())
                 changed = package / "llama/addon/AddonSampler.cpp"
                 changed.write_bytes(changed.read_bytes() + b"// later user edit\n")
@@ -176,8 +223,12 @@ class PrismNodeRuntimeTests(unittest.TestCase):
     def test_damaged_metadata_cannot_relabel_an_existing_build(self):
         with tempfile.TemporaryDirectory() as directory:
             package = self.package(Path(directory))
-            with patch.object(prism_node.runtime, "fetch", side_effect=self.fetch), \
-                    patch.object(prism_node.runtime, "verify", side_effect=lambda source: self.provenance()):
+            with (
+                patch.object(prism_node.runtime, "fetch", side_effect=self.fetch),
+                patch.object(
+                    prism_node.runtime, "verify", side_effect=lambda source: self.provenance()
+                ),
+            ):
                 prism_node.prepare(package)
                 info = prism_node.paths(package)[1]
                 info.write_text('{"tag":"stock","llamaCppGithubRepo":"ggml-org/llama.cpp"}')

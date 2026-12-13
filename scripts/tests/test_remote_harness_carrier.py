@@ -1,4 +1,5 @@
 """A carrier test gate cannot pass with incomplete or duplicated native evidence."""
+
 import copy
 from pathlib import Path
 import unittest
@@ -21,7 +22,9 @@ class CarrierEvidenceTests(unittest.TestCase):
 
     def test_duplicate_execution_fails(self):
         with self.assertRaises(gate.ContractError):
-            gate.validate_report(self.log + "\nREMOTE_HARNESS_FIXTURE_PASS " + self.ids[0], self.ids)
+            gate.validate_report(
+                self.log + "\nREMOTE_HARNESS_FIXTURE_PASS " + self.ids[0], self.ids
+            )
 
     def test_unknown_execution_fails(self):
         with self.assertRaises(gate.ContractError):
@@ -29,7 +32,9 @@ class CarrierEvidenceTests(unittest.TestCase):
 
     def test_source_comment_is_not_evidence(self):
         with self.assertRaises(gate.ContractError):
-            gate.validate_report("\n".join("// " + line for line in self.log.splitlines()), self.ids)
+            gate.validate_report(
+                "\n".join("// " + line for line in self.log.splitlines()), self.ids
+            )
 
     def test_duplicate_fixture_fails(self):
         self.doc["requests"].append(copy.deepcopy(self.doc["requests"][0]))

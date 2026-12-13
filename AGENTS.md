@@ -44,3 +44,10 @@ and public store availability in every announcement.
   Console in Apple Developer or App Store Connect in the general browsing profile.
 - See `docs/RELEASE.md` for exact app/track identifiers and signing prerequisites.
   Store access and possession of the Android upload key are separate facts.
+
+## Code formatting
+
+- **Python:** [Ruff](https://docs.astral.sh/ruff/) (`ruff.toml`, `ruff format` / `ruff format --check`, pinned to `0.15.18` in CI).
+- **JS/TS/JSX/TSX/JSON/CSS:** [Oxfmt](https://oxc.rs/docs/guide/usage/formatter) (`.oxfmtrc.json`, `npm run format` / `npm run format:check`, pinned to `0.82.0`).
+- **Go (when present):** `gofmt` (`gofmt -w` / `gofmt -l`).
+- Always format modified files before committing and keep generated/pinned artifacts (`shared/`, `website/`, `native/`, lockfiles) excluded per `.oxfmtrc.json`.

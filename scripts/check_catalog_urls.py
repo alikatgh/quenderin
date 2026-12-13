@@ -18,6 +18,7 @@ only when a PR/push actually TOUCHES a catalog file (the moment a dead URL is in
 release. When something is dead, repoint it with `scripts/refresh_model_hashes.py` (which also
 refreshes the pinned sha256).
 """
+
 from __future__ import annotations
 
 import json
@@ -74,7 +75,9 @@ def main() -> int:
 
     print()
     if dead:
-        print(f"{len(dead)} catalog URL(s) DEAD — repoint via scripts/refresh_model_hashes.py before release:")
+        print(
+            f"{len(dead)} catalog URL(s) DEAD — repoint via scripts/refresh_model_hashes.py before release:"
+        )
         for mid, status in dead:
             print(f"        {mid}: {status}")
         return 1

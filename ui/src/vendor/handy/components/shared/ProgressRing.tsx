@@ -2,7 +2,7 @@
 // Copyright (c) 2025 CJ Pais
 // Adapted from Handy src/components/shared/ProgressRing.tsx at 05efc5fc180197dc0fa9d568dd9812904b723b8b.
 // See THIRD_PARTY_NOTICES.md.
-import React from "react";
+import React from 'react';
 
 interface ProgressRingProps {
   /** 0–1 */

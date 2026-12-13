@@ -11,7 +11,7 @@ import { buildModelManifest, MANIFEST_VERSION } from '../src/manifest';
  */
 describe('canonical model manifest', () => {
   const committed = JSON.parse(
-    readFileSync(resolve(process.cwd(), 'shared/model-catalog.json'), 'utf-8'),
+    readFileSync(resolve(process.cwd(), 'shared/model-catalog.json'), 'utf-8')
   ) as { version: number; models: Array<Record<string, unknown>> };
   const built = buildModelManifest();
 
@@ -23,7 +23,15 @@ describe('canonical model manifest', () => {
   it('matches the desktop catalog field-for-field (run `npm run gen:catalog` if this fails)', () => {
     expect(committed.models.map((m) => m.id).sort()).toEqual(built.models.map((m) => m.id).sort());
 
-    const FIELDS = ['label', 'filename', 'ramGb', 'sizeLabel', 'paramsBillions', 'quantization', 'url'] as const;
+    const FIELDS = [
+      'label',
+      'filename',
+      'ramGb',
+      'sizeLabel',
+      'paramsBillions',
+      'quantization',
+      'url',
+    ] as const;
     for (const cm of committed.models) {
       const bm = built.models.find((m) => m.id === cm.id);
       expect(bm, `model ${cm.id} is in the manifest but not the catalog`).toBeDefined();

@@ -7,6 +7,7 @@ Usage:
 
 Pure Python standard library — zero third-party packages or paid tooling.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,16 +30,16 @@ CANONICAL_BASE = "https://quenderin.org/docs/"
 
 @dataclass(frozen=True)
 class DocPage:
-    slug: str            # "index" -> /docs/, others -> /docs/<slug>
+    slug: str  # "index" -> /docs/, others -> /docs/<slug>
     category: str
-    icon: str            # .qi-* class from ../lucide-icons.css
+    icon: str  # .qi-* class from ../lucide-icons.css
     title: str
     kicker: str
     description: str
     sources: tuple[str, ...]
     extra_section: str | None = None  # key into EXTRA_RENDERERS
-    fold_subdocs: bool = False        # fold extra appended docs after the first when True
-    fold_h2: bool = False             # fold long H2 blocks (e.g. BUG_JOURNAL.md)
+    fold_subdocs: bool = False  # fold extra appended docs after the first when True
+    fold_h2: bool = False  # fold long H2 blocks (e.g. BUG_JOURNAL.md)
 
 
 PAGES: tuple[DocPage, ...] = (
@@ -80,7 +81,6 @@ PAGES: tuple[DocPage, ...] = (
         description="Fix Node/npm build failures, llama.cpp native addon issues, simulator/emulator checks, and physical-device verification runs.",
         sources=("TROUBLESHOOTING.md", "docs/DEVICE_VERIFICATION.md"),
     ),
-
     # Track 2: Product & Governed Agent
     DocPage(
         slug="features",
@@ -127,7 +127,6 @@ PAGES: tuple[DocPage, ...] = (
         extra_section="remote_contracts",
         fold_subdocs=True,
     ),
-
     # Track 3: Models & Hardware Fit
     DocPage(
         slug="models-catalog",
@@ -174,7 +173,6 @@ PAGES: tuple[DocPage, ...] = (
         sources=("docs/INFERENCE_SLO.md", "docs/BENCH_BASELINE.md", "apple/REALITY.md"),
         extra_section="perf_contract",
     ),
-
     # Track 4: Inference 101 & Acceleration
     DocPage(
         slug="inference-101",
@@ -225,7 +223,6 @@ PAGES: tuple[DocPage, ...] = (
         ),
         fold_subdocs=True,
     ),
-
     # Track 5: Architecture, API & Parity
     DocPage(
         slug="architecture",
@@ -278,7 +275,6 @@ PAGES: tuple[DocPage, ...] = (
         ),
         fold_subdocs=True,
     ),
-
     # Track 6: Platforms & Store Distribution
     DocPage(
         slug="apple-native",
@@ -320,7 +316,11 @@ PAGES: tuple[DocPage, ...] = (
         title="Desktop Platforms & Store Channels",
         kicker="Platforms · Desktop",
         description="Windows & Linux desktop strategy, Mac App Store packaging, and Microsoft Store MSIX submission workflow.",
-        sources=("docs/WINDOWS_LINUX_STRATEGY.md", "docs/MAC_APP_STORE.md", "docs/MICROSOFT_STORE.md"),
+        sources=(
+            "docs/WINDOWS_LINUX_STRATEGY.md",
+            "docs/MAC_APP_STORE.md",
+            "docs/MICROSOFT_STORE.md",
+        ),
     ),
     DocPage(
         slug="release-store",
@@ -361,7 +361,6 @@ PAGES: tuple[DocPage, ...] = (
             "docs/audits/2026-06-16-store-compliance-audit.md",
         ),
     ),
-
     # Track 7: Reliability, Design, Research & Evolution
     DocPage(
         slug="failure-modes",
@@ -546,7 +545,7 @@ class MarkdownCompiler:
 
         # Website HTML targets
         if repo_rel.startswith("website/") and repo_rel.endswith(".html"):
-            web_name = repo_rel[len("website/"):]
+            web_name = repo_rel[len("website/") :]
             clean_web = "" if web_name == "index.html" else web_name[:-5]
             return f"../{clean_web}" + (f"#{frag}" if frag else ""), False
 
@@ -591,14 +590,18 @@ class MarkdownCompiler:
             alt = html.escape(m.group(1))
             src = m.group(2).strip()
             if src.startswith("website/"):
-                src = "../" + src[len("website/"):]
+                src = "../" + src[len("website/") :]
             elif not src.startswith(("http://", "https://", "data:")):
-                repo_rel = posixpath.normpath(posixpath.join(self.source_dir, src) if self.source_dir else src)
+                repo_rel = posixpath.normpath(
+                    posixpath.join(self.source_dir, src) if self.source_dir else src
+                )
                 if repo_rel.startswith("website/"):
-                    src = "../" + repo_rel[len("website/"):]
+                    src = "../" + repo_rel[len("website/") :]
                 else:
                     src = f"https://raw.githubusercontent.com/alikatgh/quenderin/main/{repo_rel}"
-            return store_token(f'<img src="{html.escape(src, quote=True)}" alt="{alt}" loading="lazy" />')
+            return store_token(
+                f'<img src="{html.escape(src, quote=True)}" alt="{alt}" loading="lazy" />'
+            )
 
         s = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", repl_image, s)
 
@@ -615,12 +618,18 @@ class MarkdownCompiler:
             return store_token(f'<a href="{html.escape(href, quote=True)}">{label_html}</a>')
 
         # Handle links cleanly even when alt/label has escaped chars or inline code placeholders
-        s = re.sub(r"\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+(?:\s+\"[^\"]*\")?)\)", lambda m: repl_link_wrapper(m), s)
+        s = re.sub(
+            r"\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+(?:\s+\"[^\"]*\")?)\)",
+            lambda m: repl_link_wrapper(m),
+            s,
+        )
 
         def repl_autolink(m: re.Match[str]) -> str:
             url = m.group(1)
             esc = html.escape(url, quote=True)
-            return store_token(f'<a href="{esc}" rel="noopener" target="_blank">{html.escape(url)}</a>')
+            return store_token(
+                f'<a href="{esc}" rel="noopener" target="_blank">{html.escape(url)}</a>'
+            )
 
         # Autolinks <https://...>
         s = re.sub(r"<(https?://[^>]+)>", repl_autolink, s)
@@ -668,7 +677,7 @@ class MarkdownCompiler:
         if text.startswith("---\n"):
             m = re.match(r"^---\n.*?\n---\n", text, re.S)
             if m:
-                text = text[m.end():]
+                text = text[m.end() :]
 
         lines = text.split("\n")
         # Skip duplicate leading H1 when compiling single-heading blocks whose H1 matches subdoc banner
@@ -716,9 +725,9 @@ class MarkdownCompiler:
                     f'<div class="docs-codeblock-bar">'
                     f'<span class="docs-code-lang"><span class="qi qi-terminal" aria-hidden="true"></span>{lang_esc}</span>'
                     f'<button class="docs-copy-btn" type="button"><span class="qi qi-copy" aria-hidden="true"></span><span>Copy</span></button>'
-                    f'</div>'
-                    f'<pre><code>{code_str}</code></pre>'
-                    f'</div>'
+                    f"</div>"
+                    f"<pre><code>{code_str}</code></pre>"
+                    f"</div>"
                 )
                 self.plain_chunks.append("\n".join(code_lines)[:300])
                 continue
@@ -729,12 +738,27 @@ class MarkdownCompiler:
                 raw_lvl = len(m_h.group(1))
                 # Map source H1 -> base_heading_level (2), H2 -> 2 (or 3 if H1 kept), clamp 2..4 visually cleanly:
                 # If doc has H1 only at line 1 it was handled cleanly or promoted so page keeps one <h1>.
-                lvl = min(max(raw_lvl + (self.base_heading_level - 1) if raw_lvl > 1 else self.base_heading_level, 2), 5)
+                lvl = min(
+                    max(
+                        raw_lvl + (self.base_heading_level - 1)
+                        if raw_lvl > 1
+                        else self.base_heading_level,
+                        2,
+                    ),
+                    5,
+                )
                 heading_text = m_h.group(2).strip()
-                m_anchor = re.search(r'<a\s+(?:name|id)=["\']([^"\']+)["\']\s*>\s*</a>', heading_text, re.I)
+                m_anchor = re.search(
+                    r'<a\s+(?:name|id)=["\']([^"\']+)["\']\s*>\s*</a>', heading_text, re.I
+                )
                 explicit_id = m_anchor.group(1).strip() if m_anchor else None
                 if m_anchor:
-                    heading_text = re.sub(r'<a\s+(?:name|id)=["\'][^"\']+["\']\s*>\s*</a>', "", heading_text, flags=re.I).strip()
+                    heading_text = re.sub(
+                        r'<a\s+(?:name|id)=["\'][^"\']+["\']\s*>\s*</a>',
+                        "",
+                        heading_text,
+                        flags=re.I,
+                    ).strip()
                 hid = self.unique_id(explicit_id or heading_text)
                 inline = self.format_inline(heading_text)
                 clean_text = re.sub(r"<[^>]+>", "", inline)
@@ -753,7 +777,9 @@ class MarkdownCompiler:
                     continue
 
                 if lvl in (2, 3):
-                    self.headings.append({"id": hid, "text": html.unescape(clean_text), "level": lvl})
+                    self.headings.append(
+                        {"id": hid, "text": html.unescape(clean_text), "level": lvl}
+                    )
                 blocks.append(
                     f'<h{lvl} id="{hid}">{inline}'
                     f'<a class="docs-heading-anchor" href="#{hid}" aria-label="Link to section">'
@@ -782,7 +808,11 @@ class MarkdownCompiler:
                     qlines.append(q)
                     i += 1
                 if qlines:
-                    m_alert = re.match(r"^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$", qlines[0].strip(), re.I)
+                    m_alert = re.match(
+                        r"^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$",
+                        qlines[0].strip(),
+                        re.I,
+                    )
                     if m_alert:
                         kind = m_alert.group(1).lower()
                         first_rest = m_alert.group(2).strip()
@@ -795,7 +825,12 @@ class MarkdownCompiler:
                             "caution": "qi-shield-alert",
                         }
                         sub_compiler = MarkdownCompiler(
-                            self.source_path, self.current_slug, self.src_map, self.used_ids, False, self.base_heading_level
+                            self.source_path,
+                            self.current_slug,
+                            self.src_map,
+                            self.used_ids,
+                            False,
+                            self.base_heading_level,
                         )
                         sub_compiler.in_callout = True
                         inner_html, _ = sub_compiler._parse_blocks(body_lines, allow_h2_fold=False)
@@ -805,11 +840,16 @@ class MarkdownCompiler:
                             f'<aside class="docs-callout docs-callout--{kind}">'
                             f'<div class="docs-callout-title"><span class="qi {icon_map[kind]}" aria-hidden="true"></span>{kind.upper()}</div>'
                             f'<div class="docs-callout-body">{inner_html}</div>'
-                            f'</aside>'
+                            f"</aside>"
                         )
                     else:
                         sub_compiler = MarkdownCompiler(
-                            self.source_path, self.current_slug, self.src_map, self.used_ids, False, self.base_heading_level
+                            self.source_path,
+                            self.current_slug,
+                            self.src_map,
+                            self.used_ids,
+                            False,
+                            self.base_heading_level,
                         )
                         sub_compiler.in_callout = True
                         inner_html, _ = sub_compiler._parse_blocks(qlines, allow_h2_fold=False)
@@ -828,22 +868,29 @@ class MarkdownCompiler:
                 aligns = parse_table_aligns(lines[i + 1], len(headers))
                 i += 2
                 rows: list[list[str]] = []
-                while i < n and lines[i].strip() and "|" in lines[i] and not lines[i].lstrip().startswith((">", "#")):
+                while (
+                    i < n
+                    and lines[i].strip()
+                    and "|" in lines[i]
+                    and not lines[i].lstrip().startswith((">", "#"))
+                ):
                     rows.append(split_table_row(lines[i]))
                     i += 1
                 th_html = "".join(
-                    f'<th{f" style=\"text-align:{a}\"" if a else ""}>{self.format_inline(h)}</th>'
+                    f"<th{f' style="text-align:{a}"' if a else ''}>{self.format_inline(h)}</th>"
                     for h, a in zip(headers, aligns)
                 )
                 tr_list: list[str] = []
                 for row in rows:
                     padded = row + [""] * max(0, len(headers) - len(row))
                     tds = "".join(
-                        f'<td{f" style=\"text-align:{a}\"" if a else ""}>{self.format_inline(cell)}</td>'
+                        f"<td{f' style="text-align:{a}"' if a else ''}>{self.format_inline(cell)}</td>"
                         for cell, a in zip(padded[: len(headers)], aligns)
                     )
                     tr_list.append(f"<tr>{tds}</tr>")
-                    plain_row = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", " ".join(row)).replace("`", "")
+                    plain_row = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", " ".join(row)).replace(
+                        "`", ""
+                    )
                     self.plain_chunks.append(plain_row)
                 blocks.append(
                     f'<div class="docs-table-wrap"><table>'
@@ -875,7 +922,11 @@ class MarkdownCompiler:
                     or re.match(r"^\s*([-*_])(?:\s*\1){2,}\s*$", nxt)
                     or re.match(r"^(\s*)(?:([-*+])|(\d+[.)]))\s+", nxt)
                     or nst.startswith(("<details", "</details>", "<summary"))
-                    or ("|" in nxt and i + 1 < n and re.match(r"^\s*\|?[\s:|-]+\|[\s:|-]*$", lines[i + 1].strip()))
+                    or (
+                        "|" in nxt
+                        and i + 1 < n
+                        and re.match(r"^\s*\|?[\s:|-]+\|[\s:|-]*$", lines[i + 1].strip())
+                    )
                 ):
                     break
                 para_lines.append(nst)
@@ -934,7 +985,11 @@ class MarkdownCompiler:
             while i < n and lines[i].strip():
                 nxt = lines[i]
                 nxt_indent = len(nxt[: len(nxt) - len(nxt.lstrip(" \t"))].replace("\t", "  "))
-                if nxt_indent > base_indent and not re.match(r"^\s*(?:[-*+]|\d+[.)])\s+", nxt) and not re.match(r"^\s*(`{3,}|~{3,})", nxt):
+                if (
+                    nxt_indent > base_indent
+                    and not re.match(r"^\s*(?:[-*+]|\d+[.)])\s+", nxt)
+                    and not re.match(r"^\s*(`{3,}|~{3,})", nxt)
+                ):
                     item_text_lines.append(nxt.strip())
                     i += 1
                 else:
@@ -1007,7 +1062,9 @@ def parse_table_aligns(sep_line: str, ncols: int) -> list[str]:
 
 
 # Hook inside MarkdownCompiler.format_inline needs clean nested link handler:
-def _make_repl_link_fn(compiler: MarkdownCompiler, store_token: Callable[[str], str], code_tokens: list[str]):
+def _make_repl_link_fn(
+    compiler: MarkdownCompiler, store_token: Callable[[str], str], code_tokens: list[str]
+):
     def _fn(m: re.Match[str]) -> str:
         label_raw = m.group(1)
         href_with_title = m.group(2).strip()
@@ -1020,6 +1077,7 @@ def _make_repl_link_fn(compiler: MarkdownCompiler, store_token: Callable[[str], 
                 f'{label_html}<span class="qi qi-arrow-up-right" aria-hidden="true" style="font-size:0.8em;margin-left:0.15rem"></span></a>'
             )
         return store_token(f'<a href="{html.escape(href, quote=True)}">{label_html}</a>')
+
     return _fn
 
 
@@ -1044,14 +1102,18 @@ def _patched_format_inline(self: MarkdownCompiler, text: str) -> str:
         alt = html.escape(m.group(1))
         src = m.group(2).strip()
         if src.startswith("website/"):
-            src = "../" + src[len("website/"):]
+            src = "../" + src[len("website/") :]
         elif not src.startswith(("http://", "https://", "data:")):
-            repo_rel = posixpath.normpath(posixpath.join(self.source_dir, src) if self.source_dir else src)
+            repo_rel = posixpath.normpath(
+                posixpath.join(self.source_dir, src) if self.source_dir else src
+            )
             if repo_rel.startswith("website/"):
-                src = "../" + repo_rel[len("website/"):]
+                src = "../" + repo_rel[len("website/") :]
             else:
                 src = f"https://raw.githubusercontent.com/alikatgh/quenderin/main/{repo_rel}"
-        return store_token(f'<img src="{html.escape(src, quote=True)}" alt="{alt}" loading="lazy" />')
+        return store_token(
+            f'<img src="{html.escape(src, quote=True)}" alt="{alt}" loading="lazy" />'
+        )
 
     s = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", repl_image, s)
     repl_link = _make_repl_link_fn(self, store_token, code_tokens)
@@ -1140,8 +1202,14 @@ def _split_inline_sentences(inline_html: str) -> list[str]:
                     end_punct += 1
                 # Handle period placed right before closing inline emphasis, e.g. `foo.</strong> Next`
                 if end_punct == i + 1:
-                    m_close_tag = re.match(r"^(?:</strong>|</em>|</del>)+", inline_html[end_punct:], re.I)
-                    if m_close_tag and end_punct + m_close_tag.end() < n and inline_html[end_punct + m_close_tag.end()].isspace():
+                    m_close_tag = re.match(
+                        r"^(?:</strong>|</em>|</del>)+", inline_html[end_punct:], re.I
+                    )
+                    if (
+                        m_close_tag
+                        and end_punct + m_close_tag.end() < n
+                        and inline_html[end_punct + m_close_tag.end()].isspace()
+                    ):
                         end_punct += m_close_tag.end()
 
                 if end_punct < n and inline_html[end_punct].isspace():
@@ -1150,13 +1218,22 @@ def _split_inline_sentences(inline_html: str) -> list[str]:
                         ws_end += 1
                     if ws_end < n:
                         before_plain = _plain_text(inline_html[max(0, i - 28) : i + 1])
-                        is_abbrev = bool(_ABBR_RE.search(before_plain)) or bool(re.search(r"(?:^|[\s(])[A-Z]\.$", before_plain))
-                        is_decimal = i > 0 and inline_html[i - 1].isdigit() and ws_end < n and inline_html[ws_end].isdigit()
+                        is_abbrev = bool(_ABBR_RE.search(before_plain)) or bool(
+                            re.search(r"(?:^|[\s(])[A-Z]\.$", before_plain)
+                        )
+                        is_decimal = (
+                            i > 0
+                            and inline_html[i - 1].isdigit()
+                            and ws_end < n
+                            and inline_html[ws_end].isdigit()
+                        )
                         is_ellipsis = i > 0 and inline_html[i - 1] == "."
                         if not is_abbrev and not is_decimal and not is_ellipsis:
                             after_slice = inline_html[ws_end:]
                             starts_sentence = bool(
-                                re.match(r"^(?:[\"'“'(]*[A-Z]|<(?:strong|em|code|kbd|a)\b)", after_slice)
+                                re.match(
+                                    r"^(?:[\"'“'(]*[A-Z]|<(?:strong|em|code|kbd|a)\b)", after_slice
+                                )
                             )
                             if starts_sentence:
                                 breaks.append(end_punct)
@@ -1232,7 +1309,9 @@ def _split_inline_sentences(inline_html: str) -> list[str]:
         tail_part = sent[p_start:].strip()
         if tail_part:
             parts.append(tail_part)
-        if len(parts) > 1 and re.sub(r"\s+", "", _plain_text(" ".join(parts))) == re.sub(r"\s+", "", _plain_text(sent)):
+        if len(parts) > 1 and re.sub(r"\s+", "", _plain_text(" ".join(parts))) == re.sub(
+            r"\s+", "", _plain_text(sent)
+        ):
             refined.extend(parts)
         else:
             refined.append(sent)
@@ -1253,7 +1332,9 @@ def _group_sentences_to_paragraphs(sentences: list[str], target_chars: int = 240
         slen = plain_lengths[idx]
         is_pivot = bool(
             _STATUS_PREFIX_RE.match(sent)
-            or re.match(r"^<strong>(?:Later|Also|Note|Next|Meanwhile|Instead|However|Importantly)\b", sent)
+            or re.match(
+                r"^<strong>(?:Later|Also|Note|Next|Meanwhile|Instead|However|Importantly)\b", sent
+            )
         )
         if cur and (is_pivot or (cur_len >= 55 and slen >= 260)):
             chunks.append(" ".join(cur))
@@ -1266,9 +1347,14 @@ def _group_sentences_to_paragraphs(sentences: list[str], target_chars: int = 240
         remaining_chars = sum(plain_lengths[idx + 1 :])
         next_is_pivot = idx + 1 < len(sentences) and bool(
             _STATUS_PREFIX_RE.match(sentences[idx + 1])
-            or re.match(r"^<strong>(?:Later|Also|Note|Next|Meanwhile|Instead|However|Importantly)\b", sentences[idx + 1])
+            or re.match(
+                r"^<strong>(?:Later|Also|Note|Next|Meanwhile|Instead|However|Importantly)\b",
+                sentences[idx + 1],
+            )
         )
-        if idx + 1 < len(sentences) and (next_is_pivot or (cur_len >= target_chars and remaining_chars >= 110)):
+        if idx + 1 < len(sentences) and (
+            next_is_pivot or (cur_len >= target_chars and remaining_chars >= 110)
+        ):
             chunks.append(" ".join(cur))
             cur = []
             cur_len = 0
@@ -1307,7 +1393,11 @@ def format_prose_block(inline_html: str, allow_entry_card: bool = True) -> str:
     plain = _plain_text(inline_html).strip()
 
     # Pattern 1: Substantial bold-lead entry paragraph (`**Topic (YYYY-MM-DD):** ...` or `**Topic**: ...`)
-    m_entry = re.match(r"^<strong>((?:(?!</strong>).)+?)(?::</strong>|</strong>:)\s+(.+)$", inline_html.strip(), re.S)
+    m_entry = re.match(
+        r"^<strong>((?:(?!</strong>).)+?)(?::</strong>|</strong>:)\s+(.+)$",
+        inline_html.strip(),
+        re.S,
+    )
     if allow_entry_card and m_entry and len(plain) >= 280:
         raw_title = m_entry.group(1).strip()
         body_html = m_entry.group(2).strip()
@@ -1329,7 +1419,7 @@ def format_prose_block(inline_html: str, allow_entry_card: bool = True) -> str:
             '  <div class="docs-entry-header">'
             f'<span class="docs-entry-title">{raw_title}</span>{date_badge}</div>\n'
             f'  <div class="docs-entry-body">{"".join(rendered_paras)}</div>\n'
-            '</div>'
+            "</div>"
         )
 
     # Pattern 2: Unbroken long narrative paragraphs (>= 380 chars)
@@ -1362,7 +1452,7 @@ def render_extra_section(key: str, used_ids: set[str], headings: list[dict]) -> 
             f'<div class="docs-stat-card"><div class="docs-stat-num">{total_md}</div><div class="docs-stat-label">Canonical Markdown files compiled</div></div>',
             f'<div class="docs-stat-card"><div class="docs-stat-num">{len(cat["models"])}</div><div class="docs-stat-label">Curated models in shared catalog</div></div>',
             '<div class="docs-stat-card"><div class="docs-stat-num">$0</div><div class="docs-stat-label">Self-hosted MIT / OFL / ISC static docs</div></div>',
-            '</div>',
+            "</div>",
         ]
         for cat_name, items in cards_by_cat.items():
             cid = f"track-{slugify(cat_name)}"
@@ -1376,9 +1466,9 @@ def render_extra_section(key: str, used_ids: set[str], headings: list[dict]) -> 
                     f'<div class="docs-card-head"><span class="qi {html.escape(item.icon)}" aria-hidden="true"></span><span>{html.escape(item.title)}</span></div>'
                     f'<div class="docs-card-desc">{html.escape(item.description)}</div>'
                     f'<div class="docs-card-foot">{len(item.sources)} source file{"s" if len(item.sources) != 1 else ""} &rarr;</div>'
-                    f'</a>'
+                    f"</a>"
                 )
-            sections.append('</div>')
+            sections.append("</div>")
         return "\n".join(sections)
 
     if key == "live_models":
@@ -1387,7 +1477,13 @@ def render_extra_section(key: str, used_ids: set[str], headings: list[dict]) -> 
         speech_cat = load_json("shared/speech-model-catalog.json")
         hid = "live-gguf-catalog"
         used_ids.add(hid)
-        headings.append({"id": hid, "text": f"Live Curated GGUF Catalog ({len(cat['models'])} Models)", "level": 2})
+        headings.append(
+            {
+                "id": hid,
+                "text": f"Live Curated GGUF Catalog ({len(cat['models'])} Models)",
+                "level": 2,
+            }
+        )
         rows = []
         for m in cat["models"]:
             langs = ", ".join(m.get("languages", [])) or "en"
@@ -1403,15 +1499,21 @@ def render_extra_section(key: str, used_ids: set[str], headings: list[dict]) -> 
             )
         out = [
             f'<h2 id="{hid}">Live Curated GGUF Catalog ({len(cat["models"])} Models)</h2>',
-            '<p>Generated directly from <code>shared/model-catalog.json</code> (catalog version '
-            f'<code>{html.escape(str(cat.get("version", "")))}</code>). Every download is verified by SHA-256 before loading.</p>',
+            "<p>Generated directly from <code>shared/model-catalog.json</code> (catalog version "
+            f"<code>{html.escape(str(cat.get('version', '')))}</code>). Every download is verified by SHA-256 before loading.</p>",
             '<div class="docs-table-wrap"><table><thead><tr>'
-            '<th>Model</th><th>Params</th><th>Quant</th><th>Download</th><th>Min RAM</th><th>Languages</th><th>SHA-256 Prefix</th>'
-            '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>',
+            "<th>Model</th><th>Params</th><th>Quant</th><th>Download</th><th>Min RAM</th><th>Languages</th><th>SHA-256 Prefix</th>"
+            "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>",
         ]
         hid2 = "image-diffusion-catalog"
         used_ids.add(hid2)
-        headings.append({"id": hid2, "text": f"Local Image Diffusion Catalog ({len(img_cat.get('models', []))} Models)", "level": 2})
+        headings.append(
+            {
+                "id": hid2,
+                "text": f"Local Image Diffusion Catalog ({len(img_cat.get('models', []))} Models)",
+                "level": 2,
+            }
+        )
         img_rows = []
         for im in img_cat.get("models", []):
             defs = im.get("defaults", {})
@@ -1424,25 +1526,47 @@ def render_extra_section(key: str, used_ids: set[str], headings: list[dict]) -> 
                 f"<td>{html.escape(spec)}</td>"
                 f"<td>{html.escape(im.get('license', '—'))}</td></tr>"
             )
-        out.extend([
-            f'<h2 id="{hid2}">Local Image Diffusion Catalog ({len(img_cat.get("models", []))} Models)</h2>',
-            f'<p>Source: <code>shared/image-model-catalog.json</code> — runtime <code>{html.escape(str(img_cat.get("runtime", "")))}</code>, '
-            f'status <code>{html.escape(str(img_cat.get("status", "")))}</code> (verified {html.escape(str(img_cat.get("verifiedAt", "")))}).</p>',
-            '<div class="docs-table-wrap"><table><thead><tr>'
-            '<th>Model</th><th>Publisher</th><th>Transformer</th><th>Default Run</th><th>License</th>'
-            '</tr></thead><tbody>' + "".join(img_rows) + '</tbody></table></div>',
-        ])
+        out.extend(
+            [
+                f'<h2 id="{hid2}">Local Image Diffusion Catalog ({len(img_cat.get("models", []))} Models)</h2>',
+                f"<p>Source: <code>shared/image-model-catalog.json</code> — runtime <code>{html.escape(str(img_cat.get('runtime', '')))}</code>, "
+                f"status <code>{html.escape(str(img_cat.get('status', '')))}</code> (verified {html.escape(str(img_cat.get('verifiedAt', '')))}).</p>",
+                '<div class="docs-table-wrap"><table><thead><tr>'
+                "<th>Model</th><th>Publisher</th><th>Transformer</th><th>Default Run</th><th>License</th>"
+                "</tr></thead><tbody>" + "".join(img_rows) + "</tbody></table></div>",
+            ]
+        )
         hid3 = "speech-dictation-catalog"
         used_ids.add(hid3)
         speech_models = speech_cat.get("models", [])
-        headings.append({"id": hid3, "text": f"Local Speech & Dictation Catalog ({len(speech_models)} Models + Silero VAD v6.2)", "level": 2})
+        headings.append(
+            {
+                "id": hid3,
+                "text": f"Local Speech & Dictation Catalog ({len(speech_models)} Models + Silero VAD v6.2)",
+                "level": 2,
+            }
+        )
         sp_rows = []
         for sp in speech_models:
             langs_list = sp.get("languages", [])
-            langs = ", ".join(langs_list[:6]) + (f" (+{len(langs_list) - 6})" if len(langs_list) > 6 else "")
+            langs = ", ".join(langs_list[:6]) + (
+                f" (+{len(langs_list) - 6})" if len(langs_list) > 6 else ""
+            )
             size_txt = f"{sp['bytes'] / 1e6:.0f} MB" if sp.get("bytes") else "System API"
             sha = (sp.get("sha256") or "")[:12] + "…" if sp.get("sha256") else "—"
-            rt_wer = " · ".join(x for x in [sp.get("realtime"), f"{sp['wordErrorRate']}% WER" if sp.get("wordErrorRate") is not None else None] if x) or "—"
+            rt_wer = (
+                " · ".join(
+                    x
+                    for x in [
+                        sp.get("realtime"),
+                        f"{sp['wordErrorRate']}% WER"
+                        if sp.get("wordErrorRate") is not None
+                        else None,
+                    ]
+                    if x
+                )
+                or "—"
+            )
             sp_rows.append(
                 f"<tr><td><strong>{html.escape(sp['label'])}</strong><br /><code>{html.escape(sp['id'])}</code></td>"
                 f"<td><code>{html.escape(sp.get('engine', '—'))}</code></td>"
@@ -1452,14 +1576,16 @@ def render_extra_section(key: str, used_ids: set[str], headings: list[dict]) -> 
                 f"<td><code>{html.escape(sha)}</code></td></tr>"
             )
         vad = speech_cat.get("vad", {})
-        out.extend([
-            f'<h2 id="{hid3}">Local Speech &amp; Dictation Catalog ({len(speech_models)} Models + Silero VAD v6.2)</h2>',
-            f'<p>Source: <code>shared/speech-model-catalog.json</code> — runtime <code>{html.escape(str(speech_cat.get("runtime", "")))}</code> '
-            f'(paired with Silero VAD v6.2 <code>{html.escape(str(vad.get("localFilename", "")))}</code>, {vad.get("bytes", 0) / 1e6:.2f} MB).</p>',
-            '<div class="docs-table-wrap"><table><thead><tr>'
-            '<th>Model</th><th>Engine</th><th>Speed / WER</th><th>Size</th><th>Languages</th><th>SHA-256 Prefix</th>'
-            '</tr></thead><tbody>' + "".join(sp_rows) + '</tbody></table></div>',
-        ])
+        out.extend(
+            [
+                f'<h2 id="{hid3}">Local Speech &amp; Dictation Catalog ({len(speech_models)} Models + Silero VAD v6.2)</h2>',
+                f"<p>Source: <code>shared/speech-model-catalog.json</code> — runtime <code>{html.escape(str(speech_cat.get('runtime', '')))}</code> "
+                f"(paired with Silero VAD v6.2 <code>{html.escape(str(vad.get('localFilename', '')))}</code>, {vad.get('bytes', 0) / 1e6:.2f} MB).</p>",
+                '<div class="docs-table-wrap"><table><thead><tr>'
+                "<th>Model</th><th>Engine</th><th>Speed / WER</th><th>Size</th><th>Languages</th><th>SHA-256 Prefix</th>"
+                "</tr></thead><tbody>" + "".join(sp_rows) + "</tbody></table></div>",
+            ]
+        )
         return "\n".join(out)
 
     if key == "experimental_engines":
@@ -1470,7 +1596,9 @@ def render_extra_section(key: str, used_ids: set[str], headings: list[dict]) -> 
         speech = load_json("shared/speech-runtime.json")
         hid = "experimental-provenance-manifests"
         used_ids.add(hid)
-        headings.append({"id": hid, "text": "Live Runtime Provenance & Artifact Manifests", "level": 2})
+        headings.append(
+            {"id": hid, "text": "Live Runtime Provenance & Artifact Manifests", "level": 2}
+        )
         exp_rows = []
         for item in exp.get("models", []):
             exp_rows.append(
@@ -1481,28 +1609,30 @@ def render_extra_section(key: str, used_ids: set[str], headings: list[dict]) -> 
                 f"<td><code>{html.escape(str(item.get('artifactManifest', '—')))}</code></td></tr>"
             )
         muse_bytes = sum(a.get("downloadBytes", 0) for a in muse.get("artifacts", []))
-        return "\n".join([
-            f'<h2 id="{hid}">Live Runtime Provenance &amp; Artifact Manifests</h2>',
-            '<aside class="docs-callout docs-callout--warning">'
-            '<div class="docs-callout-title"><span class="qi qi-alert-triangle" aria-hidden="true"></span>VERIFICATION BOUNDARY</div>'
-            '<div class="docs-callout-body"><p>Per <code>shared/experimental-model-support.json</code> '
-            f'(reviewed {html.escape(str(exp.get("reviewedAt", "")))}), <code>shared/diffusion-runtime.json</code> '
-            f'(ABI v{diff.get("abiVersion", 2)}, <code>inferenceVerified: {str(diff.get("inferenceVerified", False)).lower()}</code>), and '
-            f'<code>shared/speech-runtime.json</code> (ABI v{speech.get("abiVersion", 1)}, <code>inferenceVerified: {str(speech.get("inferenceVerified", False)).lower()}</code>), '
-            'source integration and hosted fixture compilation are tracked separately from on-device tested inference.</p></div></aside>',
-            '<div class="docs-table-wrap"><table><thead><tr>'
-            '<th>Model ID</th><th>Status</th><th>In Public Store</th><th>Modalities</th><th>Manifest</th>'
-            '</tr></thead><tbody>' + "".join(exp_rows) + '</tbody></table></div>',
-            f'<p><strong>Prism runtime pin:</strong> <code>{html.escape(prism.get("repository", ""))}</code> @ <code>{html.escape(prism.get("revision", "")[:12])}</code> '
-            f'(default model <code>{html.escape(prism.get("modelId", ""))}</code>, {prism.get("downloadBytes", 0) / 1e9:.2f} GB).</p>',
-            f'<p><strong>Muse Spark manifest:</strong> <code>{html.escape(muse.get("modelId", ""))}</code> — {len(muse.get("artifacts", []))} split GGUF shards '
-            f'({muse_bytes / 1e9:.2f} GB total) listed in <code>shared/muse-spark-artifacts.json</code>.</p>',
-            f'<p><strong>Diffusion runtime pin:</strong> <code>{html.escape(diff.get("repository", ""))}</code> @ <code>{html.escape(diff.get("revision", "")[:12])}</code> '
-            f'(ABI v{diff.get("abiVersion", 2)}, supporting {", ".join(html.escape(c) for c in diff.get("capabilities", []))}).</p>',
-            f'<p><strong>Speech &amp; Hex runtime pin:</strong> <code>{html.escape(speech.get("repository", ""))}</code> @ <code>{html.escape(speech.get("revision", "")[:12])}</code> '
-            f'+ <code>{html.escape(speech.get("hex", {}).get("repository", ""))}</code> @ <code>{html.escape(speech.get("hex", {}).get("revision", "")[:12])}</code> '
-            f'(ABI v{speech.get("abiVersion", 1)}, Hex Local API v{html.escape(str(speech.get("hex", {}).get("localApiVersion", "2")))}).</p>',
-        ])
+        return "\n".join(
+            [
+                f'<h2 id="{hid}">Live Runtime Provenance &amp; Artifact Manifests</h2>',
+                '<aside class="docs-callout docs-callout--warning">'
+                '<div class="docs-callout-title"><span class="qi qi-alert-triangle" aria-hidden="true"></span>VERIFICATION BOUNDARY</div>'
+                '<div class="docs-callout-body"><p>Per <code>shared/experimental-model-support.json</code> '
+                f"(reviewed {html.escape(str(exp.get('reviewedAt', '')))}), <code>shared/diffusion-runtime.json</code> "
+                f"(ABI v{diff.get('abiVersion', 2)}, <code>inferenceVerified: {str(diff.get('inferenceVerified', False)).lower()}</code>), and "
+                f"<code>shared/speech-runtime.json</code> (ABI v{speech.get('abiVersion', 1)}, <code>inferenceVerified: {str(speech.get('inferenceVerified', False)).lower()}</code>), "
+                "source integration and hosted fixture compilation are tracked separately from on-device tested inference.</p></div></aside>",
+                '<div class="docs-table-wrap"><table><thead><tr>'
+                "<th>Model ID</th><th>Status</th><th>In Public Store</th><th>Modalities</th><th>Manifest</th>"
+                "</tr></thead><tbody>" + "".join(exp_rows) + "</tbody></table></div>",
+                f"<p><strong>Prism runtime pin:</strong> <code>{html.escape(prism.get('repository', ''))}</code> @ <code>{html.escape(prism.get('revision', '')[:12])}</code> "
+                f"(default model <code>{html.escape(prism.get('modelId', ''))}</code>, {prism.get('downloadBytes', 0) / 1e9:.2f} GB).</p>",
+                f"<p><strong>Muse Spark manifest:</strong> <code>{html.escape(muse.get('modelId', ''))}</code> — {len(muse.get('artifacts', []))} split GGUF shards "
+                f"({muse_bytes / 1e9:.2f} GB total) listed in <code>shared/muse-spark-artifacts.json</code>.</p>",
+                f"<p><strong>Diffusion runtime pin:</strong> <code>{html.escape(diff.get('repository', ''))}</code> @ <code>{html.escape(diff.get('revision', '')[:12])}</code> "
+                f"(ABI v{diff.get('abiVersion', 2)}, supporting {', '.join(html.escape(c) for c in diff.get('capabilities', []))}).</p>",
+                f"<p><strong>Speech &amp; Hex runtime pin:</strong> <code>{html.escape(speech.get('repository', ''))}</code> @ <code>{html.escape(speech.get('revision', '')[:12])}</code> "
+                f"+ <code>{html.escape(speech.get('hex', {}).get('repository', ''))}</code> @ <code>{html.escape(speech.get('hex', {}).get('revision', '')[:12])}</code> "
+                f"(ABI v{speech.get('abiVersion', 1)}, Hex Local API v{html.escape(str(speech.get('hex', {}).get('localApiVersion', '2')))}).</p>",
+            ]
+        )
 
     if key == "perf_contract":
         perf = load_json("shared/inference-performance-contract.json")
@@ -1510,11 +1640,13 @@ def render_extra_section(key: str, used_ids: set[str], headings: list[dict]) -> 
         used_ids.add(hid)
         headings.append({"id": hid, "text": "Shared Inference Performance Contract", "level": 2})
         fields = ", ".join(f"<code>{html.escape(f)}</code>" for f in perf.get("sampleFields", []))
-        return "\n".join([
-            f'<h2 id="{hid}">Shared Inference Performance Contract</h2>',
-            f'<p>From <code>shared/inference-performance-contract.json</code> (schema v{perf.get("schemaVersion", 1)}):</p>',
-            f'<p>Recorded sample fields across platforms: {fields}.</p>',
-        ])
+        return "\n".join(
+            [
+                f'<h2 id="{hid}">Shared Inference Performance Contract</h2>',
+                f"<p>From <code>shared/inference-performance-contract.json</code> (schema v{perf.get('schemaVersion', 1)}):</p>",
+                f"<p>Recorded sample fields across platforms: {fields}.</p>",
+            ]
+        )
 
     if key == "remote_contracts":
         nc = load_json("shared/native-connections-contract.json")
@@ -1522,17 +1654,19 @@ def render_extra_section(key: str, used_ids: set[str], headings: list[dict]) -> 
         hid = "shared-remote-contracts"
         used_ids.add(hid)
         headings.append({"id": hid, "text": "Shared Connection & Provider Contracts", "level": 2})
-        return "\n".join([
-            f'<h2 id="{hid}">Shared Connection &amp; Provider Contracts</h2>',
-            '<div class="docs-table-wrap"><table><thead><tr><th>Contract</th><th>Schema Version</th><th>Status / Policy</th><th>Details</th></tr></thead><tbody>'
-            f'<tr><td><code>native-connections-contract.json</code></td><td>{nc.get("schemaVersion", "—")}</td>'
-            f'<td><code>{html.escape(str(nc.get("status", "—")))}</code></td>'
-            f'<td>Destinations: {html.escape(", ".join(nc.get("destinations", [])))}</td></tr>'
-            f'<tr><td><code>deepseek-provider-contract.json</code></td><td>{ds.get("schemaVersion", "—")}</td>'
-            f'<td><code>{html.escape(str(ds.get("catalogPolicy", "—")))}</code></td>'
-            f'<td>Models: {html.escape(", ".join(m.get("id", "") for m in ds.get("models", [])))}</td></tr>'
-            '</tbody></table></div>',
-        ])
+        return "\n".join(
+            [
+                f'<h2 id="{hid}">Shared Connection &amp; Provider Contracts</h2>',
+                '<div class="docs-table-wrap"><table><thead><tr><th>Contract</th><th>Schema Version</th><th>Status / Policy</th><th>Details</th></tr></thead><tbody>'
+                f"<tr><td><code>native-connections-contract.json</code></td><td>{nc.get('schemaVersion', '—')}</td>"
+                f"<td><code>{html.escape(str(nc.get('status', '—')))}</code></td>"
+                f"<td>Destinations: {html.escape(', '.join(nc.get('destinations', [])))}</td></tr>"
+                f"<tr><td><code>deepseek-provider-contract.json</code></td><td>{ds.get('schemaVersion', '—')}</td>"
+                f"<td><code>{html.escape(str(ds.get('catalogPolicy', '—')))}</code></td>"
+                f"<td>Models: {html.escape(', '.join(m.get('id', '') for m in ds.get('models', [])))}</td></tr>"
+                "</tbody></table></div>",
+            ]
+        )
 
     return ""
 
@@ -1551,7 +1685,9 @@ def render_page_html(
     if page.slug == "index":
         # Render docs/README intro then the interactive card hub
         raw_md = (ROOT / page.sources[0]).read_text(encoding="utf-8", errors="replace")
-        comp = MarkdownCompiler(page.sources[0], page.slug, src_map, used_ids, fold_h2=False, base_heading_level=2)
+        comp = MarkdownCompiler(
+            page.sources[0], page.slug, src_map, used_ids, fold_h2=False, base_heading_level=2
+        )
         compiled = comp.compile(raw_md)
         if page.extra_section:
             body_parts.append(render_extra_section(page.extra_section, used_ids, headings))
@@ -1559,7 +1695,7 @@ def render_page_html(
         plain_chunks.extend(comp.plain_chunks)
         body_parts.append('<section class="docs-subdoc">')
         body_parts.append(compiled)
-        body_parts.append('</section>')
+        body_parts.append("</section>")
     else:
         for idx, src in enumerate(page.sources):
             raw_md = (ROOT / src).read_text(encoding="utf-8", errors="replace")
@@ -1570,7 +1706,12 @@ def render_page_html(
                 if first_non_empty is not None and re.match(r"^#\s+.+$", md_lines[first_non_empty]):
                     md_to_compile = "\n".join(md_lines[first_non_empty + 1 :])
             comp = MarkdownCompiler(
-                src, page.slug, src_map, used_ids, fold_h2=page.fold_h2, base_heading_level=2 if idx == 0 and len(page.sources) == 1 else 3
+                src,
+                page.slug,
+                src_map,
+                used_ids,
+                fold_h2=page.fold_h2,
+                base_heading_level=2 if idx == 0 and len(page.sources) == 1 else 3,
             )
             sub_html = comp.compile(md_to_compile)
             src_id = f"src-{slugify(src)}"
@@ -1578,18 +1719,21 @@ def render_page_html(
             if len(page.sources) > 1:
                 headings.append({"id": src_id, "text": src, "level": 2})
                 sub_title = sanitize_repo_text(
-                    next((l.lstrip("# ").strip() for l in raw_md.splitlines() if l.startswith("# ")), src)
+                    next(
+                        (l.lstrip("# ").strip() for l in raw_md.splitlines() if l.startswith("# ")),
+                        src,
+                    )
                 )
                 inner = (
                     f'<div class="docs-subdoc-meta">'
                     f'<span><span class="qi qi-file-text" aria-hidden="true"></span> <code>{html.escape(src)}</code></span>'
                     f'<a href="{REPO_BLOB_BASE}{html.escape(src, quote=True)}" rel="noopener" target="_blank">View on GitHub <span class="qi qi-arrow-up-right" aria-hidden="true"></span></a>'
-                    f'</div>\n{sub_html}'
+                    f"</div>\n{sub_html}"
                 )
                 if page.fold_subdocs and idx > 0:
                     body_parts.append(
                         f'<details class="docs-fold docs-subdoc" id="{src_id}">'
-                        f'<summary><span><strong>{html.escape(sub_title)}</strong> &mdash; <code>{html.escape(src)}</code></span>'
+                        f"<summary><span><strong>{html.escape(sub_title)}</strong> &mdash; <code>{html.escape(src)}</code></span>"
                         f'<span class="qi qi-chevron-down" aria-hidden="true"></span></summary>'
                         f'<div class="docs-fold-body">{inner}</div></details>'
                     )
@@ -1597,7 +1741,7 @@ def render_page_html(
                     body_parts.append(
                         f'<section class="docs-subdoc" id="{src_id}">'
                         f'<h2 id="{src_id}-heading">{html.escape(sub_title)}</h2>'
-                        f'{inner}</section>'
+                        f"{inner}</section>"
                     )
             else:
                 body_parts.append(sub_html)
@@ -1625,13 +1769,13 @@ def render_page_html(
             items_html.append(
                 f'<li><a href="{html.escape(page_href(gp.slug))}"{active_cls}>'
                 f'<span class="qi {html.escape(gp.icon)}" aria-hidden="true"></span>'
-                f'<span>{html.escape(gp.title)}</span></a></li>'
+                f"<span>{html.escape(gp.title)}</span></a></li>"
             )
         sidebar_groups.append(
             f'<div class="docs-nav-group">'
             f'<div class="docs-group-label">{html.escape(gname)}</div>'
             f'<ul class="docs-nav-list">{"".join(items_html)}</ul>'
-            f'</div>'
+            f"</div>"
         )
     sidebar_html = "".join(sidebar_groups)
 
@@ -1655,10 +1799,10 @@ def render_page_html(
     sources_drawer = (
         f'<details class="docs-sources">'
         f'<summary><span class="docs-sources-title"><span class="qi qi-folder-open" aria-hidden="true"></span>'
-        f'<span>Compiled from {len(page.sources)} canonical source file{"s" if len(page.sources) != 1 else ""}</span></span>'
+        f"<span>Compiled from {len(page.sources)} canonical source file{'s' if len(page.sources) != 1 else ''}</span></span>"
         f'<span class="qi qi-chevron-down" aria-hidden="true"></span></summary>'
         f'<div class="docs-sources-list">{source_pills}</div>'
-        f'</details>'
+        f"</details>"
     )
 
     # Pager
@@ -1667,42 +1811,42 @@ def render_page_html(
         f'<span class="docs-pager-dir"><span class="qi qi-arrow-left" aria-hidden="true"></span>Previous</span>'
         f'<span class="docs-pager-title">{html.escape(prev_page.title)}</span></a>'
         if prev_page
-        else '<div></div>'
+        else "<div></div>"
     )
     next_html = (
         f'<a class="docs-pager-card docs-pager-card--next" href="{html.escape(page_href(next_page.slug))}">'
         f'<span class="docs-pager-dir">Next<span class="qi qi-arrow-right" aria-hidden="true"></span></span>'
         f'<span class="docs-pager-title">{html.escape(next_page.title)}</span></a>'
         if next_page
-        else '<div></div>'
+        else "<div></div>"
     )
 
     page_title_full = page.title if page.slug == "index" else f"{page.title} — Quenderin Docs"
     hero_or_header = (
         f'<div class="docs-hero">'
         f'<div class="docs-kicker"><span class="qi {html.escape(page.icon)}" aria-hidden="true"></span>{html.escape(page.kicker)}</div>'
-        f'<h1>{html.escape(page.title)}</h1>'
+        f"<h1>{html.escape(page.title)}</h1>"
         f'<p class="docs-lead" style="margin-bottom:0">{html.escape(page.description)}</p>'
         f'<div class="docs-hero-actions">'
         f'<a class="btn btn-primary" href="quickstart"><span class="qi qi-rocket" aria-hidden="true"></span>Quickstart</a>'
         f'<a class="btn btn-ghost" href="models-catalog"><span class="qi qi-cpu" aria-hidden="true"></span>Models (28)</a>'
         f'<a class="btn btn-ghost" href="architecture"><span class="qi qi-layers" aria-hidden="true"></span>Architecture</a>'
         f'<a class="btn btn-ghost" href="api-reference"><span class="qi qi-braces" aria-hidden="true"></span>API Reference</a>'
-        f'</div></div>'
+        f"</div></div>"
         if page.slug == "index"
         else (
             f'<div class="docs-breadcrumbs">'
             f'<a href="../">Quenderin</a><span class="qi qi-chevron-right" aria-hidden="true"></span>'
             f'<a href="./">Docs</a><span class="qi qi-chevron-right" aria-hidden="true"></span>'
-            f'<span>{html.escape(page.category)}</span></div>'
+            f"<span>{html.escape(page.category)}</span></div>"
             f'<div class="docs-kicker"><span class="qi {html.escape(page.icon)}" aria-hidden="true"></span>{html.escape(page.kicker)}</div>'
-            f'<h1>{html.escape(page.title)}</h1>'
+            f"<h1>{html.escape(page.title)}</h1>"
             f'<p class="docs-lead">{html.escape(page.description)}</p>'
             f'<div class="docs-meta-bar">'
             f'<span class="docs-meta-chip"><span class="qi qi-clock" aria-hidden="true"></span>{read_mins} min read ({word_count:,} words)</span>'
             f'<span class="docs-meta-chip"><span class="qi qi-file-text" aria-hidden="true"></span>{len(page.sources)} source doc{"s" if len(page.sources) != 1 else ""}</span>'
             f'<span class="docs-meta-chip"><span class="qi qi-shield-check" aria-hidden="true"></span>Self-hosted &middot; zero third-party requests</span>'
-            f'</div>'
+            f"</div>"
         )
     )
 
@@ -1871,7 +2015,9 @@ def validate_internal_links(generated_files: dict[pathlib.Path, str]) -> list[st
             elif target_part.startswith("../"):
                 rel = target_part[3:].rstrip("/")
                 candidates = [
-                    ROOT / "website" / "index.html" if rel == "" else ROOT / "website" / f"{rel}.html",
+                    ROOT / "website" / "index.html"
+                    if rel == ""
+                    else ROOT / "website" / f"{rel}.html",
                     ROOT / "website" / rel / "index.html",
                     ROOT / "website" / rel,
                 ]
@@ -1912,7 +2058,9 @@ def build_all() -> dict[pathlib.Path, str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Verify website/docs matches generated output")
+    parser.add_argument(
+        "--check", action="store_true", help="Verify website/docs matches generated output"
+    )
     args = parser.parse_args(argv)
 
     generated = build_all()
@@ -1937,7 +2085,9 @@ def main(argv: list[str] | None = None) -> int:
         if stale or extra_html:
             print(f"STALE website/docs files: {stale}; extra HTML: {extra_html}", file=sys.stderr)
             return 1
-        print(f"OK: {len(PAGES)} docs pages and search index match ({sum(len(p.sources) for p in PAGES)} sources, 0 broken links)")
+        print(
+            f"OK: {len(PAGES)} docs pages and search index match ({sum(len(p.sources) for p in PAGES)} sources, 0 broken links)"
+        )
         return 0
 
     DOCS_OUT.mkdir(parents=True, exist_ok=True)
@@ -1946,7 +2096,9 @@ def main(argv: list[str] | None = None) -> int:
             old.unlink()
     for path, content in generated.items():
         path.write_text(content, encoding="utf-8")
-    print(f"Generated {len(PAGES)} docs pages + search index ({sum(len(p.sources) for p in PAGES)} sources, 0 broken links)")
+    print(
+        f"Generated {len(PAGES)} docs pages + search index ({sum(len(p.sources) for p in PAGES)} sources, 0 broken links)"
+    )
     return 0
 
 

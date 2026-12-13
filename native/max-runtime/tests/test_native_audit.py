@@ -1,4 +1,5 @@
 """Inert archive/readelf-output fixtures only; no native build or SDK loads."""
+
 import hashlib
 import json
 import pathlib
@@ -45,17 +46,33 @@ class NativeAudit(unittest.TestCase):
             root = pathlib.Path(directory)
             packages = []
             for name, members in [
-                ("max-core", {"modular/lib/libmax.so": b"\x7fELF-inert-nvshmem-data",
-                              "max/engine/api.py": b"from max import _core\nraise RuntimeError('never run')\n"}),
-                ("max-shmem-libs", {"modular/lib/libnvshmem_host.so.3": b"\x7fELF-inert-nvshmem-host"}),
+                (
+                    "max-core",
+                    {
+                        "modular/lib/libmax.so": b"\x7fELF-inert-nvshmem-data",
+                        "max/engine/api.py": b"from max import _core\nraise RuntimeError('never run')\n",
+                    },
+                ),
+                (
+                    "max-shmem-libs",
+                    {"modular/lib/libnvshmem_host.so.3": b"\x7fELF-inert-nvshmem-host"},
+                ),
             ]:
                 path = root / (name + ".whl")
                 with zipfile.ZipFile(path, "w") as wheel:
                     for filename, data in members.items():
                         wheel.writestr(filename, data)
-                packages.append({"name": name, "version": "26.7.0", "filename": path.name,
-                                 "size": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+                packages.append(
+                    {
+                        "name": name,
+                        "version": "26.7.0",
+                        "filename": path.name,
+                        "size": path.stat().st_size,
+                        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                    }
+                )
             calls = []
+
             def inert_readelf(command, **kwargs):
                 self.assertEqual(command[0], "/usr/bin/readelf")
                 self.assertGreater(kwargs["deadline"], time.monotonic())
@@ -66,18 +83,30 @@ class NativeAudit(unittest.TestCase):
                 self.assertEqual(candidate.read_bytes()[:4], b"\x7fELF")
                 self.assertEqual(candidate.stat().st_mode & 0o111, 0)
                 return READELF.encode(), b""
+
             with patch("native_audit.bounded", side_effect=inert_readelf):
-                facts = inspect_native({"packages": packages, "maximum_uncompressed_bytes": 4096}, root, root / "inspection")
+                facts = inspect_native(
+                    {"packages": packages, "maximum_uncompressed_bytes": 4096},
+                    root,
+                    root / "inspection",
+                )
             self.assertEqual(len(calls), 3)
             self.assertFalse((root / "inspection").exists())
             self.assertFalse(facts["sdkCodeExecuted"])
             self.assertFalse(facts["cpuOmissionAdmitted"])
             self.assertEqual(len(facts["elfs"]), 2)
             self.assertEqual(facts["maxShmemPackagePayloads"], ["modular/lib/libnvshmem_host.so.3"])
-            self.assertEqual(facts["retainedDirectNvshmemDependencyBlockers"][0]["path"], "modular/lib/libmax.so")
+            self.assertEqual(
+                facts["retainedDirectNvshmemDependencyBlockers"][0]["path"], "modular/lib/libmax.so"
+            )
             self.assertEqual(facts["elfs"][0]["sharedMemoryByteMarkers"]["nvshmem"], 1)
             digest = facts.pop("evidenceSHA256")
-            self.assertEqual(digest, hashlib.sha256(json.dumps(facts, sort_keys=True, separators=(",", ":")).encode()).hexdigest())
+            self.assertEqual(
+                digest,
+                hashlib.sha256(
+                    json.dumps(facts, sort_keys=True, separators=(",", ":")).encode()
+                ).hexdigest(),
+            )
 
     def test_failed_readelf_removes_owned_temporary_elf(self):
         with tempfile.TemporaryDirectory(prefix="quenderin-max-native-guard-") as directory:
@@ -85,11 +114,26 @@ class NativeAudit(unittest.TestCase):
             path = root / "inert.whl"
             with zipfile.ZipFile(path, "w") as wheel:
                 wheel.writestr("libinert.so", b"\x7fELF-inert")
-            package = {"name": "max-core", "version": "26.7.0", "filename": path.name,
-                       "size": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-            with patch("native_audit.bounded", side_effect=[(b"GNU readelf fixture\n", b""), ValueError("bounded readelf failure")]):
+            package = {
+                "name": "max-core",
+                "version": "26.7.0",
+                "filename": path.name,
+                "size": path.stat().st_size,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            }
+            with patch(
+                "native_audit.bounded",
+                side_effect=[
+                    (b"GNU readelf fixture\n", b""),
+                    ValueError("bounded readelf failure"),
+                ],
+            ):
                 with self.assertRaisesRegex(ValueError, "bounded readelf failure"):
-                    inspect_native({"packages": [package], "maximum_uncompressed_bytes": 4096}, root, root / "inspection")
+                    inspect_native(
+                        {"packages": [package], "maximum_uncompressed_bytes": 4096},
+                        root,
+                        root / "inspection",
+                    )
             self.assertFalse((root / "inspection").exists())
 
 

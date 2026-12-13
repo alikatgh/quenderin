@@ -2,11 +2,15 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 
 export interface PrivateMemoryAclPort {
-    ensureDirectory(directory: string): Promise<void>;
-    verifyFile(file: string): Promise<void>;
+  ensureDirectory(directory: string): Promise<void>;
+  verifyFile(file: string): Promise<void>;
 }
 
-export const WINDOWS_MEMORY_ACL_POLICY = Object.freeze({ owner: 'currentUser', principals: ['currentUser', 'SYSTEM', 'BuiltinAdministrators'], protectedDirectory: true });
+export const WINDOWS_MEMORY_ACL_POLICY = Object.freeze({
+  owner: 'currentUser',
+  principals: ['currentUser', 'SYSTEM', 'BuiltinAdministrators'],
+  protectedDirectory: true,
+});
 
 // Constant program only. Paths are a bounded JSON document on stdin, never shell code.
 export const WINDOWS_MEMORY_ACL_SCRIPT = String.raw`
@@ -59,24 +63,68 @@ if ($request.kind -eq 'directory') {
 `;
 
 export class WindowsPrivateMemoryAcl implements PrivateMemoryAclPort {
-    private run(kind: 'directory' | 'file', file: string): Promise<void> {
-        if (Buffer.byteLength(file) > 32_768 || file.includes('\0') || !path.win32.isAbsolute(file)) return Promise.reject(new Error('Invalid private-memory path.'));
-        const systemRoot = process.env.SystemRoot || 'C:\\Windows';
-        if (!path.win32.isAbsolute(systemRoot)) return Promise.reject(new Error('Windows security tools unavailable.'));
-        const executable = path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-        return new Promise((resolve, reject) => {
-            const child = spawn(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', WINDOWS_MEMORY_ACL_SCRIPT], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], shell: false });
-            let output = '', bytes = 0, settled = false;
-            const finish = (ok: boolean) => { if (settled) return; settled = true; clearTimeout(timer); if (ok) resolve(); else reject(new Error('Windows private-memory ACL verification failed. No selected fact was written.')); };
-            const timer = setTimeout(() => { child.kill(); finish(false); }, 30_000);
-            child.on('error', () => finish(false));
-            child.stdout.on('data', (data: Buffer) => { bytes += data.length; if (bytes > 4096) { child.kill(); finish(false); } else output += data.toString('utf8'); });
-            child.stderr.on('data', (data: Buffer) => { bytes += data.length; if (bytes > 4096) { child.kill(); finish(false); } });
-            child.stdin.on('error', () => finish(false));
-            child.on('close', code => finish(code === 0 && output.trim() === '{"ok":true}'));
-            child.stdin.end(JSON.stringify({ kind, path: file }));
-        });
-    }
-    ensureDirectory(directory: string): Promise<void> { return this.run('directory', directory); }
-    verifyFile(file: string): Promise<void> { return this.run('file', file); }
+  private run(kind: 'directory' | 'file', file: string): Promise<void> {
+    if (Buffer.byteLength(file) > 32_768 || file.includes('\0') || !path.win32.isAbsolute(file))
+      return Promise.reject(new Error('Invalid private-memory path.'));
+    const systemRoot = process.env.SystemRoot || 'C:\\Windows';
+    if (!path.win32.isAbsolute(systemRoot))
+      return Promise.reject(new Error('Windows security tools unavailable.'));
+    const executable = path.win32.join(
+      systemRoot,
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe'
+    );
+    return new Promise((resolve, reject) => {
+      const child = spawn(
+        executable,
+        ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', WINDOWS_MEMORY_ACL_SCRIPT],
+        { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], shell: false }
+      );
+      let output = '',
+        bytes = 0,
+        settled = false;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (ok) resolve();
+        else
+          reject(
+            new Error(
+              'Windows private-memory ACL verification failed. No selected fact was written.'
+            )
+          );
+      };
+      const timer = setTimeout(() => {
+        child.kill();
+        finish(false);
+      }, 30_000);
+      child.on('error', () => finish(false));
+      child.stdout.on('data', (data: Buffer) => {
+        bytes += data.length;
+        if (bytes > 4096) {
+          child.kill();
+          finish(false);
+        } else output += data.toString('utf8');
+      });
+      child.stderr.on('data', (data: Buffer) => {
+        bytes += data.length;
+        if (bytes > 4096) {
+          child.kill();
+          finish(false);
+        }
+      });
+      child.stdin.on('error', () => finish(false));
+      child.on('close', (code) => finish(code === 0 && output.trim() === '{"ok":true}'));
+      child.stdin.end(JSON.stringify({ kind, path: file }));
+    });
+  }
+  ensureDirectory(directory: string): Promise<void> {
+    return this.run('directory', directory);
+  }
+  verifyFile(file: string): Promise<void> {
+    return this.run('file', file);
+  }
 }

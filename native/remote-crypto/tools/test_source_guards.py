@@ -24,17 +24,32 @@ class SourceGuards(unittest.TestCase):
         manifest["dependencies"]["snow"]["rev"] = "0" * 40
         with self.assertRaises(ValueError):
             gate.validate_manifest(manifest, toolchain)
-        lock = {"version": 4, "package": [
-            {"name": name, "version": version, "source": f"git+{repo}?rev={revision}#{revision}"}
-            for name, (repo, revision, version) in gate.PINS.items()
-        ]}
+        lock = {
+            "version": 4,
+            "package": [
+                {
+                    "name": name,
+                    "version": version,
+                    "source": f"git+{repo}?rev={revision}#{revision}",
+                }
+                for name, (repo, revision, version) in gate.PINS.items()
+            ],
+        }
         gate.validate_lock(lock)
         corrupt = copy.deepcopy(lock)
-        corrupt["package"].append({"name": "example", "version": "1.0.0", "source": "registry+https://github.com/rust-lang/crates.io-index"})
+        corrupt["package"].append(
+            {
+                "name": "example",
+                "version": "1.0.0",
+                "source": "registry+https://github.com/rust-lang/crates.io-index",
+            }
+        )
         with self.assertRaises(ValueError):
             gate.validate_lock(corrupt)
         corrupt = copy.deepcopy(lock)
-        corrupt["package"][0]["source"] = corrupt["package"][0]["source"].replace(gate.PINS["snow"][1], "0" * 40)
+        corrupt["package"][0]["source"] = corrupt["package"][0]["source"].replace(
+            gate.PINS["snow"][1], "0" * 40
+        )
         with self.assertRaises(ValueError):
             gate.validate_lock(corrupt)
 
