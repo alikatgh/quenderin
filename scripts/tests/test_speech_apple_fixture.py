@@ -1,4 +1,5 @@
 """Compile the real Swift SpeechFormatting + NativeSpeechEngine adapters and verify cleanup/formatting."""
+
 from pathlib import Path
 import platform
 import shutil
@@ -9,15 +10,23 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@unittest.skipUnless(platform.system() == 'Darwin' and shutil.which('swiftc'), 'Swift host compiler unavailable')
+@unittest.skipUnless(
+    platform.system() == "Darwin" and shutil.which("swiftc"), "Swift host compiler unavailable"
+)
 class SpeechAppleFixtureTests(unittest.TestCase):
     def test_native_speech_cleanup_formatting_and_cancellation(self):
-        with tempfile.TemporaryDirectory(prefix='speech-apple-') as temporary:
+        with tempfile.TemporaryDirectory(prefix="speech-apple-") as temporary:
             folder = Path(temporary)
-            (folder / 'shim.h').write_text('#include "' + str(ROOT / 'native/speech/quenderin_speech.h') + '"\nint qs_fixture_active(void);\n')
-            (folder / 'module.modulemap').write_text('module QuenderinSpeech { header "shim.h" export * }\n')
-            native = folder / 'stub.c'
-            native.write_text(r'''
+            (folder / "shim.h").write_text(
+                '#include "'
+                + str(ROOT / "native/speech/quenderin_speech.h")
+                + '"\nint qs_fixture_active(void);\n'
+            )
+            (folder / "module.modulemap").write_text(
+                'module QuenderinSpeech { header "shim.h" export * }\n'
+            )
+            native = folder / "stub.c"
+            native.write_text(r"""
 #include "shim.h"
 #include <stdatomic.h>
 #include <stdio.h>
@@ -79,9 +88,9 @@ quenderin_speech_status quenderin_speech_transcribe(
     result->duration_ms = 40;
     return QUENDERIN_SPEECH_OK;
 }
-''')
-            client = folder / 'client.swift'
-            client.write_text(r'''
+""")
+            client = folder / "client.swift"
+            client.write_text(r"""
 import Foundation
 import QuenderinSpeech
 
@@ -145,18 +154,33 @@ enum SpeechModelInstaller {
         print("PASS: Apple speech formatting, cancellation, and cleanup verified")
     }
 }
-''')
+""")
             for args in [
-                ['clang', '-std=c11', '-I', folder, '-c', native, '-o', folder / 'stub.o'],
-                ['swiftc', '-swift-version', '6', '-module-cache-path', folder / 'module-cache', '-I', folder,
-                 ROOT / 'apple/QuenderinKit/Sources/QuenderinKit/SpeechFormatting.swift',
-                 ROOT / 'apple/QuenderinKit/Sources/QuenderinKit/NativeSpeechEngine.swift',
-                 client, folder / 'stub.o', '-o', folder / 'verify'],
-                [folder / 'verify', folder],
+                ["clang", "-std=c11", "-I", folder, "-c", native, "-o", folder / "stub.o"],
+                [
+                    "swiftc",
+                    "-swift-version",
+                    "6",
+                    "-module-cache-path",
+                    folder / "module-cache",
+                    "-I",
+                    folder,
+                    ROOT / "apple/QuenderinKit/Sources/QuenderinKit/SpeechFormatting.swift",
+                    ROOT / "apple/QuenderinKit/Sources/QuenderinKit/NativeSpeechEngine.swift",
+                    client,
+                    folder / "stub.o",
+                    "-o",
+                    folder / "verify",
+                ],
+                [folder / "verify", folder],
             ]:
-                result = subprocess.run(list(map(str, args)), capture_output=True, text=True, timeout=45)
-                self.assertEqual(result.returncode, 0, result.stdout[-2000:] + result.stderr[-5000:])
+                result = subprocess.run(
+                    list(map(str, args)), capture_output=True, text=True, timeout=45
+                )
+                self.assertEqual(
+                    result.returncode, 0, result.stdout[-2000:] + result.stderr[-5000:]
+                )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

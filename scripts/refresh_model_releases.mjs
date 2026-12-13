@@ -4,5 +4,8 @@
 import { writeFile } from 'node:fs/promises';
 import { discoverReleases } from '../workers/model-releases.mjs';
 const data = await discoverReleases();
-await writeFile(new URL('../website/data/model-releases.json', import.meta.url), JSON.stringify(data, null, 2) + '\n');
+await writeFile(
+  new URL('../website/data/model-releases.json', import.meta.url),
+  JSON.stringify(data, null, 2) + '\n'
+);
 console.log('Saved ' + data.models.length + ' releases; checked ' + data.checkedAt);

@@ -15,6 +15,7 @@ language and validates the q/a array counts before writing. Stdlib only — no p
 What it does NOT do: human-quality review. Have a native speaker skim the CJK / Indic /
 Arabic output before a major launch — machine translation of marketing copy is good, not perfect.
 """
+
 import json
 import os
 import sys
@@ -61,13 +62,15 @@ JSON:
 
 
 def call_deepseek(name, payload):
-    body = json.dumps({
-        "model": MODEL,
-        "messages": [{"role": "user", "content": PROMPT.format(name=name, payload=payload)}],
-        "temperature": 1.0,
-        "response_format": {"type": "json_object"},
-        "stream": False,
-    }).encode("utf-8")
+    body = json.dumps(
+        {
+            "model": MODEL,
+            "messages": [{"role": "user", "content": PROMPT.format(name=name, payload=payload)}],
+            "temperature": 1.0,
+            "response_format": {"type": "json_object"},
+            "stream": False,
+        }
+    ).encode("utf-8")
     req = urllib.request.Request(
         API_URL,
         data=body,
@@ -98,7 +101,9 @@ def load_dotenv():
 def main():
     load_dotenv()
     if not os.environ.get("DEEPSEEK_API_KEY"):
-        sys.exit("Set DEEPSEEK_API_KEY in .env (root) or the environment — get one at https://platform.deepseek.com.")
+        sys.exit(
+            "Set DEEPSEEK_API_KEY in .env (root) or the environment — get one at https://platform.deepseek.com."
+        )
     force = "--force" in sys.argv
     en = json.loads(EN.read_text(encoding="utf-8"))
     n = len(en["q"])
@@ -116,14 +121,22 @@ def main():
                 if not (isinstance(obj.get("q"), list) and isinstance(obj.get("a"), list)):
                     raise ValueError("missing q/a arrays")
                 if not (len(obj["q"]) == len(obj["a"]) == n):
-                    raise ValueError("count mismatch: q=%d a=%d expected=%d" % (len(obj["q"]), len(obj["a"]), n))
+                    raise ValueError(
+                        "count mismatch: q=%d a=%d expected=%d" % (len(obj["q"]), len(obj["a"]), n)
+                    )
                 out.write_text(
                     json.dumps({"q": obj["q"], "a": obj["a"]}, ensure_ascii=False, indent=2) + "\n",
                     encoding="utf-8",
                 )
                 print("ok   %s  (%s)" % (code, name))
                 break
-            except (urllib.error.HTTPError, urllib.error.URLError, ValueError, KeyError, json.JSONDecodeError) as e:
+            except (
+                urllib.error.HTTPError,
+                urllib.error.URLError,
+                ValueError,
+                KeyError,
+                json.JSONDecodeError,
+            ) as e:
                 print("  retry %s (%d/3): %s" % (code, attempt + 1, e))
                 time.sleep(2)
         else:

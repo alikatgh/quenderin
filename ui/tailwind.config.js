@@ -1,22 +1,37 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter Variable', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],
-        mono: ['SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', 'monospace'],
+        sans: [
+          'Inter Variable',
+          'Inter',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          'Segoe UI',
+          'Roboto',
+          'Helvetica',
+          'Arial',
+          'sans-serif',
+        ],
+        mono: [
+          'SFMono-Regular',
+          'Menlo',
+          'Monaco',
+          'Consolas',
+          'Liberation Mono',
+          'Courier New',
+          'monospace',
+        ],
       },
       colors: {
         background: 'var(--surface-page-dark)', // Shared dark page and navigation canvas
-        surface: '#18181b',    // zinc-900
-        border: '#27272a',     // zinc-800
-        primary: '#fafafa',    // zinc-50
-        muted: '#a1a1aa',      // zinc-400
+        surface: '#18181b', // zinc-900
+        border: '#27272a', // zinc-800
+        primary: '#fafafa', // zinc-50
+        muted: '#a1a1aa', // zinc-400
         qteal: {
           50: '#eef6f7',
           100: '#d7ebed',
@@ -41,7 +56,7 @@ export default {
         fadeIn: {
           '0%': { opacity: '0', transform: 'translateY(5px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
-        }
+        },
       },
       typography: (theme) => ({
         DEFAULT: {
@@ -84,7 +99,7 @@ export default {
                 color: 'inherit',
                 padding: '0',
                 border: 'none',
-              }
+              },
             },
             blockquote: {
               borderLeftColor: theme('colors.zinc.300'),
@@ -129,7 +144,5 @@ export default {
       }),
     },
   },
-  plugins: [
-    require('@tailwindcss/typography'),
-  ],
-}
+  plugins: [require('@tailwindcss/typography')],
+};

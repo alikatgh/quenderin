@@ -1,4 +1,5 @@
 """Submit one trusted Android dependency snapshot without artifact fallbacks."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -18,7 +19,7 @@ MAX_RESPONSE_BYTES = 64 * 1024
 NETWORK_TIMEOUT_SECONDS = 30
 DETECTOR = {
     "name": "GitHub Dependency Graph Gradle Plugin",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "url": "https://github.com/gradle/github-dependency-graph-gradle-plugin",
 }
 
@@ -38,13 +39,17 @@ def _unique_object(pairs):
 
 def read_snapshot(environment):
     """Read only the generator's single, bounded regular file and verify identity."""
-    if (environment.get("GITHUB_REPOSITORY") != REPOSITORY
-            or environment.get("GITHUB_EVENT_NAME") != "push"
-            or environment.get("GITHUB_REF") != "refs/heads/main"):
+    if (
+        environment.get("GITHUB_REPOSITORY") != REPOSITORY
+        or environment.get("GITHUB_EVENT_NAME") != "push"
+        or environment.get("GITHUB_REF") != "refs/heads/main"
+    ):
         raise SnapshotError("Submission requires the trusted main push context.")
     sha = environment.get("GITHUB_SHA", "")
     run_id = environment.get("GITHUB_RUN_ID", "")
-    if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha) or not re.fullmatch(r"[1-9][0-9]*", run_id):
+    if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha) or not re.fullmatch(
+        r"[1-9][0-9]*", run_id
+    ):
         raise SnapshotError("Current run identity is invalid.")
     root = Path(environment.get("RUNNER_TEMP", ""))
     expected = root / REPORT_DIRECTORY / f"{CORRELATOR}.json"
@@ -54,9 +59,12 @@ def read_snapshot(environment):
         raise SnapshotError("Snapshot report directory must not be a symlink.")
     with os.scandir(expected.parent) as entries:
         first = next(entries, None)
-        if (first is None or first.name != expected.name
-                or not first.is_file(follow_symlinks=False)
-                or next(entries, None) is not None):
+        if (
+            first is None
+            or first.name != expected.name
+            or not first.is_file(follow_symlinks=False)
+            or next(entries, None) is not None
+        ):
             raise SnapshotError("Expected exactly one regular snapshot report.")
     descriptor = os.open(expected, os.O_RDONLY | os.O_NOFOLLOW)
     with os.fdopen(descriptor, "rb") as report:
@@ -72,16 +80,24 @@ def read_snapshot(environment):
         raise SnapshotError("Snapshot is not valid UTF-8 JSON.") from None
     if not isinstance(snapshot, dict):
         raise SnapshotError("Snapshot must be a JSON object.")
-    if (type(snapshot.get("version")) is not int or snapshot["version"] != 0
-            or snapshot.get("sha") != sha or snapshot.get("ref") != "refs/heads/main"
-            or snapshot.get("detector") != DETECTOR):
+    if (
+        type(snapshot.get("version")) is not int
+        or snapshot["version"] != 0
+        or snapshot.get("sha") != sha
+        or snapshot.get("ref") != "refs/heads/main"
+        or snapshot.get("detector") != DETECTOR
+    ):
         raise SnapshotError("Snapshot identity or pinned detector does not match.")
     job = snapshot.get("job")
     if not isinstance(job, dict) or job.get("id") != run_id or job.get("correlator") != CORRELATOR:
         raise SnapshotError("Snapshot job identity does not match the current run.")
     scanned = snapshot.get("scanned")
     try:
-        timestamp = datetime.fromisoformat(scanned.replace("Z", "+00:00")) if isinstance(scanned, str) else None
+        timestamp = (
+            datetime.fromisoformat(scanned.replace("Z", "+00:00"))
+            if isinstance(scanned, str)
+            else None
+        )
     except ValueError:
         timestamp = None
     if timestamp is None or timestamp.tzinfo is None:
@@ -90,14 +106,26 @@ def read_snapshot(environment):
     if not isinstance(manifests, dict) or set(manifests) != {CORRELATOR}:
         raise SnapshotError("Snapshot must contain the expected Android manifest.")
     manifest = manifests[CORRELATOR]
-    if (not isinstance(manifest, dict) or manifest.get("name") != CORRELATOR
-            or manifest.get("file") != {"source_location": "android/settings.gradle.kts"}):
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("name") != CORRELATOR
+        or manifest.get("file") != {"source_location": "android/settings.gradle.kts"}
+    ):
         raise SnapshotError("Snapshot manifest does not describe the Android build.")
     resolved = manifest.get("resolved")
-    if (not isinstance(resolved, dict) or not resolved
-            or any(not isinstance(value, dict) or not isinstance(value.get("package_url"), str)
-                   or not value["package_url"] for value in resolved.values())
-            or not any(value["package_url"].startswith("pkg:maven/androidx.") for value in resolved.values())):
+    if (
+        not isinstance(resolved, dict)
+        or not resolved
+        or any(
+            not isinstance(value, dict)
+            or not isinstance(value.get("package_url"), str)
+            or not value["package_url"]
+            for value in resolved.values()
+        )
+        or not any(
+            value["package_url"].startswith("pkg:maven/androidx.") for value in resolved.values()
+        )
+    ):
         # The pinned plugin always adds the Gradle build tool; that alone is not
         # evidence that Android dependencies were actually resolved.
         raise SnapshotError("Snapshot has no populated Android dependency graph.")
@@ -108,13 +136,18 @@ def submit_snapshot(payload, token, connection_factory=http.client.HTTPSConnecti
     """One fixed HTTPS POST; http.client follows no redirects and retries none."""
     connection = connection_factory("api.github.com", timeout=NETWORK_TIMEOUT_SECONDS)
     try:
-        connection.request("POST", f"/repos/{REPOSITORY}/dependency-graph/snapshots", body=payload, headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "Content-Type": "application/json",
-            "User-Agent": "quenderin-dependency-snapshot",
-            "X-GitHub-Api-Version": "2026-03-10",
-        })
+        connection.request(
+            "POST",
+            f"/repos/{REPOSITORY}/dependency-graph/snapshots",
+            body=payload,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.github+json",
+                "Content-Type": "application/json",
+                "User-Agent": "quenderin-dependency-snapshot",
+                "X-GitHub-Api-Version": "2026-03-10",
+            },
+        )
         response = connection.getresponse()
         if type(response.status) is not int or response.status != 201:
             status = response.status if type(response.status) is int else "invalid"
@@ -123,8 +156,12 @@ def submit_snapshot(payload, token, connection_factory=http.client.HTTPSConnecti
         if len(body) > MAX_RESPONSE_BYTES:
             raise SnapshotError("GitHub snapshot response exceeds the size limit.")
         receipt = json.loads(body)
-        if (not isinstance(receipt, dict) or receipt.get("result") != "SUCCESS"
-                or type(receipt.get("id")) is not int or receipt["id"] <= 0):
+        if (
+            not isinstance(receipt, dict)
+            or receipt.get("result") != "SUCCESS"
+            or type(receipt.get("id")) is not int
+            or receipt["id"] <= 0
+        ):
             raise SnapshotError("GitHub snapshot success receipt is invalid.")
         return receipt["id"]
     finally:
@@ -144,9 +181,13 @@ def main(environment=None, connection_factory=http.client.HTTPSConnection):
         return 1
     except Exception:
         # Never log exception messages, HTTP bodies, request headers or paths.
-        print("Dependency snapshot failed: report or network operation unavailable.", file=sys.stderr)
+        print(
+            "Dependency snapshot failed: report or network operation unavailable.", file=sys.stderr
+        )
         return 1
-    print(f"Dependency snapshot submitted: id={snapshot_id}, sha={environment['GITHUB_SHA']}, dependencies={count}")
+    print(
+        f"Dependency snapshot submitted: id={snapshot_id}, sha={environment['GITHUB_SHA']}, dependencies={count}"
+    )
     return 0
 
 

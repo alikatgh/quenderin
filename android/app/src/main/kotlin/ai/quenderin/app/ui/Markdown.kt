@@ -1,16 +1,32 @@
 package ai.quenderin.app.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.unit.TextUnit
+import kotlinx.coroutines.delay
 import ai.quenderin.core.MarkdownLinkPolicy
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -55,51 +71,119 @@ fun MarkdownText(
     val codeBg = color.copy(alpha = 0.10f)
     val linkColor = MaterialTheme.colorScheme.primary
     val blocks = remember(text) { parseMarkdownBlocks(text) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         blocks.forEach { block ->
             when (block) {
                 is MdHeading -> Text(
                     inline(block.text, codeBg, linkColor),
                     color = color,
                     style = headingStyle(block.level),
+                    modifier = Modifier.padding(top = 4.dp),
                 )
                 is MdParagraph -> Text(inline(block.text, codeBg, linkColor), color = color, style = baseStyle)
-                is MdCodeBlock -> CodeBlock(block.code, color, codeBg, wrapCode, codeFontSize, showsCodeCopyButton)
-                is MdList -> Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                is MdCodeBlock -> CodeBlock(block.code, block.language, color, wrapCode, codeFontSize, showsCodeCopyButton)
+                is MdList -> Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     block.items.forEachIndexed { i, item ->
-                        Row {
+                        Row(Modifier.fillMaxWidth()) {
                             Text(
                                 if (block.ordered) "${block.start + i}. " else "•  ",
-                                color = color,
+                                color = color.copy(alpha = 0.75f),
                                 style = baseStyle,
                             )
                             Text(inline(item, codeBg, linkColor), color = color, style = baseStyle, modifier = Modifier.weight(1f))
                         }
                     }
                 }
-                is MdQuote -> Text(
-                    inline(block.text, codeBg, linkColor),
-                    color = color.copy(alpha = 0.85f),
-                    style = baseStyle.copy(fontStyle = FontStyle.Italic),
-                    modifier = Modifier.padding(start = 10.dp),
-                )
-                MdRule -> androidx.compose.material3.HorizontalDivider(color = color.copy(alpha = 0.2f))
+                is MdQuote -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                    Box(
+                        Modifier
+                            .width(3.dp)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        inline(block.text, codeBg, linkColor),
+                        color = color.copy(alpha = 0.82f),
+                        style = baseStyle.copy(fontStyle = FontStyle.Italic),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                MdRule -> HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     }
 }
 
 @Composable
-private fun CodeBlock(code: String, color: Color, bg: Color, wrap: Boolean, fontSize: TextUnit, showsCopy: Boolean) {
+private fun CodeBlock(
+    code: String,
+    language: String,
+    color: Color,
+    wrap: Boolean,
+    fontSize: TextUnit,
+    showsCopy: Boolean,
+) {
     val clipboard = LocalClipboardManager.current
-    Surface(color = bg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+    var copied by remember(code) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1_500)
+            copied = false
+        }
+    }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column {
-            if (showsCopy) TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) { Text("Copy code") }
+            if (showsCopy || language.isNotEmpty()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(start = 14.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = language.ifEmpty { "code" },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (showsCopy) {
+                        TextButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(code.trimEnd('\n')))
+                                copied = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = if (copied) "Copied" else "Copy code",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            }
             SelectionContainer {
-                Text(code, color = color,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = fontSize),
-                    modifier = Modifier.then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
-                        .padding(horizontal = 12.dp, vertical = 10.dp))
+                Text(
+                    code.trimEnd('\n'),
+                    color = color,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = fontSize,
+                        lineHeight = (fontSize.value * 1.45f).sp,
+                    ),
+                    modifier = Modifier
+                        .then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                )
             }
         }
     }

@@ -4,6 +4,7 @@
 Build only on the target OS/architecture. Packaging consumes this sealed directory;
 it must not download a fallback runtime or substitute another architecture.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,7 +32,7 @@ ARCHES = {"AMD64": "x64", "x86_64": "x64", "aarch64": "arm64", "arm64": "arm64",
 # node-llama-cpp 3.19.1 copies build/bin into build/Release and keeps both.
 # Resolve the addon actually loaded by the same no-fallback CPU options as the
 # mandatory Prism probe; lastBuild metadata alone is not proof of that identity.
-ACTIVE_PRISM_PROBE = r'''
+ACTIVE_PRISM_PROBE = r"""
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile, realpath} from 'node:fs/promises';
@@ -77,7 +78,7 @@ try {
     process.dlopen=original;
     if(llama) await llama.dispose();
 }
-'''
+"""
 
 
 def host():
@@ -88,8 +89,9 @@ def host():
 
 
 def run(args, *, timeout=120, capture=True):
-    result = subprocess.run([str(a) for a in args], check=True, text=True,
-                            capture_output=capture, timeout=timeout)
+    result = subprocess.run(
+        [str(a) for a in args], check=True, text=True, capture_output=capture, timeout=timeout
+    )
     return result.stdout if capture else ""
 
 
@@ -101,17 +103,37 @@ def windows_tools():
     if not base:
         raise ValueError("Visual Studio tools are unavailable")
     vswhere = Path(base) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    installation = run([vswhere, "-latest", "-products", "*", "-requires",
-                        "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"]).strip()
-    candidates = sorted((Path(installation) / "VC/Tools/MSVC").glob("*/bin/Hostx64/x64/dumpbin.exe"))
+    installation = run(
+        [
+            vswhere,
+            "-latest",
+            "-products",
+            "*",
+            "-requires",
+            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+            "-property",
+            "installationPath",
+        ]
+    ).strip()
+    candidates = sorted(
+        (Path(installation) / "VC/Tools/MSVC").glob("*/bin/Hostx64/x64/dumpbin.exe")
+    )
     if not candidates:
         raise ValueError("dumpbin is required to verify Windows exports/dependencies")
     os.environ["PATH"] = str(candidates[-1].parent) + os.pathsep + os.environ.get("PATH", "")
 
 
 def names(os_name):
-    return ("quenderin-diffusion-cli.exe", "quenderin_diffusion.dll") if os_name == "win" else (
-        "quenderin-diffusion-cli", "QuenderinDiffusion.framework/Versions/A/QuenderinDiffusion" if os_name == "mac" else "libquenderin_diffusion.so")
+    return (
+        ("quenderin-diffusion-cli.exe", "quenderin_diffusion.dll")
+        if os_name == "win"
+        else (
+            "quenderin-diffusion-cli",
+            "QuenderinDiffusion.framework/Versions/A/QuenderinDiffusion"
+            if os_name == "mac"
+            else "libquenderin_diffusion.so",
+        )
+    )
 
 
 def sha(path):
@@ -132,7 +154,9 @@ def inventory(directory):
             raise ValueError("Hidden files are forbidden in runtime resources")
         if path.is_symlink():
             target = os.readlink(path)
-            if Path(target).is_absolute() or not path.resolve(strict=True).is_relative_to(directory.resolve()):
+            if Path(target).is_absolute() or not path.resolve(strict=True).is_relative_to(
+                directory.resolve()
+            ):
                 raise ValueError("Runtime symlink escapes its resource directory")
             result[relative] = {"symlink": target}
         elif path.is_file():
@@ -155,7 +179,9 @@ def linux_dependencies(output):
         match = re.fullmatch(r"\s*(\S+)\s+=>\s+(/.+)\s+\(0x[0-9A-Fa-f]+\)\s*", line)
         if match:
             result[match[1]] = Path(match[2].rstrip())
-        elif line.strip() and not re.fullmatch(r"\s*(?:linux-vdso\S*|/.+)\s+\(0x[0-9A-Fa-f]+\)\s*", line):
+        elif line.strip() and not re.fullmatch(
+            r"\s*(?:linux-vdso\S*|/.+)\s+\(0x[0-9A-Fa-f]+\)\s*", line
+        ):
             raise ValueError("Unrecognized Linux dependency output")
     return result
 
@@ -176,8 +202,12 @@ def dependency_check(directory, os_name, *, bundle=False):
                     target = directory / name
                     if bundle and not target.exists():
                         shutil.copy2(source.resolve(), target)
-                    if not target.is_file() or (not bundle and source.resolve() != target.resolve()):
-                        raise ValueError("C++ runtime dependency must resolve inside diffusion resources")
+                    if not target.is_file() or (
+                        not bundle and source.resolve() != target.resolve()
+                    ):
+                        raise ValueError(
+                            "C++ runtime dependency must resolve inside diffusion resources"
+                        )
                 elif not allowed_system.fullmatch(name):
                     raise ValueError(f"Unexpected private/system dependency: {name}")
         if bundle:
@@ -191,7 +221,9 @@ def dependency_check(directory, os_name, *, bundle=False):
         system = Path(os.environ["SystemRoot"]) / "System32"
         for binary in binaries:
             output = run(["dumpbin", "/NOLOGO", "/DEPENDENTS", binary])
-            dependencies = re.findall(r"^\s+([A-Za-z0-9_.-]+\.dll)\s*$", output, re.MULTILINE | re.IGNORECASE)
+            dependencies = re.findall(
+                r"^\s+([A-Za-z0-9_.-]+\.dll)\s*$", output, re.MULTILINE | re.IGNORECASE
+            )
             if not dependencies:
                 raise ValueError("Could not inspect PE dependencies")
             for name in dependencies:
@@ -201,7 +233,10 @@ def dependency_check(directory, os_name, *, bundle=False):
                         raise ValueError("Diffusion DLL unexpectedly depends on itself")
                 elif lower.startswith(("vcruntime", "msvcp", "libgcc", "libstdc++")):
                     raise ValueError("Desktop Windows image runtime must use the static C++ CRT")
-                elif not lower.startswith(("api-ms-win-", "ext-ms-win-")) and not (system / name).is_file():
+                elif (
+                    not lower.startswith(("api-ms-win-", "ext-ms-win-"))
+                    and not (system / name).is_file()
+                ):
                     raise ValueError(f"Unresolved non-system Windows dependency: {name}")
     else:
         for binary in binaries:
@@ -209,7 +244,10 @@ def dependency_check(directory, os_name, *, bundle=False):
                 name = line.strip().split(" (", 1)[0]
                 if name.startswith(("/usr/lib/", "/System/Library/")):
                     continue
-                if "QuenderinDiffusion.framework/Versions/A/QuenderinDiffusion" in name and name.startswith("@rpath/"):
+                if (
+                    "QuenderinDiffusion.framework/Versions/A/QuenderinDiffusion" in name
+                    and name.startswith("@rpath/")
+                ):
                     continue
                 raise ValueError(f"Unexpected macOS image runtime dependency: {name}")
 
@@ -221,8 +259,13 @@ def verify(directory, *, os_name=None, arch=None, packaged=False):
     data = json.loads((directory / STAMP).read_text())
     expected_os, expected_arch = host()
     os_name, arch = os_name or expected_os, arch or expected_arch
-    if (data.get("version"), data.get("abiVersion"), data.get("revision"), data.get("platform"), data.get("arch")) != (
-            1, lock["abiVersion"], lock["revision"], os_name, arch):
+    if (
+        data.get("version"),
+        data.get("abiVersion"),
+        data.get("revision"),
+        data.get("platform"),
+        data.get("arch"),
+    ) != (1, lock["abiVersion"], lock["revision"], os_name, arch):
         raise ValueError("Image runtime source/ABI/target provenance mismatch")
     if (os_name, arch) != host():
         raise ValueError("Verify the image runtime on its target OS/architecture")
@@ -234,12 +277,15 @@ def verify(directory, *, os_name=None, arch=None, packaged=False):
         payloads = data.get("machoPayloads")
         if not isinstance(payloads, dict) or set(payloads) != set(names("mac")):
             raise ValueError("Image runtime seal is missing Mach-O payload identities")
-        valid_files = all(key in actual and key in expected and "sha256" in actual[key]
-                          for key in names("mac"))
+        valid_files = all(
+            key in actual and key in expected and "sha256" in actual[key] for key in names("mac")
+        )
         try:
             actual_payloads = macho_payloads(directory) if valid_files else None
         except (ValueError, struct.error) as error:
-            raise ValueError("Image runtime seal mismatch: Mach-O executable payload changed") from error
+            raise ValueError(
+                "Image runtime seal mismatch: Mach-O executable payload changed"
+            ) from error
         if actual_payloads != payloads:
             raise ValueError("Image runtime seal mismatch: Mach-O executable payload changed")
         # Signing changes the whole-file digests, never the sealed loaded code,
@@ -268,35 +314,66 @@ def build(work, destination):
     os_name, arch = host()
     if not work.is_absolute() or work.exists() or destination.exists() or destination.is_symlink():
         raise ValueError("Build work and staging destinations must be new; work must be absolute")
-    if shutil.disk_usage(work.parent).free < 6 * 1024 ** 3:
+    if shutil.disk_usage(work.parent).free < 6 * 1024**3:
         raise ValueError("Desktop image compilation requires at least 6 GiB free")
     work.mkdir()
     runtime.fetch(work / "source")
-    flags = ["-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded",
-             "-DCMAKE_BUILD_RPATH_USE_ORIGIN=ON"]
+    flags = [
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded",
+        "-DCMAKE_BUILD_RPATH_USE_ORIGIN=ON",
+    ]
     if os_name == "linux":
         flags += ["-DCMAKE_BUILD_RPATH=$ORIGIN"]
     if os_name == "win":
         flags += ["-A", {"x64": "x64", "arm64": "ARM64"}[arch]]
     elif os_name == "mac":
-        flags += ["-DCMAKE_OSX_DEPLOYMENT_TARGET=13.3", "-DCMAKE_OSX_ARCHITECTURES=" + {"x64": "x86_64", "arm64": "arm64"}[arch]]
-    run(["cmake", "-S", ROOT / "native/diffusion", "-B", work / "build",
-         "-DDIFFUSION_SOURCE_DIR=" + str(work / "source"), *flags], timeout=180, capture=False)
-    run(["cmake", "--build", work / "build", "--config", "Release", "--parallel", "2"], timeout=1800, capture=False)
+        flags += [
+            "-DCMAKE_OSX_DEPLOYMENT_TARGET=13.3",
+            "-DCMAKE_OSX_ARCHITECTURES=" + {"x64": "x86_64", "arm64": "arm64"}[arch],
+        ]
+    run(
+        [
+            "cmake",
+            "-S",
+            ROOT / "native/diffusion",
+            "-B",
+            work / "build",
+            "-DDIFFUSION_SOURCE_DIR=" + str(work / "source"),
+            *flags,
+        ],
+        timeout=180,
+        capture=False,
+    )
+    run(
+        ["cmake", "--build", work / "build", "--config", "Release", "--parallel", "2"],
+        timeout=1800,
+        capture=False,
+    )
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.mkdir()
     cli, library = names(os_name)
     shutil.copy2(work / "build/bin" / cli, destination / cli)
     if os_name == "mac":
-        shutil.copytree(work / "build/bin/QuenderinDiffusion.framework", destination / "QuenderinDiffusion.framework", symlinks=True)
+        shutil.copytree(
+            work / "build/bin/QuenderinDiffusion.framework",
+            destination / "QuenderinDiffusion.framework",
+            symlinks=True,
+        )
     else:
         shutil.copy2(work / "build/bin" / library, destination / library)
     shutil.copyfile(work / "source/LICENSE", destination / "stable-diffusion-LICENSE.txt")
     shutil.copyfile(work / "source/ggml/LICENSE", destination / "ggml-LICENSE.txt")
     dependency_check(destination, os_name, bundle=True)
     lock, _ = runtime.manifests()
-    seal = {"version": 1, "abiVersion": lock["abiVersion"], "revision": lock["revision"],
-            "platform": os_name, "arch": arch, "files": inventory(destination)}
+    seal = {
+        "version": 1,
+        "abiVersion": lock["abiVersion"],
+        "revision": lock["revision"],
+        "platform": os_name,
+        "arch": arch,
+        "files": inventory(destination),
+    }
     if os_name == "mac":
         seal["machoPayloads"] = macho_payloads(destination)
     (destination / STAMP).write_text(json.dumps(seal, indent=2, sort_keys=True) + "\n")
@@ -305,9 +382,14 @@ def build(work, destination):
 
 def probe_active_prism(package, revision):
     try:
-        output = run(["node", "--input-type=module", "-e", ACTIVE_PRISM_PROBE, package, revision], timeout=60)
+        output = run(
+            ["node", "--input-type=module", "-e", ACTIVE_PRISM_PROBE, package, revision], timeout=60
+        )
     except subprocess.CalledProcessError as error:
-        raise ValueError("Active Prism addon probe failed: " + (error.stderr or error.stdout or "no diagnostic")[-3000:]) from error
+        raise ValueError(
+            "Active Prism addon probe failed: "
+            + (error.stderr or error.stdout or "no diagnostic")[-3000:]
+        ) from error
     except subprocess.SubprocessError as error:
         raise ValueError("Active Prism addon probe did not finish within its bound") from error
     try:
@@ -322,8 +404,15 @@ def active_prism_libraries(prism):
     CMake's retained bin copies are accepted only when byte-identical to that
     active artifact. Other build folders never participate in selection.
     """
-    if not prism.is_dir() or prism.is_symlink() or prism.name != "localBuilds" or prism.parent.name != "llama":
-        raise ValueError("Joint load requires node-llama-cpp/llama/localBuilds with active lastBuild.json metadata")
+    if (
+        not prism.is_dir()
+        or prism.is_symlink()
+        or prism.name != "localBuilds"
+        or prism.parent.name != "llama"
+    ):
+        raise ValueError(
+            "Joint load requires node-llama-cpp/llama/localBuilds with active lastBuild.json metadata"
+        )
     prism = prism.resolve()
     package = prism.parent.parent
     metadata = json.loads((package / "package.json").read_text())
@@ -331,49 +420,98 @@ def active_prism_libraries(prism):
         raise ValueError("Joint load requires the exact node-llama-cpp 3.19.1 layout")
     last_build = json.loads((prism.parent / "lastBuild.json").read_text())
     folder = last_build.get("folderName")
-    if not isinstance(folder, str) or not re.fullmatch(r"[A-Za-z0-9_. -]+", folder) or folder in (".", ".."):
+    if (
+        not isinstance(folder, str)
+        or not re.fullmatch(r"[A-Za-z0-9_. -]+", folder)
+        or folder in (".", "..")
+    ):
         raise ValueError("Invalid active Prism lastBuild folderName")
     active = prism / folder
     release = active / "Release"
-    if not release.is_dir() or active.is_symlink() or release.is_symlink() or not release.resolve().is_relative_to(prism):
+    if (
+        not release.is_dir()
+        or active.is_symlink()
+        or release.is_symlink()
+        or not release.resolve().is_relative_to(prism)
+    ):
         raise ValueError(f"Active Prism Release directory is missing or unsafe: {folder}/Release")
-    for file in (active / "buildDone.status", release / "llama-addon.node", release / "_nlcBuildMetadata.json"):
+    for file in (
+        active / "buildDone.status",
+        release / "llama-addon.node",
+        release / "_nlcBuildMetadata.json",
+    ):
         if not file.is_file() or file.is_symlink():
-            raise ValueError(f"Active Prism build is incomplete or unsafe: {file.relative_to(prism)}")
+            raise ValueError(
+                f"Active Prism build is incomplete or unsafe: {file.relative_to(prism)}"
+            )
     options = json.loads((release / "_nlcBuildMetadata.json").read_text()).get("buildOptions", {})
     lock = json.loads((ROOT / "shared/prism-runtime.json").read_text())
-    if (options.get("platform"), options.get("arch"), options.get("llamaCpp"), options.get("gpu") is False) != (
-            *host(), {"repo": "PrismML-Eng/llama.cpp", "release": lock["revision"]}, True):
-        raise ValueError("Active Prism build metadata does not match the pinned CPU platform/architecture/revision")
+    if (
+        options.get("platform"),
+        options.get("arch"),
+        options.get("llamaCpp"),
+        options.get("gpu") is False,
+    ) != (*host(), {"repo": "PrismML-Eng/llama.cpp", "release": lock["revision"]}, True):
+        raise ValueError(
+            "Active Prism build metadata does not match the pinned CPU platform/architecture/revision"
+        )
     probe = probe_active_prism(package, lock["revision"])
     addon = release / "llama-addon.node"
-    if probe.get("folderName") != folder or Path(probe.get("addonPath", "")).resolve() != addon.resolve() or probe.get("addonSha256") != sha(addon):
-        raise ValueError("Actually loaded Prism addon does not match the active build path and digest")
+    if (
+        probe.get("folderName") != folder
+        or Path(probe.get("addonPath", "")).resolve() != addon.resolve()
+        or probe.get("addonSha256") != sha(addon)
+    ):
+        raise ValueError(
+            "Actually loaded Prism addon does not match the active build path and digest"
+        )
     variant = probe.get("binVariant")
     expected_variant = "PrismML-Eng_llama.cpp_" + lock["revision"]
-    if not isinstance(variant, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", variant) or not (
-            variant == expected_variant or variant.startswith(expected_variant + ".")):
+    if (
+        not isinstance(variant, str)
+        or not re.fullmatch(r"[A-Za-z0-9_.-]+", variant)
+        or not (variant == expected_variant or variant.startswith(expected_variant + "."))
+    ):
         raise ValueError("Active Prism binary variant does not identify the pinned source")
     os_name, _ = host()
-    prefix, suffix = ("", ".dll") if os_name == "win" else ("lib", ".dylib" if os_name == "mac" else ".so")
-    libraries = [release / (prefix + "ggml-base" + suffix), release / (prefix + "llama." + variant + suffix)]
+    prefix, suffix = (
+        ("", ".dll") if os_name == "win" else ("lib", ".dylib" if os_name == "mac" else ".so")
+    )
+    libraries = [
+        release / (prefix + "ggml-base" + suffix),
+        release / (prefix + "llama." + variant + suffix),
+    ]
     for library in libraries:
         if not library.is_file() or not library.resolve().is_relative_to(release):
-            raise ValueError(f"Active Prism dependency is missing or unsafe beside the loaded addon: {library.name}")
+            raise ValueError(
+                f"Active Prism dependency is missing or unsafe beside the loaded addon: {library.name}"
+            )
         identity = sha(library)
         copies = []
         for source in (active / "bin", active / "llama.cpp/bin"):
-            if source.is_symlink() or (source.exists() and not source.resolve().is_relative_to(active)):
+            if source.is_symlink() or (
+                source.exists() and not source.resolve().is_relative_to(active)
+            ):
                 raise ValueError("Unsafe retained active Prism dependency directory")
             if source.is_dir():
                 copies.extend(source.rglob(library.name))
         if len(copies) > 64:
             raise ValueError(f"Too many retained active-build copies to verify: {library.name}")
         for copy in copies:
-            if not copy.is_file() or not copy.resolve().is_relative_to(active) or sha(copy) != identity:
-                raise ValueError(f"Mismatched retained active Prism dependency copy: {copy.relative_to(active)}")
-    return {"ggml": libraries[0].resolve(), "llama": libraries[1].resolve(),
-            "folderName": folder, "addonSha256": probe["addonSha256"]}
+            if (
+                not copy.is_file()
+                or not copy.resolve().is_relative_to(active)
+                or sha(copy) != identity
+            ):
+                raise ValueError(
+                    f"Mismatched retained active Prism dependency copy: {copy.relative_to(active)}"
+                )
+    return {
+        "ggml": libraries[0].resolve(),
+        "llama": libraries[1].resolve(),
+        "folderName": folder,
+        "addonSha256": probe["addonSha256"],
+    }
 
 
 def joint_load(directory, prism):
@@ -381,10 +519,30 @@ def joint_load(directory, prism):
     selected = active_prism_libraries(prism)
     # Each order runs in a fresh child so an already loaded DSO cannot hide a bug.
     for order in ("prism-first", "image-first"):
-        run([sys.executable, __file__, "joint-child", "--directory", directory,
-             "--prism-library", selected["ggml"], "--llama-library", selected["llama"], "--order", order], timeout=30, capture=False)
-    return {"jointLoad": True, "orders": 2, "weightsLoaded": False,
-            "activePrismBuild": selected["folderName"], "addonSha256": selected["addonSha256"]}
+        run(
+            [
+                sys.executable,
+                __file__,
+                "joint-child",
+                "--directory",
+                directory,
+                "--prism-library",
+                selected["ggml"],
+                "--llama-library",
+                selected["llama"],
+                "--order",
+                order,
+            ],
+            timeout=30,
+            capture=False,
+        )
+    return {
+        "jointLoad": True,
+        "orders": 2,
+        "weightsLoaded": False,
+        "activePrismBuild": selected["folderName"],
+        "addonSha256": selected["addonSha256"],
+    }
 
 
 def joint_child(directory, prism_library, llama_library, order):
@@ -392,13 +550,18 @@ def joint_child(directory, prism_library, llama_library, order):
     # Windows resolves the compiled Prism dependency closure in this directory.
     dll_directory = os.add_dll_directory(str(prism_library.parent)) if os.name == "nt" else None
     try:
+
         def load_image():
             image = ctypes.CDLL(str(image_path), mode=getattr(ctypes, "RTLD_GLOBAL", 0))
             image.quenderin_diffusion_revision.restype = ctypes.c_char_p
             lock, _ = runtime.manifests()
-            if image.quenderin_diffusion_abi() != lock["abiVersion"] or image.quenderin_diffusion_revision().decode() != lock["revision"]:
+            if (
+                image.quenderin_diffusion_abi() != lock["abiVersion"]
+                or image.quenderin_diffusion_revision().decode() != lock["revision"]
+            ):
                 raise ValueError("Joint-loaded image ABI/source mismatch")
             return image
+
         def load_prism():
             ggml = ctypes.CDLL(str(prism_library), mode=getattr(ctypes, "RTLD_GLOBAL", 0))
             ggml.ggml_type_size.argtypes = [ctypes.c_int]
@@ -406,15 +569,23 @@ def joint_child(directory, prism_library, llama_library, order):
             ggml.ggml_blck_size.argtypes = [ctypes.c_int]
             ggml.ggml_blck_size.restype = ctypes.c_int64
             if llama_library.parent != prism_library.parent:
-                raise ValueError("Joint load requires both Prism dependencies beside the same active addon")
+                raise ValueError(
+                    "Joint load requires both Prism dependencies beside the same active addon"
+                )
             llama = ctypes.CDLL(str(llama_library), mode=getattr(ctypes, "RTLD_GLOBAL", 0))
-            if llama.quenderin_weekly_text_runtime_abi() != 1 or llama.quenderin_muse_spark_runtime_abi() != 1:
+            if (
+                llama.quenderin_weekly_text_runtime_abi() != 1
+                or llama.quenderin_muse_spark_runtime_abi() != 1
+            ):
                 raise ValueError("Joint-loaded Prism llama capabilities are missing")
             return ggml, llama
+
         if order == "image-first":
-            image = load_image(); ggml, llama = load_prism()
+            image = load_image()
+            ggml, llama = load_prism()
         else:
-            ggml, llama = load_prism(); image = load_image()
+            ggml, llama = load_prism()
+            image = load_image()
         for kind, size in ((142, 34), (143, 28)):
             if ggml.ggml_type_size(kind) != size or ggml.ggml_blck_size(kind) != 128:
                 raise ValueError("Prism ternary GGML ABI changed after joint image load")
@@ -434,21 +605,36 @@ def joint_child(directory, prism_library, llama_library, order):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    p = commands.add_parser("build"); p.add_argument("--work", type=Path, required=True); p.add_argument("--destination", type=Path)
-    p = commands.add_parser("verify"); p.add_argument("--directory", type=Path, required=True); p.add_argument("--platform", choices=("win", "linux", "mac")); p.add_argument("--arch", choices=("x64", "arm64", "armv7l")); p.add_argument("--packaged", action="store_true")
-    p = commands.add_parser("joint-load"); p.add_argument("--directory", type=Path, required=True); p.add_argument("--prism", type=Path, required=True)
-    p = commands.add_parser("joint-child"); p.add_argument("--directory", type=Path, required=True); p.add_argument("--prism-library", type=Path, required=True); p.add_argument("--llama-library", type=Path, required=True); p.add_argument("--order", choices=("prism-first", "image-first"), required=True)
+    p = commands.add_parser("build")
+    p.add_argument("--work", type=Path, required=True)
+    p.add_argument("--destination", type=Path)
+    p = commands.add_parser("verify")
+    p.add_argument("--directory", type=Path, required=True)
+    p.add_argument("--platform", choices=("win", "linux", "mac"))
+    p.add_argument("--arch", choices=("x64", "arm64", "armv7l"))
+    p.add_argument("--packaged", action="store_true")
+    p = commands.add_parser("joint-load")
+    p.add_argument("--directory", type=Path, required=True)
+    p.add_argument("--prism", type=Path, required=True)
+    p = commands.add_parser("joint-child")
+    p.add_argument("--directory", type=Path, required=True)
+    p.add_argument("--prism-library", type=Path, required=True)
+    p.add_argument("--llama-library", type=Path, required=True)
+    p.add_argument("--order", choices=("prism-first", "image-first"), required=True)
     args = parser.parse_args()
     try:
         if args.command == "build":
             destination = args.destination or ROOT / "build/diffusion" / "-".join(host())
             result = build(args.work, destination)
         elif args.command == "verify":
-            result = verify(args.directory, os_name=args.platform, arch=args.arch, packaged=args.packaged)
+            result = verify(
+                args.directory, os_name=args.platform, arch=args.arch, packaged=args.packaged
+            )
         elif args.command == "joint-load":
             result = joint_load(args.directory, args.prism)
         else:
-            joint_child(args.directory, args.prism_library, args.llama_library, args.order); result = {"order": args.order, "passed": True}
+            joint_child(args.directory, args.prism_library, args.llama_library, args.order)
+            result = {"order": args.order, "passed": True}
         print(json.dumps(result, sort_keys=True))
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Desktop diffusion gate failed: {error}\n")

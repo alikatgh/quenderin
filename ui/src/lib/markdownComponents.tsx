@@ -17,28 +17,55 @@ import { CodeBlock } from '../components/CodeBlock.js';
  */
 // react-markdown passes loosely-typed props to custom renderers; narrow per-component below.
 export const safeMarkdownComponents: Record<string, any> = {
-    code({ inline, className, children, ...props }: { inline?: boolean; className?: string; children?: ReactNode }) {
-        const match = /language-(\w+)/.exec(className || '');
-        return (!inline && match) ? (
-            <CodeBlock {...props} language={match[1]}>{children}</CodeBlock>
-        ) : (
-            <code {...props} className={`${className ?? ''} bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded text-[13px] font-medium text-zinc-800 dark:text-zinc-200`}>
-                {children}
-            </code>
-        );
-    },
-    img({ alt }: { alt?: string }) {
-        return <span className="text-zinc-400 dark:text-zinc-500 italic">[image omitted: {alt || 'untitled'}]</span>;
-    },
-    a({ href, children }: { href?: string; children?: ReactNode }) {
-        const url = typeof href === 'string' ? href : '';
-        if (!/^(https?:|mailto:)/i.test(url)) return <span>{children}</span>;
-        const arr = children as unknown;
-        const textIsUrl = Array.isArray(arr) && typeof arr[0] === 'string' && arr[0] === url;
-        return (
-            <a href={url} target="_blank" rel="noopener noreferrer nofollow" title={url} className="text-qteal-600 dark:text-qteal-300 underline underline-offset-2">
-                {children}{!textIsUrl && <span className="text-zinc-400 dark:text-zinc-500 text-[11px] ml-1">({url})</span>}
-            </a>
-        );
-    },
+  code({
+    inline,
+    className,
+    children,
+    ...props
+  }: {
+    inline?: boolean;
+    className?: string;
+    children?: ReactNode;
+  }) {
+    const match = /language-(\w+)/.exec(className || '');
+    return !inline && match ? (
+      <CodeBlock {...props} language={match[1]}>
+        {children}
+      </CodeBlock>
+    ) : (
+      <code
+        {...props}
+        className={`${className ?? ''} bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded text-[13px] font-medium text-zinc-800 dark:text-zinc-200`}
+      >
+        {children}
+      </code>
+    );
+  },
+  img({ alt }: { alt?: string }) {
+    return (
+      <span className="text-zinc-400 dark:text-zinc-500 italic">
+        [image omitted: {alt || 'untitled'}]
+      </span>
+    );
+  },
+  a({ href, children }: { href?: string; children?: ReactNode }) {
+    const url = typeof href === 'string' ? href : '';
+    if (!/^(https?:|mailto:)/i.test(url)) return <span>{children}</span>;
+    const arr = children as unknown;
+    const textIsUrl = Array.isArray(arr) && typeof arr[0] === 'string' && arr[0] === url;
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        title={url}
+        className="text-qteal-600 dark:text-qteal-300 underline underline-offset-2"
+      >
+        {children}
+        {!textIsUrl && (
+          <span className="text-zinc-400 dark:text-zinc-500 text-[11px] ml-1">({url})</span>
+        )}
+      </a>
+    );
+  },
 };

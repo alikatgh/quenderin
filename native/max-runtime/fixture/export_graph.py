@@ -9,9 +9,11 @@ import pathlib
 import sys
 
 # The supervisor must establish isolation before Python imports MAX.
-if (os.environ.get("QUENDERIN_MAX_ISOLATED") != "1"
-        or os.environ.get("MODULAR_TELEMETRY_ENABLED") != "0"
-        or os.environ.get("MODULAR_CRASH_REPORTING_ENABLED") != "0"):
+if (
+    os.environ.get("QUENDERIN_MAX_ISOLATED") != "1"
+    or os.environ.get("MODULAR_TELEMETRY_ENABLED") != "0"
+    or os.environ.get("MODULAR_CRASH_REPORTING_ENABLED") != "0"
+):
     raise RuntimeError("Isolated MAX runtime with both telemetry opt-outs required")
 
 import numpy as np

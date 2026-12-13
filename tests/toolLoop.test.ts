@@ -8,14 +8,14 @@ import { hasToolCalls } from '../src/services/tools/toolLoop.js';
  * complete pair, agreeing with the parser.
  */
 describe('hasToolCalls — requires a complete tag pair', () => {
-    it('is true only for a closed <tool_call>...</tool_call>', () => {
-        expect(hasToolCalls('<tool_call>{"tool":"x"}</tool_call>')).toBe(true);
-        expect(hasToolCalls('prose <tool_call>\n{"tool":"calc"}\n</tool_call> more')).toBe(true);
-    });
+  it('is true only for a closed <tool_call>...</tool_call>', () => {
+    expect(hasToolCalls('<tool_call>{"tool":"x"}</tool_call>')).toBe(true);
+    expect(hasToolCalls('prose <tool_call>\n{"tool":"calc"}\n</tool_call> more')).toBe(true);
+  });
 
-    it('is false for an unclosed/malformed opening tag', () => {
-        expect(hasToolCalls('<tool_call>{"tool":"x"}')).toBe(false);   // truncated, no close
-        expect(hasToolCalls('here is some <tool_call without a real tag')).toBe(false);
-        expect(hasToolCalls('just plain text, no tools')).toBe(false);
-    });
+  it('is false for an unclosed/malformed opening tag', () => {
+    expect(hasToolCalls('<tool_call>{"tool":"x"}')).toBe(false); // truncated, no close
+    expect(hasToolCalls('here is some <tool_call without a real tag')).toBe(false);
+    expect(hasToolCalls('just plain text, no tools')).toBe(false);
+  });
 });

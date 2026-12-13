@@ -4,6 +4,7 @@
 Desktop Electron is not the Mac product, so it is not a third copy of this job.
 The sentences are the ones a person reads. Host checks do not claim tested inference.
 """
+
 from __future__ import annotations
 
 import sys
@@ -11,12 +12,53 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 APPLE = ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "OnDeviceJob.swift"
-ANDROID = ROOT / "android" / "quenderin-core" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "core" / "OnDeviceJob.kt"
+ANDROID = (
+    ROOT
+    / "android"
+    / "quenderin-core"
+    / "src"
+    / "main"
+    / "kotlin"
+    / "ai"
+    / "quenderin"
+    / "core"
+    / "OnDeviceJob.kt"
+)
 SURFACES = {
-    "iOS and macOS chat": ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "ChatView.swift",
-    "iOS and macOS settings": ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "SettingsView.swift",
-    "Android chat": ROOT / "android" / "app" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "app" / "ui" / "ChatScreen.kt",
-    "Android settings": ROOT / "android" / "app" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "app" / "ui" / "SettingsScreen.kt",
+    "iOS and macOS chat": ROOT
+    / "apple"
+    / "QuenderinKit"
+    / "Sources"
+    / "QuenderinKit"
+    / "ChatView.swift",
+    "iOS and macOS settings": ROOT
+    / "apple"
+    / "QuenderinKit"
+    / "Sources"
+    / "QuenderinKit"
+    / "SettingsView.swift",
+    "Android chat": ROOT
+    / "android"
+    / "app"
+    / "src"
+    / "main"
+    / "kotlin"
+    / "ai"
+    / "quenderin"
+    / "app"
+    / "ui"
+    / "ChatScreen.kt",
+    "Android settings": ROOT
+    / "android"
+    / "app"
+    / "src"
+    / "main"
+    / "kotlin"
+    / "ai"
+    / "quenderin"
+    / "app"
+    / "ui"
+    / "SettingsScreen.kt",
 }
 PHRASES = [
     "Each job can use a different model. Replies and tool results are checked on this device before they are shown. No account.",
@@ -58,23 +100,54 @@ def main() -> int:
         needle = "OnDeviceJobCard" if path.suffix == ".swift" else "OnDeviceCard"
         if needle not in text:
             missing.append(f"{name} does not show {needle}")
-    mac = (ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "MacRootView.swift").read_text(encoding="utf-8")
-    app = (ROOT / "apple" / "QuenderinApp" / "Sources" / "QuenderinApp.swift").read_text(encoding="utf-8")
+    mac = (
+        ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "MacRootView.swift"
+    ).read_text(encoding="utf-8")
+    app = (ROOT / "apple" / "QuenderinApp" / "Sources" / "QuenderinApp.swift").read_text(
+        encoding="utf-8"
+    )
     if "CheckerBinding.install" not in app:
         missing.append("Apple app does not bind the checker")
     if "PerceptionBinding.install" not in app:
         missing.append("Apple app does not bind photos and speech")
-    tabs = (ROOT / "android" / "app" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "app" / "ui" / "MainTabs.kt").read_text(encoding="utf-8")
-    activity = (ROOT / "android" / "app" / "src" / "main" / "kotlin" / "ai" / "quenderin" / "app" / "MainActivity.kt").read_text(encoding="utf-8")
+    tabs = (
+        ROOT
+        / "android"
+        / "app"
+        / "src"
+        / "main"
+        / "kotlin"
+        / "ai"
+        / "quenderin"
+        / "app"
+        / "ui"
+        / "MainTabs.kt"
+    ).read_text(encoding="utf-8")
+    activity = (
+        ROOT
+        / "android"
+        / "app"
+        / "src"
+        / "main"
+        / "kotlin"
+        / "ai"
+        / "quenderin"
+        / "app"
+        / "MainActivity.kt"
+    ).read_text(encoding="utf-8")
     if "CheckerRun.ask" not in tabs or "CheckerRun.ask" not in activity:
         missing.append("Android app does not bind the checker")
     if "PerceptionRun.sample" not in tabs or "PerceptionRun.sample" not in activity:
         missing.append("Android app does not bind photos and speech")
-    if "selectChecker" not in (ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "ChatView.swift").read_text(encoding="utf-8"):
+    if "selectChecker" not in (
+        ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "ChatView.swift"
+    ).read_text(encoding="utf-8"):
         missing.append("iOS chat clears the checker runner")
     if "ChatView(" not in mac:
         missing.append("macOS detail does not open ChatView")
-    if "scoreLive" not in (ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "OnDeviceJobView.swift").read_text(encoding="utf-8"):
+    if "scoreLive" not in (
+        ROOT / "apple" / "QuenderinKit" / "Sources" / "QuenderinKit" / "OnDeviceJobView.swift"
+    ).read_text(encoding="utf-8"):
         missing.append("Apple practice button does not call scoreLive")
     if missing:
         print("\n".join(missing))

@@ -7,27 +7,35 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
  * Each case gets a fresh module (resetModules) so the module-level token cache doesn't leak between them.
  */
 const stubWindow = (w: Record<string, unknown>) =>
-    vi.stubGlobal('window', { history: { replaceState: () => { /* noop */ } }, location: { search: '', pathname: '/', hash: '' }, ...w });
+  vi.stubGlobal('window', {
+    history: {
+      replaceState: () => {
+        /* noop */
+      },
+    },
+    location: { search: '', pathname: '/', hash: '' },
+    ...w,
+  });
 
 describe('hasAuthToken (Q-526)', () => {
-    beforeEach(() => vi.resetModules());
-    afterEach(() => vi.unstubAllGlobals());
+  beforeEach(() => vi.resetModules());
+  afterEach(() => vi.unstubAllGlobals());
 
-    it('is FALSE when neither the preload nor a ?token= supplies one (the opaque-401 case)', async () => {
-        stubWindow({ location: { search: '', pathname: '/', hash: '' } });
-        const { hasAuthToken } = await import('../ui/src/lib/api.js');
-        expect(hasAuthToken()).toBe(false);
-    });
+  it('is FALSE when neither the preload nor a ?token= supplies one (the opaque-401 case)', async () => {
+    stubWindow({ location: { search: '', pathname: '/', hash: '' } });
+    const { hasAuthToken } = await import('../ui/src/lib/api.js');
+    expect(hasAuthToken()).toBe(false);
+  });
 
-    it('is TRUE when the CLI/browser token is in the URL', async () => {
-        stubWindow({ location: { search: '?token=SECRET123', pathname: '/', hash: '' } });
-        const { hasAuthToken } = await import('../ui/src/lib/api.js');
-        expect(hasAuthToken()).toBe(true);
-    });
+  it('is TRUE when the CLI/browser token is in the URL', async () => {
+    stubWindow({ location: { search: '?token=SECRET123', pathname: '/', hash: '' } });
+    const { hasAuthToken } = await import('../ui/src/lib/api.js');
+    expect(hasAuthToken()).toBe(true);
+  });
 
-    it('is TRUE when the Electron preload supplies the token out-of-band', async () => {
-        stubWindow({ quenderinAuth: { token: 'PRELOAD_TOKEN' } });
-        const { hasAuthToken } = await import('../ui/src/lib/api.js');
-        expect(hasAuthToken()).toBe(true);
-    });
+  it('is TRUE when the Electron preload supplies the token out-of-band', async () => {
+    stubWindow({ quenderinAuth: { token: 'PRELOAD_TOKEN' } });
+    const { hasAuthToken } = await import('../ui/src/lib/api.js');
+    expect(hasAuthToken()).toBe(true);
+  });
 });

@@ -501,7 +501,8 @@ const modelList = Array.isArray(catalog) ? catalog : catalog.models || [];
 const modelPurpose = (m) => {
   const s = `${m.id} ${m.label}`.toLowerCase();
   if (/coder|code/.test(s)) return 'Tuned for writing and explaining code';
-  if (/r1|deepseek|reason/.test(s)) return 'A reasoning model — it thinks step by step before it answers';
+  if (/r1|deepseek|reason/.test(s))
+    return 'A reasoning model — it thinks step by step before it answers';
   if (/gemma|multiling/.test(s)) return 'Broad multilingual coverage';
   if (/a3b|moe|35b/.test(s)) return 'A mixture-of-experts model: big-model skills on modest RAM';
   if (/best quality|14b/.test(s)) return 'The highest-quality model in the catalog';

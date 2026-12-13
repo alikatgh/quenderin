@@ -389,7 +389,7 @@
   "dl.eyebrow": "التثبيت على جهازك",
   "dl.h1": "تنزيل Quenderin",
   "dl.intro": "تطبيقات أصلية مجانية لـ Mac وiPhone، ومعاينات سطح المكتب لـ Windows وLinux، ونسخة اختبار مغلقة لـ Android. بدون حساب أو اشتراك.",
-  "dl.ver.note": "<strong>ملاحظة عن إصدارات المتجر (5 ديسمبر):</strong> إصدار Mac وiPhone على App Store حاليًا هو <strong>0.6.3</strong>. أما <strong>0.6.4</strong> مع الإملاء في مربع المحادثة فلن يتوفر إلا بعد موافقة Apple، فتحقق من صفحة التطبيق لمعرفة الإصدار الذي ستحصل عليه. إصدار سطح المكتب <strong>0.6.4</strong> لـ Windows وLinux متاح على <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>. <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>اقرأ ملاحظة 0.6.4</a>.",
+  "dl.ver.note": "<strong>ملاحظة عن إصدارات المتجر (9 ديسمبر):</strong> إصدار Mac وiPhone على App Store الآن هو <strong>0.6.4</strong> مع الإملاء في مربع المحادثة. وافقت Apple على 0.6.4 في 6 ديسمبر 2026، فتحقق من صفحة التطبيق لمعرفة الإصدار الذي ستحصل عليه. إصدار سطح المكتب <strong>0.6.4</strong> لـ Windows وLinux متاح على <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>. <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>اقرأ ملاحظة 0.6.4</a>.",
   "dl.apple.h2": "Mac و iPhone",
   "dl.apple.lead": "تطبيقات SwiftUI موقعة على App Store. نزّل نموذج GGUF مرة واحدة ثم تحدّث دون إنترنت.",
   "dl.mac.desc": "تطبيق Mac أصلي بواجهة SwiftUI لتشغيل النماذج المحلية على Apple Silicon وIntel.",

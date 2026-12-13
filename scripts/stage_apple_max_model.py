@@ -4,6 +4,7 @@ The Swift package cannot reference files outside its package root. The staged
 copies are byte-identical to `native/max-runtime`; this script is the receipt
 and CI rejects drift. It never builds, downloads or executes anything.
 """
+
 from __future__ import annotations
 
 import argparse

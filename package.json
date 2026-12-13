@@ -1,14 +1,10 @@
 {
   "name": "quenderin-poc",
-  "description": "An offline autonomous agent control",
   "version": "0.6.4",
+  "description": "An offline autonomous agent control",
   "author": "Quenderin Team <quenderin@aulenor.com>",
   "bin": {
     "quenderin": "./dist/src/index.js"
-  },
-  "engines": {
-    "node": ">=20.0.0",
-    "npm": ">=9.0.0"
   },
   "type": "module",
   "main": "dist/src/electron/main.js",
@@ -24,6 +20,8 @@
     "lint": "npm run lint:src && npm run lint:ui",
     "lint:src": "eslint src --ext .ts --max-warnings=0",
     "lint:ui": "eslint ui/src --ext .ts,.tsx --max-warnings=0",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:recommendation": "vitest run tests/recommended-model.test.ts",
@@ -76,7 +74,28 @@
     "pngjs": "^7.0.0",
     "tesseract.js": "^7.0.0",
     "unzipper": "^0.12.5",
-    "ws": "^8.23.0"
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.3",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "@types/pixelmatch": "^5.2.6",
+    "@types/pngjs": "^6.0.5",
+    "@types/unzipper": "^0.10.11",
+    "@types/ws": "^8.18.2",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.46.2",
+    "@vitest/coverage-v8": "^5.1.2",
+    "electron": "^42.11.18",
+    "electron-builder": "^26.18.0",
+    "eslint": "^10.16.0",
+    "oxfmt": "0.82.0",
+    "patch-package": "^8.0.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.4.5",
+    "vitest": "^5.1.2"
   },
   "optionalDependencies": {
     "@picovoice/porcupine-node": "^4.0.2",
@@ -86,33 +105,17 @@
     "screenshot-desktop": "^1.15.8",
     "whisper-node": "^1.1.1"
   },
-  "devDependencies": {
-    "@eslint/js": "^9.39.3",
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/node": "^20.14.2",
-    "@types/pixelmatch": "^5.2.6",
-    "@types/pngjs": "^6.0.5",
-    "@types/unzipper": "^0.10.11",
-    "@types/ws": "^8.18.2",
-    "@typescript-eslint/eslint-plugin": "^8.73.0",
-    "@typescript-eslint/parser": "^8.46.2",
-    "@vitest/coverage-v8": "^4.1.12",
-    "electron": "^42.11.18",
-    "electron-builder": "^26.18.0",
-    "eslint": "^9.0.0",
-    "patch-package": "^8.0.1",
-    "tsx": "^4.23.15",
-    "typescript": "^5.4.5",
-    "vitest": "^4.1.12"
-  },
   "overrides": {
-    "protobufjs": "^8.6.3",
     "brace-expansion@5": "5.0.12",
-    "sharp": "^0.35.5",
     "node-llama-cpp": {
       "simple-git": "4.0.2"
     },
+    "protobufjs": "^8.6.3",
+    "sharp": "^0.35.5",
     "tar": "8.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=9.0.0"
   }
 }

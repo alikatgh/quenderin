@@ -26,16 +26,16 @@ jobs:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: liguobao/ds-harness-remote
           ref: 9a60e783ec1ceaff6116b0462a2863f07f602a55
           path: upstream
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Fei2411/DeepSeek-Bot
           ref: 1bebe826f74e9a72cabafd3b80602b05af867b38
@@ -67,7 +67,7 @@ jobs:
             /ds-bot/src/shared/views.js
             /ds-bot/src/shared/mentions.js
             /ds-bot/src/shared/formula.js
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Run synthetic authorization and trust fixtures
@@ -96,7 +96,7 @@ jobs:
       - name: Verify isolated official-runtime lock and source/process/environment guards
         working-directory: native/remote-host/runtime-fixture
         run: |
-          node tools/check-lock.mjs ed4546c79cf56134a2ac20cbb04f383d9b1d411fc7feb3151f10fcdf7861b5c2
+          node tools/check-lock.mjs d1c97eb53157a986693d29068df7d2ce7c7bc2151a875416ef35f06b579f31c8
           node --test tools/guard.test.mjs
           fixture_guard_root="$(mktemp -d "${RUNNER_TEMP:?}/quenderin-runtime-guards.XXXXXX")"
           trap 'rmdir "$fixture_guard_root"' EXIT
@@ -105,7 +105,7 @@ jobs:
       - name: Install the reviewed isolated official-runtime closure without lifecycle hooks
         working-directory: native/remote-host/runtime-fixture
         run: |
-          env -i GITHUB_ACTIONS=true PATH="$PATH" node tools/bootstrap.mjs ed4546c79cf56134a2ac20cbb04f383d9b1d411fc7feb3151f10fcdf7861b5c2
+          env -i GITHUB_ACTIONS=true PATH="$PATH" node tools/bootstrap.mjs d1c97eb53157a986693d29068df7d2ce7c7bc2151a875416ef35f06b579f31c8
       - name: Exercise the real Harness Gateway Agent approval journey without network access
         working-directory: native/remote-host/runtime-fixture
         run: |
@@ -119,4 +119,4 @@ jobs:
             QUENDERIN_HOST_SOURCE="$GITHUB_WORKSPACE/upstream" \
             QUENDERIN_BOT_SOURCE="$GITHUB_WORKSPACE/bot-upstream" \
             PATH="$PATH" \
-            node tools/run.mjs ed4546c79cf56134a2ac20cbb04f383d9b1d411fc7feb3151f10fcdf7861b5c2
+            node tools/run.mjs d1c97eb53157a986693d29068df7d2ce7c7bc2151a875416ef35f06b579f31c8

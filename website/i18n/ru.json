@@ -389,7 +389,7 @@
   "dl.eyebrow": "Установка на ваше устройство",
   "dl.h1": "Скачать Quenderin",
   "dl.intro": "Бесплатные нативные приложения для Mac и iPhone, десктоп-превью для Windows и Linux и закрытая бета Android. Без аккаунта и подписки.",
-  "dl.ver.note": "<strong>Статус сборок (5 дек.):</strong> Mac и iPhone в App Store сейчас — версия <strong>0.6.3</strong>. Версия <strong>0.6.4</strong> с диктовкой в поле ввода станет доступна только после одобрения Apple, поэтому проверяйте версию в карточке приложения. Версия <strong>0.6.4</strong> для Windows и Linux уже на <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>. <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>Заметка о 0.6.4</a>.",
+  "dl.ver.note": "<strong>Статус сборок (9 дек.):</strong> Mac и iPhone в App Store сейчас — версия <strong>0.6.4</strong> с диктовкой в поле ввода. Apple одобрила 0.6.4 6 декабря 2026 года, поэтому проверяйте версию в карточке приложения. Версия <strong>0.6.4</strong> для Windows и Linux уже на <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a>. <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>Заметка о 0.6.4</a>.",
   "dl.apple.h2": "Mac и iPhone",
   "dl.apple.lead": "Подписанные нативные приложения на SwiftUI в App Store. Скачайте квантованную GGUF-модель один раз и общайтесь офлайн.",
   "dl.mac.desc": "Нативное приложение для Mac на SwiftUI для работы с локальными моделями на Apple Silicon и Intel.",

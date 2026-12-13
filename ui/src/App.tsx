@@ -25,17 +25,34 @@ import { DownloadStatus } from './vendor/handy/components/onboarding/DownloadSta
 
 // Lazy-load heavy components — they import syntax highlighter, markdown,
 // and data-fetching code that isn't needed on initial render.
-const Inspector = lazy(() => import('./components/Inspector.js').then(m => ({ default: m.Inspector })));
-const Docs = lazy(() => import('./components/Docs.js').then(m => ({ default: m.Docs })));
-const Metrics = lazy(() => import('./components/Metrics.js').then(m => ({ default: m.Metrics })));
-const SettingsArea = lazy(() => import('./components/SettingsArea.js').then(m => ({ default: m.SettingsArea })));
+const Inspector = lazy(() =>
+  import('./components/Inspector.js').then((m) => ({ default: m.Inspector }))
+);
+const Docs = lazy(() => import('./components/Docs.js').then((m) => ({ default: m.Docs })));
+const Metrics = lazy(() => import('./components/Metrics.js').then((m) => ({ default: m.Metrics })));
+const SettingsArea = lazy(() =>
+  import('./components/SettingsArea.js').then((m) => ({ default: m.SettingsArea }))
+);
 
 /** Lightweight fallback while lazy components load */
 function LazyFallback() {
-  return <div className="flex items-center justify-center h-full text-zinc-400 dark:text-zinc-500 text-sm">Loading...</div>;
+  return (
+    <div className="flex items-center justify-center h-full text-zinc-400 dark:text-zinc-500 text-sm">
+      Loading...
+    </div>
+  );
 }
 
-export function WelcomeWizard({ onDismiss, onImages, onVision, downloadProgress, downloadModelId, recommendedModelId, speech, chatSetup }: {
+export function WelcomeWizard({
+  onDismiss,
+  onImages,
+  onVision,
+  downloadProgress,
+  downloadModelId,
+  recommendedModelId,
+  speech,
+  chatSetup,
+}: {
   onDismiss: () => void;
   onImages: () => void;
   onVision: () => void;
@@ -51,21 +68,47 @@ export function WelcomeWizard({ onDismiss, onImages, onVision, downloadProgress,
   const chat = chatSetup ?? localChatSetup;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4" role="dialog" aria-modal="true" aria-label="Welcome Setup Wizard">
-      <div ref={panelRef} tabIndex={-1} className={`max-h-[calc(100dvh-2rem)] w-full overflow-auto rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 ${step === 1 ? 'max-w-md' : 'max-w-xl'}`}>
-        <div role="progressbar" aria-valuenow={step} aria-valuemin={1} aria-valuemax={2} aria-label="Setup step" className="h-1 w-full bg-zinc-100 dark:bg-zinc-800">
-          <div className="h-full bg-qteal-500 motion-safe:transition-all" style={{ width: `${step * 50}%` }} />
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Welcome Setup Wizard"
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={`max-h-[calc(100dvh-2rem)] w-full overflow-auto rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 ${step === 1 ? 'max-w-md' : 'max-w-xl'}`}
+      >
+        <div
+          role="progressbar"
+          aria-valuenow={step}
+          aria-valuemin={1}
+          aria-valuemax={2}
+          aria-label="Setup step"
+          className="h-1 w-full bg-zinc-100 dark:bg-zinc-800"
+        >
+          <div
+            className="h-full bg-qteal-500 motion-safe:transition-all"
+            style={{ width: `${step * 50}%` }}
+          />
         </div>
         <div className="p-4 sm:p-6">
-          {step === 1
-            ? <WelcomeChatModelStep chat={chat} onContinue={() => setStep(2)} onImages={onImages} onVision={onVision}
-                recommendedModelId={recommendedModelId} downloadingId={downloadModelId} progress={downloadProgress} />
-            : (
-              <div className="space-y-4">
-                <ChatModelActivationBanner chat={chat} compact />
-                <VoiceModelStep speech={speech} onFinish={onDismiss} />
-              </div>
-            )}
+          {step === 1 ? (
+            <WelcomeChatModelStep
+              chat={chat}
+              onContinue={() => setStep(2)}
+              onImages={onImages}
+              onVision={onVision}
+              recommendedModelId={recommendedModelId}
+              downloadingId={downloadModelId}
+              progress={downloadProgress}
+            />
+          ) : (
+            <div className="space-y-4">
+              <ChatModelActivationBanner chat={chat} compact />
+              <VoiceModelStep speech={speech} onFinish={onDismiss} />
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -80,16 +123,24 @@ function AppContent() {
     try {
       const saved = localStorage.getItem('quenderin_sidebar_open');
       if (saved !== null) return saved === 'true';
-    } catch { /* localStorage may be unavailable in private/embedded contexts */ }
+    } catch {
+      /* localStorage may be unavailable in private/embedded contexts */
+    }
     return window.innerWidth >= 1280;
   });
 
   const setSidebarOpen = (open: boolean) => {
     setIsSidebarOpen(open);
-    try { localStorage.setItem('quenderin_sidebar_open', String(open)); } catch { /* best-effort */ }
+    try {
+      localStorage.setItem('quenderin_sidebar_open', String(open));
+    } catch {
+      /* best-effort */
+    }
   };
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
-  const [currentView, setCurrentView] = useState<'chat' | 'docs' | 'general_chat' | 'metrics' | 'settings' | 'tasks' | 'images' | 'vision'>('general_chat');
+  const [currentView, setCurrentView] = useState<
+    'chat' | 'docs' | 'general_chat' | 'metrics' | 'settings' | 'tasks' | 'images' | 'vision'
+  >('general_chat');
   const [activeModel, setActiveModel] = useState<string>('Loading Model...');
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
@@ -106,7 +157,10 @@ function AppContent() {
   const [readiness, setReadiness] = useState<{ ready: boolean; stage: string } | null>(null);
   const [showRecoveryBanner, setShowRecoveryBanner] = useState(false);
   const [lastOutageMs, setLastOutageMs] = useState(0);
-  const [lastOutageInfo, setLastOutageInfo] = useState<{ seconds: number; recoveredAt: string } | null>(() => {
+  const [lastOutageInfo, setLastOutageInfo] = useState<{
+    seconds: number;
+    recoveredAt: string;
+  } | null>(() => {
     if (typeof window === 'undefined') return null;
     try {
       const raw = localStorage.getItem('quenderin_last_outage');
@@ -115,7 +169,9 @@ function AppContent() {
       if (typeof parsed.seconds === 'number' && typeof parsed.recoveredAt === 'string') {
         return { seconds: parsed.seconds, recoveredAt: parsed.recoveredAt };
       }
-    } catch { /* localStorage or JSON parse failure — ignore */ }
+    } catch {
+      /* localStorage or JSON parse failure — ignore */
+    }
     return null;
   });
   const previousReadyRef = useRef<boolean | null>(null);
@@ -127,7 +183,9 @@ function AppContent() {
       if (!localStorage.getItem('quenderin_setup_complete')) {
         setShowOnboarding(true);
       }
-    } catch { setShowOnboarding(true); }
+    } catch {
+      setShowOnboarding(true);
+    }
 
     const fetchHealth = async () => {
       try {
@@ -152,7 +210,7 @@ function AppContent() {
     const nextReadinessDelay = () => {
       if (readinessFailureCount <= 0) return BASE_READINESS_POLL_MS;
       const step = Math.min(3, readinessFailureCount - 1); // 5s, 10s, 20s, 30s
-      return Math.min(MAX_READINESS_POLL_MS, BASE_READINESS_POLL_MS * (2 ** step));
+      return Math.min(MAX_READINESS_POLL_MS, BASE_READINESS_POLL_MS * 2 ** step);
     };
 
     const scheduleReadinessPoll = () => {
@@ -189,23 +247,64 @@ function AppContent() {
     };
   }, []);
 
-  const { wsReady, speechDownloadEvents, downloadModelId, logs, status, currentUI, requiredAction, downloadProgress, settings, activePresetId, agentPaused, sendGoal, sendChatMessage, resetSession, clearRequiredAction, updateSettings, resetSettings, switchPreset, pauseAgent, resumeAgent, stopChat, loadSession, taskStatus, taskLog, taskApproval, taskUndoable, startTask, answerTaskApproval, stopTask, undoTask, missionApproval, answerMissionApproval } = useAgentSocket();
+  const {
+    wsReady,
+    speechDownloadEvents,
+    downloadModelId,
+    logs,
+    status,
+    currentUI,
+    requiredAction,
+    downloadProgress,
+    settings,
+    activePresetId,
+    agentPaused,
+    sendGoal,
+    sendChatMessage,
+    resetSession,
+    clearRequiredAction,
+    updateSettings,
+    resetSettings,
+    switchPreset,
+    pauseAgent,
+    resumeAgent,
+    stopChat,
+    loadSession,
+    taskStatus,
+    taskLog,
+    taskApproval,
+    taskUndoable,
+    startTask,
+    answerTaskApproval,
+    stopTask,
+    undoTask,
+    missionApproval,
+    answerMissionApproval,
+  } = useAgentSocket();
   const chatSetup = useChatModelSetup(downloadModelId, downloadProgress);
   const speech = useSpeechSetup(wsReady, speechDownloadEvents);
   useEffect(() => {
-    const activeEntry = chatSetup.models?.find(model => model.id === chatSetup.activeModelId && model.isDownloaded);
+    const activeEntry = chatSetup.models?.find(
+      (model) => model.id === chatSetup.activeModelId && model.isDownloaded
+    );
     if (activeEntry) setActiveModel(activeEntry.label);
   }, [chatSetup.activeModelId, chatSetup.models]);
   const voiceModelId = speech.settings?.voiceEnabled
-    ? speech.catalog?.models.find(row => row.model.id === speech.settings?.modelId && row.installed && row.engine.compatibility === 'supported')?.model.id
+    ? speech.catalog?.models.find(
+        (row) =>
+          row.model.id === speech.settings?.modelId &&
+          row.installed &&
+          row.engine.compatibility === 'supported'
+      )?.model.id
     : undefined;
   const [focusVoice, setFocusVoice] = useState(false);
   const openVoiceSettings = () => {
     setFocusVoice(true);
     setCurrentView('settings');
   };
-  useEffect(() => { if (currentView !== 'settings') setFocusVoice(false); }, [currentView]);
-
+  useEffect(() => {
+    if (currentView !== 'settings') setFocusVoice(false);
+  }, [currentView]);
 
   const { setDarkMode } = useTheme();
 
@@ -227,7 +326,11 @@ function AppContent() {
       const outageSeconds = Math.max(1, Math.round(outageMs / 1000));
       const summary = { seconds: outageSeconds, recoveredAt: new Date().toISOString() };
       setLastOutageInfo(summary);
-      try { localStorage.setItem('quenderin_last_outage', JSON.stringify(summary)); } catch { /* best-effort */ }
+      try {
+        localStorage.setItem('quenderin_last_outage', JSON.stringify(summary));
+      } catch {
+        /* best-effort */
+      }
       outageStartRef.current = null;
       setShowRecoveryBanner(true);
     }
@@ -278,8 +381,10 @@ function AppContent() {
     hashPassphrase(pp)
       // Merge into settingsRef.current (latest), NOT the closure's `settings`: hashing is async, and any
       // other setting changed during that window must not be clobbered by a stale-snapshot re-persist.
-      .then(h => updateSettings({ ...settingsRef.current, privacyPassphrase: h }))
-      .catch(() => { passphraseMigratedRef.current = false; });
+      .then((h) => updateSettings({ ...settingsRef.current, privacyPassphrase: h }))
+      .catch(() => {
+        passphraseMigratedRef.current = false;
+      });
   }, [settings.privacyPassphrase]);
 
   useEffect(() => {
@@ -288,7 +393,7 @@ function AppContent() {
     }
   }, [requiredAction]);
 
-  const handleStartAgent = (g: string, attachments: { name: string, content: string }[] = []) => {
+  const handleStartAgent = (g: string, attachments: { name: string; content: string }[] = []) => {
     const sent = sendGoal(g, attachments);
     if (sent) {
       setCurrentView('chat');
@@ -296,7 +401,7 @@ function AppContent() {
     }
   };
 
-  const handleSendChat = (m: string, attachments: { name: string, content: string }[] = []) => {
+  const handleSendChat = (m: string, attachments: { name: string; content: string }[] = []) => {
     const sent = sendChatMessage(m, attachments);
     if (sent) {
       setChatInput('');
@@ -318,7 +423,11 @@ function AppContent() {
   }, [currentUI, isInspectorOpen, status]);
 
   const dismissOnboarding = () => {
-    try { localStorage.setItem('quenderin_setup_complete', 'true'); } catch { /* best-effort */ }
+    try {
+      localStorage.setItem('quenderin_setup_complete', 'true');
+    } catch {
+      /* best-effort */
+    }
     setShowOnboarding(false);
   };
 
@@ -327,7 +436,9 @@ function AppContent() {
       await apiFetch('/api/models/download', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ modelId: modelId ?? healthData?.recommendedModelId ?? 'llama32-1b' })
+        body: JSON.stringify({
+          modelId: modelId ?? healthData?.recommendedModelId ?? 'llama32-1b',
+        }),
       });
     } catch {
       // Download failure is non-fatal — user can retry from settings
@@ -340,15 +451,21 @@ function AppContent() {
     setLastOutageInfo(null);
     setLastOutageMs(0);
     outageStartRef.current = null;
-    try { localStorage.removeItem('quenderin_last_outage'); } catch { /* best-effort */ }
+    try {
+      localStorage.removeItem('quenderin_last_outage');
+    } catch {
+      /* best-effort */
+    }
   };
 
   const dashboardRef = useRef<HTMLDivElement>(null);
   const hasBlockingModal = Boolean(
-    showOnboarding
-    || (!['images', 'vision'].includes(currentView) && requiredAction && (requiredAction.code !== 'OOM_PREVENTION' || forceShowTroubleshooter))
-    || missionApproval
-    || (settings.privacyLockEnabled && isLocked)
+    showOnboarding ||
+    (!['images', 'vision'].includes(currentView) &&
+      requiredAction &&
+      (requiredAction.code !== 'OOM_PREVENTION' || forceShowTroubleshooter)) ||
+    missionApproval ||
+    (settings.privacyLockEnabled && isLocked)
   );
   useLayoutEffect(() => {
     const node = dashboardRef.current;
@@ -362,7 +479,9 @@ function AppContent() {
     }
   }, [hasBlockingModal]);
 
-  const hideBackdropFromAt = Boolean(showOnboarding || missionApproval || (settings.privacyLockEnabled && isLocked));
+  const hideBackdropFromAt = Boolean(
+    showOnboarding || missionApproval || (settings.privacyLockEnabled && isLocked)
+  );
 
   return (
     <>
@@ -374,24 +493,55 @@ function AppContent() {
       {/* Q-526: a missing per-launch token means every protected route 401s — tell the user WHY and how
           to fix it (relaunch) instead of leaving the app silently broken. */}
       {!tokenPresent && !tokenBannerDismissed && (
-        <div role="alert" className="fixed top-0 inset-x-0 z-[998] flex items-center justify-center gap-3 px-4 py-2.5 bg-amber-500 text-amber-950 text-[13px] font-medium shadow-md">
-          <span>Session token missing — Quenderin can’t reach the local agent. Relaunch it from the launcher (or reopen the link the CLI printed) to reconnect.</span>
-          <button onClick={() => setTokenBannerDismissed(true)} className="ml-1 rounded px-2 py-0.5 text-amber-950/70 hover:bg-amber-950/10 transition-colors" aria-label="Dismiss">✕</button>
+        <div
+          role="alert"
+          className="fixed top-0 inset-x-0 z-[998] flex items-center justify-center gap-3 px-4 py-2.5 bg-amber-500 text-amber-950 text-[13px] font-medium shadow-md"
+        >
+          <span>
+            Session token missing — Quenderin can’t reach the local agent. Relaunch it from the
+            launcher (or reopen the link the CLI printed) to reconnect.
+          </span>
+          <button
+            onClick={() => setTokenBannerDismissed(true)}
+            className="ml-1 rounded px-2 py-0.5 text-amber-950/70 hover:bg-amber-950/10 transition-colors"
+            aria-label="Dismiss"
+          >
+            ✕
+          </button>
         </div>
       )}
-      {showOnboarding && <WelcomeWizard onDismiss={dismissOnboarding} onImages={() => { setShowOnboarding(false); setCurrentView('images'); }} onVision={() => { setShowOnboarding(false); setCurrentView('vision'); }} downloadProgress={downloadProgress} downloadModelId={downloadModelId} recommendedModelId={healthData?.recommendedModelId} speech={speech} chatSetup={chatSetup} />}
-      {!['images', 'vision'].includes(currentView) && requiredAction && (requiredAction.code !== 'OOM_PREVENTION' || forceShowTroubleshooter) &&
-        <TroubleshooterGuide
-          action={requiredAction}
-          onResolved={() => {
-            clearRequiredAction();
-            setForceShowTroubleshooter(false);
+      {showOnboarding && (
+        <WelcomeWizard
+          onDismiss={dismissOnboarding}
+          onImages={() => {
+            setShowOnboarding(false);
+            setCurrentView('images');
+          }}
+          onVision={() => {
+            setShowOnboarding(false);
+            setCurrentView('vision');
           }}
           downloadProgress={downloadProgress}
-          onTriggerDownload={handleTriggerDownload}
+          downloadModelId={downloadModelId}
           recommendedModelId={healthData?.recommendedModelId}
+          speech={speech}
+          chatSetup={chatSetup}
         />
-      }
+      )}
+      {!['images', 'vision'].includes(currentView) &&
+        requiredAction &&
+        (requiredAction.code !== 'OOM_PREVENTION' || forceShowTroubleshooter) && (
+          <TroubleshooterGuide
+            action={requiredAction}
+            onResolved={() => {
+              clearRequiredAction();
+              setForceShowTroubleshooter(false);
+            }}
+            downloadProgress={downloadProgress}
+            onTriggerDownload={handleTriggerDownload}
+            recommendedModelId={healthData?.recommendedModelId}
+          />
+        )}
 
       {/* Q-549 Step 3: per-run mission approval before the device agent drives anything. */}
       {missionApproval && (
@@ -410,7 +560,10 @@ function AppContent() {
           }}
         >
           <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
-            <h2 id="mission-approval-title" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+            <h2
+              id="mission-approval-title"
+              className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
+            >
               Allow this mission?
             </h2>
             <p id="mission-approval-desc" className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
@@ -440,8 +593,11 @@ function AppContent() {
         </div>
       )}
 
-      <div ref={dashboardRef} aria-hidden={hideBackdropFromAt || undefined} className={`relative flex h-screen w-full bg-white dark:bg-background overflow-hidden selection:bg-qteal-500/30 font-sans text-zinc-900 dark:text-zinc-200 transition-all duration-700 motion-reduce:transition-none ${hasBlockingModal ? 'blur-xl pointer-events-none opacity-50 scale-[0.99] translate-y-2' : ''}`}>
-
+      <div
+        ref={dashboardRef}
+        aria-hidden={hideBackdropFromAt || undefined}
+        className={`relative flex h-screen w-full bg-white dark:bg-background overflow-hidden selection:bg-qteal-500/30 font-sans text-zinc-900 dark:text-zinc-200 transition-all duration-700 motion-reduce:transition-none ${hasBlockingModal ? 'blur-xl pointer-events-none opacity-50 scale-[0.99] translate-y-2' : ''}`}
+      >
         {/* Mobile Scrims */}
         {isSidebarOpen && (
           <div
@@ -465,7 +621,10 @@ function AppContent() {
           currentView={currentView}
           setCurrentView={(v) => {
             // Reset session when switching between agent and chat modes
-            if ((v === 'chat' && currentView === 'general_chat') || (v === 'general_chat' && currentView === 'chat')) {
+            if (
+              (v === 'chat' && currentView === 'general_chat') ||
+              (v === 'general_chat' && currentView === 'chat')
+            ) {
               resetSession();
             }
             setCurrentView(v);
@@ -489,21 +648,51 @@ function AppContent() {
 
         <div className="flex-1 flex flex-col relative h-full min-w-0 overflow-hidden bg-white dark:bg-background transition-colors">
           {!showOnboarding && (
-            <ChatModelActivationBanner chat={chatSetup} onOpenSettings={() => setCurrentView('settings')} />
+            <ChatModelActivationBanner
+              chat={chatSetup}
+              onOpenSettings={() => setCurrentView('settings')}
+            />
           )}
-          {!showOnboarding && currentView !== 'settings' && Object.values(speech.downloads.snapshots)
-            .filter(snapshot => isSpeechDownloadActive(snapshot) || snapshot.phase === 'paused' || snapshot.phase === 'error')
-            .map(snapshot => (
-              <div key={snapshot.modelId} className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800">
-                <DownloadStatus name={speech.catalog?.models.find(row => row.model.id === snapshot.modelId)?.model.name ?? snapshot.modelId} snapshot={snapshot} />
-                <button type="button" onClick={openVoiceSettings} className="shrink-0 rounded px-2 py-1 text-xs font-medium text-qteal-700 underline dark:text-qteal-300">Voice settings</button>
-              </div>
-            ))}
-
+          {!showOnboarding &&
+            currentView !== 'settings' &&
+            Object.values(speech.downloads.snapshots)
+              .filter(
+                (snapshot) =>
+                  isSpeechDownloadActive(snapshot) ||
+                  snapshot.phase === 'paused' ||
+                  snapshot.phase === 'error'
+              )
+              .map((snapshot) => (
+                <div
+                  key={snapshot.modelId}
+                  className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800"
+                >
+                  <DownloadStatus
+                    name={
+                      speech.catalog?.models.find((row) => row.model.id === snapshot.modelId)?.model
+                        .name ?? snapshot.modelId
+                    }
+                    snapshot={snapshot}
+                  />
+                  <button
+                    type="button"
+                    onClick={openVoiceSettings}
+                    className="shrink-0 rounded px-2 py-1 text-xs font-medium text-qteal-700 underline dark:text-qteal-300"
+                  >
+                    Voice settings
+                  </button>
+                </div>
+              ))}
 
           {showRecoveryBanner && (
-            <div role="status" aria-live="polite" className="absolute top-3 right-4 z-30 px-3 py-2 rounded-lg border border-emerald-300/50 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold shadow-sm animate-in fade-in slide-in-from-top-2 duration-200 flex items-center gap-2">
-              <span className="tabular-nums">Backend recovered and ready{lastOutageMs > 0 ? ` (${outageSeconds}s outage)` : ''}</span>
+            <div
+              role="status"
+              aria-live="polite"
+              className="absolute top-3 right-4 z-30 px-3 py-2 rounded-lg border border-emerald-300/50 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold shadow-sm animate-in fade-in slide-in-from-top-2 duration-200 flex items-center gap-2"
+            >
+              <span className="tabular-nums">
+                Backend recovered and ready{lastOutageMs > 0 ? ` (${outageSeconds}s outage)` : ''}
+              </span>
               {shouldShowSettingsShortcut && (
                 <button
                   onClick={() => {
@@ -529,7 +718,9 @@ function AppContent() {
               >
                 <Menu className="w-[18px] h-[18px]" />
               </button>
-              <span className="font-semibold text-zinc-800 dark:text-zinc-200 text-[13px] tracking-tight">Quenderin</span>
+              <span className="font-semibold text-zinc-800 dark:text-zinc-200 text-[13px] tracking-tight">
+                Quenderin
+              </span>
             </div>
 
             <button
@@ -539,53 +730,63 @@ function AppContent() {
               aria-expanded={isInspectorOpen}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg transition-all border ${isInspectorOpen ? 'bg-zinc-100 dark:bg-zinc-800 border-zinc-300/70 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200' : 'border-zinc-200/60 dark:border-zinc-800/60 text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'}`}
             >
-              {isInspectorOpen ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
+              {isInspectorOpen ? (
+                <PanelRightClose className="w-3.5 h-3.5" />
+              ) : (
+                <PanelRightOpen className="w-3.5 h-3.5" />
+              )}
               <span className="hidden sm:inline">Inspector</span>
-              {currentUI.length > 0 && <span className="flex w-1.5 h-1.5 rounded-full bg-blue-500 ml-0.5 motion-safe:animate-pulse" />}
+              {currentUI.length > 0 && (
+                <span className="flex w-1.5 h-1.5 rounded-full bg-blue-500 ml-0.5 motion-safe:animate-pulse" />
+              )}
             </button>
           </header>
 
           <div className={currentView === 'images' ? 'flex flex-1 min-h-0' : 'hidden'}>
-            <ErrorBoundary fallbackLabel="Images"><ImageGenerationArea active={currentView === 'images'} /></ErrorBoundary>
+            <ErrorBoundary fallbackLabel="Images">
+              <ImageGenerationArea active={currentView === 'images'} />
+            </ErrorBoundary>
           </div>
           <div className={currentView === 'vision' ? 'flex flex-1 min-h-0' : 'hidden'}>
-            <ErrorBoundary fallbackLabel="Vision"><VisionArea active={currentView === 'vision'} /></ErrorBoundary>
+            <ErrorBoundary fallbackLabel="Vision">
+              <VisionArea active={currentView === 'vision'} />
+            </ErrorBoundary>
           </div>
           {['images', 'vision'].includes(currentView) ? null : currentView === 'docs' ? (
             <ErrorBoundary fallbackLabel="Docs">
-            <Suspense fallback={<LazyFallback />}>
-              <Docs onBack={() => setCurrentView('general_chat')} />
-            </Suspense>
+              <Suspense fallback={<LazyFallback />}>
+                <Docs onBack={() => setCurrentView('general_chat')} />
+              </Suspense>
             </ErrorBoundary>
           ) : currentView === 'settings' ? (
             <ErrorBoundary fallbackLabel="Settings">
-            <Suspense fallback={<LazyFallback />}>
-            <SettingsArea
-              voice={speech}
-              focusVoice={focusVoice}
-              currentSettings={settings}
-              onBack={() => setCurrentView('general_chat')}
-              onSave={updateSettings}
-              onReset={resetSettings}
-              contextOptions={healthData?.contextOptions}
-              hardwareTier={healthData?.hardware?.tier}
-              lastOutageInfo={lastOutageInfo}
-              onClearOutageHistory={clearOutageHistory}
-              readinessStage={readiness?.stage}
-              onThemeChange={(pref) => {
-                // Apply immediately to DOM
-                applyTheme(pref);
-                // Also persist immediately — don't wait for "Apply Changes"
-                updateSettings({ ...settings, themePreference: pref });
-              }}
-            />
-            </Suspense>
+              <Suspense fallback={<LazyFallback />}>
+                <SettingsArea
+                  voice={speech}
+                  focusVoice={focusVoice}
+                  currentSettings={settings}
+                  onBack={() => setCurrentView('general_chat')}
+                  onSave={updateSettings}
+                  onReset={resetSettings}
+                  contextOptions={healthData?.contextOptions}
+                  hardwareTier={healthData?.hardware?.tier}
+                  lastOutageInfo={lastOutageInfo}
+                  onClearOutageHistory={clearOutageHistory}
+                  readinessStage={readiness?.stage}
+                  onThemeChange={(pref) => {
+                    // Apply immediately to DOM
+                    applyTheme(pref);
+                    // Also persist immediately — don't wait for "Apply Changes"
+                    updateSettings({ ...settings, themePreference: pref });
+                  }}
+                />
+              </Suspense>
             </ErrorBoundary>
           ) : currentView === 'metrics' ? (
             <ErrorBoundary fallbackLabel="Metrics">
-            <Suspense fallback={<LazyFallback />}>
-              <Metrics onBack={() => setCurrentView('general_chat')} />
-            </Suspense>
+              <Suspense fallback={<LazyFallback />}>
+                <Metrics onBack={() => setCurrentView('general_chat')} />
+              </Suspense>
             </ErrorBoundary>
           ) : currentView === 'tasks' ? (
             <TasksArea
@@ -610,8 +811,19 @@ function AppContent() {
               setChatInput={setChatInput}
               onSend={handleSendChat}
               onStop={stopChat}
-              voice={{ modelId: voiceModelId, onSettings: openVoiceSettings, blocked: !wsReady || showOnboarding || !!missionApproval ||
-                (settings.privacyLockEnabled && isLocked) || !!(requiredAction && (requiredAction.code !== 'OOM_PREVENTION' || forceShowTroubleshooter)) }}
+              voice={{
+                modelId: voiceModelId,
+                onSettings: openVoiceSettings,
+                blocked:
+                  !wsReady ||
+                  showOnboarding ||
+                  !!missionApproval ||
+                  (settings.privacyLockEnabled && isLocked) ||
+                  !!(
+                    requiredAction &&
+                    (requiredAction.code !== 'OOM_PREVENTION' || forceShowTroubleshooter)
+                  ),
+              }}
               activePresetId={activePresetId}
               onSwitchPreset={switchPreset}
             />
@@ -623,8 +835,19 @@ function AppContent() {
               setGoal={setGoal}
               onStart={handleStartAgent}
               setCurrentView={setCurrentView}
-              voice={{ modelId: voiceModelId, onSettings: openVoiceSettings, blocked: !wsReady || showOnboarding || !!missionApproval ||
-                (settings.privacyLockEnabled && isLocked) || !!(requiredAction && (requiredAction.code !== 'OOM_PREVENTION' || forceShowTroubleshooter)) }}
+              voice={{
+                modelId: voiceModelId,
+                onSettings: openVoiceSettings,
+                blocked:
+                  !wsReady ||
+                  showOnboarding ||
+                  !!missionApproval ||
+                  (settings.privacyLockEnabled && isLocked) ||
+                  !!(
+                    requiredAction &&
+                    (requiredAction.code !== 'OOM_PREVENTION' || forceShowTroubleshooter)
+                  ),
+              }}
               agentPaused={agentPaused}
               onPause={pauseAgent}
               onResume={resumeAgent}
@@ -634,16 +857,11 @@ function AppContent() {
 
         {isInspectorOpen && (
           <ErrorBoundary fallbackLabel="Inspector">
-          <Suspense fallback={<LazyFallback />}>
-            <Inspector
-              isOpen={isInspectorOpen}
-              currentUI={currentUI}
-              logs={logs}
-            />
-          </Suspense>
+            <Suspense fallback={<LazyFallback />}>
+              <Inspector isOpen={isInspectorOpen} currentUI={currentUI} logs={logs} />
+            </Suspense>
           </ErrorBoundary>
         )}
-
       </div>
     </>
   );
@@ -657,40 +875,71 @@ function AppContent() {
  */
 function ConsentGate({ children }: { children: React.ReactNode }) {
   const [accepted, setAccepted] = useState<boolean>(() => {
-    try { return localStorage.getItem('quenderin_disclaimer_accepted') === 'true'; }
-    catch { return false; } // storage unavailable → ask every launch rather than never
+    try {
+      return localStorage.getItem('quenderin_disclaimer_accepted') === 'true';
+    } catch {
+      return false;
+    } // storage unavailable → ask every launch rather than never
   });
 
   if (accepted) return <>{children}</>;
 
   const agree = () => {
-    try { localStorage.setItem('quenderin_disclaimer_accepted', 'true'); } catch { /* best-effort */ }
+    try {
+      localStorage.setItem('quenderin_disclaimer_accepted', 'true');
+    } catch {
+      /* best-effort */
+    }
     setAccepted(true);
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-zinc-100 dark:bg-background p-4" role="dialog" aria-modal="true" aria-label="Use with judgement">
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-zinc-100 dark:bg-background p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Use with judgement"
+    >
       <div className="w-full max-w-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-8">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Use with judgement</h1>
+        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
+          Use with judgement
+        </h1>
         <dl className="mt-6 space-y-4 text-sm">
           <div>
             <dt className="font-semibold text-zinc-900 dark:text-zinc-100">AI can be wrong</dt>
-            <dd className="text-zinc-600 dark:text-zinc-400">On-device models are small. They can be confidently wrong, outdated, or occasionally inappropriate — and nothing filters them.</dd>
+            <dd className="text-zinc-600 dark:text-zinc-400">
+              On-device models are small. They can be confidently wrong, outdated, or occasionally
+              inappropriate — and nothing filters them.
+            </dd>
           </div>
           <div>
             <dt className="font-semibold text-zinc-900 dark:text-zinc-100">It is not advice</dt>
-            <dd className="text-zinc-600 dark:text-zinc-400">Nothing Quenderin writes is medical, legal, financial, or safety advice. Verify anything that matters with a qualified source.</dd>
+            <dd className="text-zinc-600 dark:text-zinc-400">
+              Nothing Quenderin writes is medical, legal, financial, or safety advice. Verify
+              anything that matters with a qualified source.
+            </dd>
           </div>
           <div>
             <dt className="font-semibold text-zinc-900 dark:text-zinc-100">You are in charge</dt>
-            <dd className="text-zinc-600 dark:text-zinc-400">Every answer is generated and acted on at your own risk and judgement — what you do with it is your decision alone.</dd>
+            <dd className="text-zinc-600 dark:text-zinc-400">
+              Every answer is generated and acted on at your own risk and judgement — what you do
+              with it is your decision alone.
+            </dd>
           </div>
         </dl>
         <p className="mt-6 text-xs text-zinc-500 dark:text-zinc-500">
-          By continuing you agree: Quenderin is provided &ldquo;as is&rdquo;, and to the maximum extent
-          permitted by law, the Quenderin project and its contributors accept no liability, to anyone,
-          under any circumstances, for the software or anything its AI models produce.{' '}
-          <a href="https://quenderin.org/terms" target="_blank" rel="noreferrer" className="underline">Read the full terms</a>.
+          By continuing you agree: Quenderin is provided &ldquo;as is&rdquo;, and to the maximum
+          extent permitted by law, the Quenderin project and its contributors accept no liability,
+          to anyone, under any circumstances, for the software or anything its AI models produce.{' '}
+          <a
+            href="https://quenderin.org/terms"
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            Read the full terms
+          </a>
+          .
         </p>
         <button
           onClick={agree}

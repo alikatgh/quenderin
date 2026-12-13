@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fetch one immutable public synthetic test input; never accept runtime URLs/keys."""
+
 import hashlib
 from pathlib import Path
 import sys
@@ -29,7 +30,9 @@ def main() -> int:
         return 2
     destination = Path(sys.argv[1])
     try:
-        request = urllib.request.Request(URL, headers={"User-Agent": "quenderin-remote-crypto-host-fixture"})
+        request = urllib.request.Request(
+            URL, headers={"User-Agent": "quenderin-remote-crypto-host-fixture"}
+        )
         # One request, 20 seconds, at most 4097 bytes; no credentials or retries.
         opener = urllib.request.build_opener(NoRedirect)
         with opener.open(request, timeout=20) as response:

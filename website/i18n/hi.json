@@ -389,7 +389,7 @@
   "dl.eyebrow": "अपने डिवाइस पर इंस्टॉल करें",
   "dl.h1": "Quenderin डाउनलोड करें",
   "dl.intro": "Mac और iPhone के लिए मुफ़्त नेटिव ऐप्स, Windows और Linux डेस्कटॉप प्रीव्यू तथा Android क्लोज्ड बीटा। किसी खाते या सदस्यता की आवश्यकता नहीं।",
-  "dl.ver.note": "<strong>स्टोर बिल्ड नोट (5 दिस.):</strong> App Store पर Mac और iPhone का वर्शन अभी <strong>0.6.3</strong> है। चैट कम्पोज़र में डिक्टेशन वाला <strong>0.6.4</strong> Apple की मंज़ूरी के बाद ही उपलब्ध होगा, इसलिए स्टोर पेज पर वर्शन देख लें। Windows और Linux के लिए डेस्कटॉप <strong>0.6.4</strong> <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a> पर है। <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>0.6.4 नोट पढ़ें</a>।",
+  "dl.ver.note": "<strong>स्टोर बिल्ड नोट (9 दिस.):</strong> App Store पर Mac और iPhone का वर्शन अब <strong>0.6.4</strong> है, जिसमें चैट कम्पोज़र में डिक्टेशन शामिल है। Apple ने 6 दिसंबर 2026 को 0.6.4 को मंज़ूरी दी; स्टोर पेज पर वर्शन देख लें। Windows और Linux के लिए डेस्कटॉप <strong>0.6.4</strong> <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a> पर है। <a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>0.6.4 नोट पढ़ें</a>।",
   "dl.apple.h2": "Mac और iPhone",
   "dl.apple.lead": "App Store पर हस्ताक्षरित नेटिव SwiftUI ऐप्स। एक बार क्वांटाइज़्ड GGUF मॉडल डाउनलोड करें और ऑफ़लाइन चैट करें।",
   "dl.mac.desc": "SwiftUI में निर्मित नेटिव Mac ऐप। Apple Silicon या Intel पर स्थानीय मॉडल चलाएँ।",

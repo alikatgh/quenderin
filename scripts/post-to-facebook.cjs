@@ -32,7 +32,7 @@ const dateArg = (() => {
 })();
 
 const calendar = JSON.parse(
-  fs.readFileSync(path.join(__dirname, '..', 'docs/social/calendar.json'), 'utf8'),
+  fs.readFileSync(path.join(__dirname, '..', 'docs/social/calendar.json'), 'utf8')
 );
 
 const today = new Date().toISOString().slice(0, 10);
@@ -42,7 +42,10 @@ const target = dateArg || today;
 // cron must not touch those dates or it double-posts.
 const from = process.env.FB_AUTOPILOT_FROM;
 const MANUAL_DONE = new Set(
-  (process.env.FB_MANUAL_DONE || '').split(',').map((s) => s.trim()).filter(Boolean),
+  (process.env.FB_MANUAL_DONE || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
 );
 if (!dateArg) {
   if (from && target < from) {
@@ -61,7 +64,9 @@ if (!post) {
   process.exit(0);
 }
 
-console.log(`→ ${post.date} (${post.day}) · ${post.pillar} · ${post.id}${post.rotated ? ' ↻' : ''}`);
+console.log(
+  `→ ${post.date} (${post.day}) · ${post.pillar} · ${post.id}${post.rotated ? ' ↻' : ''}`
+);
 if (post.rotated) {
   console.log('  NOTE: this is a rotated (repeat) entry — consider refreshing its angle.');
 }
@@ -111,8 +116,10 @@ async function graph(url, body) {
       const comment = await graph(`${GRAPH}/${storyId}/comments`, commentBody);
       console.log(`  link comment → ${comment.id}`);
     } catch (e) {
-      console.warn(`  note: could not add link comment (${e.message}). Post is up. ` +
-        `Grant pages_manage_engagement to enable auto-comments. Link: ${post.link}`);
+      console.warn(
+        `  note: could not add link comment (${e.message}). Post is up. ` +
+          `Grant pages_manage_engagement to enable auto-comments. Link: ${post.link}`
+      );
     }
   }
   console.log('  done.');

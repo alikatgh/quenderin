@@ -8,6 +8,7 @@ left. Output: appstore/play/feature-graphic-1024x500.png
 Built for the 2026-07 first Play release. Run from repo root:
     python3 scripts/gen_play_feature_graphic.py
 """
+
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -17,8 +18,8 @@ SRC = ROOT / "brand" / "icon-square-1024.png"
 OUT = ROOT / "appstore" / "play" / "feature-graphic-1024x500.png"
 
 W, H = 1024, 500
-BG = (16, 26, 30)          # deep teal-charcoal, from the icon's shadow tones
-ACCENT = (72, 168, 170)    # braid teal
+BG = (16, 26, 30)  # deep teal-charcoal, from the icon's shadow tones
+ACCENT = (72, 168, 170)  # braid teal
 TEXT = (236, 240, 239)
 SUBTEXT = (158, 175, 176)
 

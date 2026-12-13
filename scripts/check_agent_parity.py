@@ -26,6 +26,7 @@ guarantee CORRECTNESS. Together: all platforms test the same inputs, and each ve
 
 Usage:  python3 scripts/check_agent_parity.py     # exit 0 = in sync, 1 = drift
 """
+
 from __future__ import annotations
 
 import json
@@ -37,7 +38,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 CANONICAL = ROOT / "shared" / "agent-parity-vectors.json"
 SUITES = {
-    "iOS": ROOT / "apple" / "QuenderinKit" / "Tests" / "QuenderinKitTests" / "AgentParityTests.swift",
+    "iOS": ROOT
+    / "apple"
+    / "QuenderinKit"
+    / "Tests"
+    / "QuenderinKitTests"
+    / "AgentParityTests.swift",
     "Android": ROOT / "android" / "quenderin-core" / "src" / "verify" / "CoreVerify.kt",
     "Desktop": ROOT / "tests" / "agent-parity.test.ts",
 }
@@ -80,8 +86,8 @@ def main() -> int:
 
         # A marker appearing twice in one suite is almost always a copy-paste mistake, not coverage.
         repeated = {m for m in found_set if found.count(m) > 1}
-        missing = canonical_set - found_set       # canonical vector not tested on this platform
-        orphan = found_set - canonical_set        # marker on this platform with no canonical vector
+        missing = canonical_set - found_set  # canonical vector not tested on this platform
+        orphan = found_set - canonical_set  # marker on this platform with no canonical vector
 
         if missing or orphan or repeated:
             ok = False
@@ -98,7 +104,9 @@ def main() -> int:
     if ok:
         print("\nAgent parity suites are in sync across iOS + Android + Desktop.")
         return 0
-    print("\nAgent parity DRIFT — add the missing case (or fix the id) so every platform covers every vector.")
+    print(
+        "\nAgent parity DRIFT — add the missing case (or fix the id) so every platform covers every vector."
+    )
     return 1
 
 

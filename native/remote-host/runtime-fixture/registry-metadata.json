@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "verifiedOn": "2026-11-10",
+  "verifiedOn": "2026-12-12",
   "method": "Read exact-version public npm manifests and compare name, version, tarball and sha512 with every lock package; no installation or package execution.",
-  "lockSHA256": "ed4546c79cf56134a2ac20cbb04f383d9b1d411fc7feb3151f10fcdf7861b5c2",
+  "lockSHA256": "d1c97eb53157a986693d29068df7d2ce7c7bc2151a875416ef35f06b579f31c8",
   "artifactSourceCommitLimitation": "Harness exact-version registry manifests provide the official repository URL but no gitHead or npm build attestations. The pinned source is inspected separately; an exact build-to-source attestation is not established.",
   "packages": [
     {
@@ -2793,15 +2793,15 @@
     },
     {
       "name": "ws",
-      "version": "8.22.0",
-      "integrity": "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==",
-      "tarball": "https://registry.npmjs.org/ws/-/ws-8.22.0.tgz",
+      "version": "8.23.1",
+      "integrity": "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==",
+      "tarball": "https://registry.npmjs.org/ws/-/ws-8.23.1.tgz",
       "repository": {
         "url": "git+https://github.com/websockets/ws.git",
         "type": "git"
       },
       "license": "MIT",
-      "gitHead": "297202cdae9b0590629821373b3b679c407f3431",
+      "gitHead": "321d47c8ff234a400b55ec606b8aed589328e24b",
       "npmAttestationsPresent": false,
       "npmSignaturesPresent": true
     },

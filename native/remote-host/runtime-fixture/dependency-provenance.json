@@ -6,7 +6,7 @@
     "version": "0.2.1-rc.1",
     "license": "MIT"
   },
-  "lockSHA256": "ed4546c79cf56134a2ac20cbb04f383d9b1d411fc7feb3151f10fcdf7861b5c2",
+  "lockSHA256": "d1c97eb53157a986693d29068df7d2ce7c7bc2151a875416ef35f06b579f31c8",
   "packages": [
     {
       "path": "node_modules/@deepseek-ai/cordis",
@@ -2121,9 +2121,9 @@
     {
       "path": "node_modules/ws",
       "name": "ws",
-      "version": "8.22.0",
-      "resolved": "https://registry.npmjs.org/ws/-/ws-8.22.0.tgz",
-      "integrity": "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==",
+      "version": "8.23.1",
+      "resolved": "https://registry.npmjs.org/ws/-/ws-8.23.1.tgz",
+      "integrity": "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==",
       "license": "MIT",
       "installScript": false,
       "optional": false

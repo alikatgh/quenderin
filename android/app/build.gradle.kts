@@ -10,9 +10,9 @@ import java.security.MessageDigest
 import groovy.json.JsonSlurper
 
 plugins {
-    id("com.android.application") version "8.10.1"
-    kotlin("android") version "2.4.21"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+    id("com.android.application")
+    kotlin("android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // Release signing credentials come from GITIGNORED android/keystore.properties — never git.
@@ -78,8 +78,8 @@ android {
         applicationId = "ai.quenderin.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.6.4"
+        versionCode = 10
+        versionName = "0.6.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -181,6 +181,9 @@ gradle.taskGraph.whenReady {
     if (releaseTasks.isNotEmpty() && runtimeName == "prism" && diffusionLibDir == null) {
         throw GradleException("This release requires the verified isolated image runtime; prepare it with scripts/build_android_diffusion.sh and pass -Pquenderin.diffusionLibDir.")
     }
+    if (releaseTasks.isNotEmpty() && runtimeName == "prism" && speechLibDir == null) {
+        throw GradleException("This release requires the verified on-device speech runtime; prepare it with scripts/build_android_speech.sh and pass -Pquenderin.speechLibDir.")
+    }
     if (releaseTasks.isNotEmpty() && runtimeName == "prism" && !nativeRemoteCrypto) {
         throw GradleException("This release requires the verified Noise/JNA SDK; prepare it with native/remote-crypto/tools/native_sdk.py and pass -Pquenderin.remoteCryptoDir.")
     }
@@ -211,7 +214,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0") // Explicit no-auth/no-cookie Step 5 gateway transport.
+    implementation("com.squareup.okhttp3:okhttp:4.12.1") // Explicit no-auth/no-cookie Step 5 gateway transport.
     // Background, resumable model downloads (ModelDownloadWorker + WorkManagerModelDownloader).
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("androidx.core:core-ktx:1.13.1") // NotificationCompat for the download notification

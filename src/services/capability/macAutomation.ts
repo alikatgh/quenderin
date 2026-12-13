@@ -11,10 +11,10 @@ import { execFile } from 'child_process';
  * growing library of governed actions, never one ungoverned executor.
  */
 export interface MacAutomation {
-    /** Run an AppleScript and return its stdout. Rejects on error / non-macOS. */
-    runAppleScript(script: string): Promise<string>;
-    /** Whether this machine can run AppleScript (darwin). */
-    available(): boolean;
+  /** Run an AppleScript and return its stdout. Rejects on error / non-macOS. */
+  runAppleScript(script: string): Promise<string>;
+  /** Whether this machine can run AppleScript (darwin). */
+  available(): boolean;
 }
 
 /**
@@ -25,37 +25,51 @@ export interface MacAutomation {
  * AppleScript statements; then backslash and double-quote are escaped.
  */
 export function escapeAppleScriptString(value: string): string {
-    return value
-        // eslint-disable-next-line no-control-regex
-        .replace(/[\u0000-\u001F\u007F]+/g, ' ')  // control chars (newlines/tabs) -> space: no smuggled statements
-        .replace(/\\/g, '\\\\')
-        .replace(/"/g, '\\"');
+  return (
+    value
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001F\u007F]+/g, ' ') // control chars (newlines/tabs) -> space: no smuggled statements
+      .replace(/\\/g, '\\\\')
+      .replace(/"/g, '\\"')
+  );
 }
 
 /** The real implementation: `osascript -e <script>` via execFile (no shell), darwin-only. */
 export class OsascriptAutomation implements MacAutomation {
-    constructor(private readonly timeoutMs = 20_000) { }
+  constructor(private readonly timeoutMs = 20_000) {}
 
-    available(): boolean {
-        return process.platform === 'darwin';
+  available(): boolean {
+    return process.platform === 'darwin';
+  }
+
+  runAppleScript(script: string): Promise<string> {
+    if (!this.available()) {
+      return Promise.reject(
+        Object.assign(new Error('AppleScript is macOS-only'), { code: 'MAC_ONLY' })
+      );
     }
-
-    runAppleScript(script: string): Promise<string> {
-        if (!this.available()) {
-            return Promise.reject(Object.assign(new Error('AppleScript is macOS-only'), { code: 'MAC_ONLY' }));
+    return new Promise((resolve, reject) => {
+      // execFile, NOT exec — the script is an argv element, never parsed by a shell. Combined
+      // with escapeAppleScriptString for interpolated values, that closes both injection
+      // layers (shell + AppleScript-string).
+      execFile(
+        'osascript',
+        ['-e', script],
+        { timeout: this.timeoutMs, maxBuffer: 1024 * 1024 },
+        (err, stdout, stderr) => {
+          if (err) {
+            const e = err as NodeJS.ErrnoException & { killed?: boolean };
+            if (e.killed)
+              return reject(
+                Object.assign(new Error('AppleScript timed out'), { code: 'MAC_TIMEOUT' })
+              );
+            return reject(
+              Object.assign(new Error(stderr.trim() || err.message), { code: 'MAC_ERROR' })
+            );
+          }
+          resolve(stdout.trim());
         }
-        return new Promise((resolve, reject) => {
-            // execFile, NOT exec — the script is an argv element, never parsed by a shell. Combined
-            // with escapeAppleScriptString for interpolated values, that closes both injection
-            // layers (shell + AppleScript-string).
-            execFile('osascript', ['-e', script], { timeout: this.timeoutMs, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
-                if (err) {
-                    const e = err as NodeJS.ErrnoException & { killed?: boolean };
-                    if (e.killed) return reject(Object.assign(new Error('AppleScript timed out'), { code: 'MAC_TIMEOUT' }));
-                    return reject(Object.assign(new Error(stderr.trim() || err.message), { code: 'MAC_ERROR' }));
-                }
-                resolve(stdout.trim());
-            });
-        });
-    }
+      );
+    });
+  }
 }

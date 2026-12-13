@@ -1,4 +1,5 @@
 """Remove only exact marked scratch created by this hosted MAX job."""
+
 import os
 import pathlib
 import shutil
@@ -19,7 +20,12 @@ for name, marker_bytes in {
     if not target.exists():
         continue
     marker = target / ".quenderin-max-session-owned"
-    if (target.is_symlink() or target.stat().st_uid != os.getuid() or marker.is_symlink()
-            or not marker.is_file() or marker.read_bytes() != marker_bytes):
+    if (
+        target.is_symlink()
+        or target.stat().st_uid != os.getuid()
+        or marker.is_symlink()
+        or not marker.is_file()
+        or marker.read_bytes() != marker_bytes
+    ):
         raise ValueError("Refusing to remove unowned MAX scratch")
     shutil.rmtree(target)

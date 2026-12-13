@@ -1,4 +1,5 @@
 """A missing/duplicated native result must fail the CI evidence gate."""
+
 import copy
 from pathlib import Path
 import unittest
@@ -9,7 +10,9 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 
 class DeepSeekEvidenceGateTests(unittest.TestCase):
     def setUp(self):
-        self.doc = gate.checked_json((SCRIPTS.parent / "shared/deepseek-provider-fixtures.json").read_bytes())
+        self.doc = gate.checked_json(
+            (SCRIPTS.parent / "shared/deepseek-provider-fixtures.json").read_bytes()
+        )
         self.ids = gate.fixture_ids(self.doc)
         self.log = "\n".join("DEEPSEEK_FIXTURE_PASS " + case for case in self.ids)
 

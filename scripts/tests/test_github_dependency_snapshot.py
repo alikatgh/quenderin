@@ -1,4 +1,5 @@
 """Offline fixtures for the bounded, artifact-free dependency snapshot POST."""
+
 from contextlib import redirect_stderr, redirect_stdout
 import copy
 from io import StringIO
@@ -81,25 +82,33 @@ class SnapshotTests(unittest.TestCase):
             "ref": "refs/heads/main",
             "detector": dict(snapshot.DETECTOR),
             "scanned": "2026-10-28T00:00:00Z",
-            "manifests": {snapshot.CORRELATOR: {
-                "name": snapshot.CORRELATOR,
-                "file": {"source_location": "android/settings.gradle.kts"},
-                "resolved": {
-                    "androidx.core:core-ktx:1.13.1": {
-                        "package_url": "pkg:maven/androidx.core/core-ktx@1.13.1",
-                        "relationship": "direct", "scope": "runtime", "dependencies": [],
+            "manifests": {
+                snapshot.CORRELATOR: {
+                    "name": snapshot.CORRELATOR,
+                    "file": {"source_location": "android/settings.gradle.kts"},
+                    "resolved": {
+                        "androidx.core:core-ktx:1.13.1": {
+                            "package_url": "pkg:maven/androidx.core/core-ktx@1.13.1",
+                            "relationship": "direct",
+                            "scope": "runtime",
+                            "dependencies": [],
+                        },
+                        "org.gradle:gradle-build-tool:8.11.1": {
+                            "package_url": "pkg:maven/org.gradle/gradle-build-tool@8.11.1",
+                            "relationship": "direct",
+                            "scope": "development",
+                            "dependencies": [],
+                        },
                     },
-                    "org.gradle:gradle-build-tool:8.11.1": {
-                        "package_url": "pkg:maven/org.gradle/gradle-build-tool@8.11.1",
-                        "relationship": "direct", "scope": "development", "dependencies": [],
-                    },
-                },
-            }},
+                }
+            },
         }
         self.write_report()
 
     def write_report(self, report=None):
-        self.path.write_text(json.dumps(self.report if report is None else report), encoding="utf-8")
+        self.path.write_text(
+            json.dumps(self.report if report is None else report), encoding="utf-8"
+        )
 
     def invoke(self, transport=None):
         transport = transport or FakeGitHub()
@@ -107,7 +116,9 @@ class SnapshotTests(unittest.TestCase):
         stdout, stderr = StringIO(), StringIO()
         with redirect_stdout(stdout), redirect_stderr(stderr):
             result = snapshot.main(self.environment, transport)
-        self.assertEqual(before, set(self.root.rglob("*")), "helper must not create artifacts or other files")
+        self.assertEqual(
+            before, set(self.root.rglob("*")), "helper must not create artifacts or other files"
+        )
         self.assertNotIn(TOKEN, stdout.getvalue() + stderr.getvalue())
         for _, _, connection in transport.connections:
             self.assertTrue(connection.closed)
@@ -128,7 +139,9 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(("api.github.com", 30), transport.connections[0][:2])
         self.assertEqual(1, len(transport.requests))
         method, path, body, headers = transport.requests[0]
-        self.assertEqual(("POST", "/repos/alikatgh/quenderin/dependency-graph/snapshots"), (method, path))
+        self.assertEqual(
+            ("POST", "/repos/alikatgh/quenderin/dependency-graph/snapshots"), (method, path)
+        )
         self.assertEqual(self.path.read_bytes(), body)
         self.assertEqual("Bearer " + TOKEN, headers["Authorization"])
 
@@ -176,13 +189,16 @@ class SnapshotTests(unittest.TestCase):
 
     def test_wrong_sha_ref_run_correlator_detector_and_version(self):
         cases = [
-            ("sha", "b" * 40), ("ref", "refs/heads/feature"), ("version", False),
+            ("sha", "b" * 40),
+            ("ref", "refs/heads/feature"),
+            ("version", False),
             ("job", {"id": "654321", "correlator": snapshot.CORRELATOR}),
             ("job", {"id": "123456", "correlator": "other"}),
             ("detector", {**snapshot.DETECTOR, "version": "other"}),
             ("detector", {**snapshot.DETECTOR, "name": "other"}),
             ("detector", {**snapshot.DETECTOR, "url": "https://example.invalid"}),
-            ("scanned", "invalid"), ("scanned", "2026-10-28T00:00:00"),
+            ("scanned", "invalid"),
+            ("scanned", "2026-10-28T00:00:00"),
         ]
         for key, value in cases:
             with self.subTest(key=key, value=value):
@@ -192,8 +208,17 @@ class SnapshotTests(unittest.TestCase):
                 self.assert_preflight_rejected()
 
     def test_manifest_identity_and_source_location(self):
-        for manifests in ({}, {"other": {}}, {snapshot.CORRELATOR: None},
-                          {snapshot.CORRELATOR: {"name": snapshot.CORRELATOR, "file": {"source_location": "other.gradle"}}}):
+        for manifests in (
+            {},
+            {"other": {}},
+            {snapshot.CORRELATOR: None},
+            {
+                snapshot.CORRELATOR: {
+                    "name": snapshot.CORRELATOR,
+                    "file": {"source_location": "other.gradle"},
+                }
+            },
+        ):
             with self.subTest(manifests=manifests):
                 report = copy.deepcopy(self.report)
                 report["manifests"] = manifests
@@ -201,7 +226,11 @@ class SnapshotTests(unittest.TestCase):
                 self.assert_preflight_rejected()
 
     def test_empty_malformed_or_build_tool_only_manifest_is_rejected(self):
-        for resolved in ({}, {"bad": None}, {"build-tool": {"package_url": "pkg:maven/org.gradle/gradle-build-tool@8.11.1"}}):
+        for resolved in (
+            {},
+            {"bad": None},
+            {"build-tool": {"package_url": "pkg:maven/org.gradle/gradle-build-tool@8.11.1"}},
+        ):
             with self.subTest(resolved=resolved):
                 report = copy.deepcopy(self.report)
                 report["manifests"][snapshot.CORRELATOR]["resolved"] = resolved
@@ -209,9 +238,13 @@ class SnapshotTests(unittest.TestCase):
                 self.assert_preflight_rejected()
 
     def test_untrusted_execution_contexts_and_missing_token_are_rejected(self):
-        for key, value in (("GITHUB_REPOSITORY", "fork/quenderin"), ("GITHUB_EVENT_NAME", "pull_request"),
-                           ("GITHUB_EVENT_NAME", "pull_request_target"), ("GITHUB_REF", "refs/heads/feature"),
-                           ("GH_TOKEN", "")):
+        for key, value in (
+            ("GITHUB_REPOSITORY", "fork/quenderin"),
+            ("GITHUB_EVENT_NAME", "pull_request"),
+            ("GITHUB_EVENT_NAME", "pull_request_target"),
+            ("GITHUB_REF", "refs/heads/feature"),
+            ("GH_TOKEN", ""),
+        ):
             with self.subTest(key=key, value=value):
                 original = self.environment[key]
                 self.environment[key] = value
@@ -225,7 +258,10 @@ class SnapshotTests(unittest.TestCase):
                 result, _, error, transport = self.invoke(transport)
                 self.assertEqual(1, result)
                 self.assertIn(f"HTTP {status}", error)
-                self.assertEqual((1, 1, 0), (len(transport.connections), len(transport.requests), transport.reads))
+                self.assertEqual(
+                    (1, 1, 0),
+                    (len(transport.connections), len(transport.requests), transport.reads),
+                )
 
     def test_timeout_and_transport_exception_do_not_retry_or_log_exception_messages(self):
         for error in (TimeoutError(TOKEN), OSError(TOKEN)):
@@ -235,14 +271,21 @@ class SnapshotTests(unittest.TestCase):
                 self.assertEqual((1, 1), (len(transport.connections), len(transport.requests)))
 
     def test_response_and_body_timeouts_do_not_retry_after_a_post(self):
-        for transport in (FakeGitHub(response_error=TimeoutError(TOKEN)), FakeGitHub(read_error=TimeoutError(TOKEN))):
+        for transport in (
+            FakeGitHub(response_error=TimeoutError(TOKEN)),
+            FakeGitHub(read_error=TimeoutError(TOKEN)),
+        ):
             result, _, _, transport = self.invoke(transport)
             self.assertEqual(1, result)
             self.assertEqual((1, 1), (len(transport.connections), len(transport.requests)))
 
     def test_invalid_and_oversize_success_receipts_fail_safely(self):
-        for body in (TOKEN.encode(), b'{"id":123,"result":"FAILURE"}', b'{"id":true,"result":"SUCCESS"}',
-                     b"x" * (snapshot.MAX_RESPONSE_BYTES + 1)):
+        for body in (
+            TOKEN.encode(),
+            b'{"id":123,"result":"FAILURE"}',
+            b'{"id":true,"result":"SUCCESS"}',
+            b"x" * (snapshot.MAX_RESPONSE_BYTES + 1),
+        ):
             with self.subTest(size=len(body)):
                 result, _, _, transport = self.invoke(FakeGitHub(body=body))
                 self.assertEqual(1, result)

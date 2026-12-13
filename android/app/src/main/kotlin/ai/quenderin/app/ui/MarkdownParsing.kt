@@ -4,7 +4,7 @@ package ai.quenderin.app.ui
 internal sealed interface MdBlock
 internal data class MdHeading(val level: Int, val text: String) : MdBlock
 internal data class MdParagraph(val text: String) : MdBlock
-internal data class MdCodeBlock(val code: String) : MdBlock
+internal data class MdCodeBlock(val code: String, val language: String = "") : MdBlock
 internal data class MdList(val items: List<String>, val ordered: Boolean, val start: Int) : MdBlock
 internal data class MdQuote(val text: String) : MdBlock
 internal data object MdRule : MdBlock
@@ -33,11 +33,13 @@ internal fun parseMarkdownBlocks(text: String): List<MdBlock> {
             // Fenced code block: ``` … ```
             line.trimStart().startsWith("```") -> {
                 flushPara()
+                val language = line.trimStart().removePrefix("```").trim()
+                    .takeWhile { !it.isWhitespace() }
                 i++
                 val contentStart = if (i < lines.size) offsets[i] else text.length
                 while (i < lines.size && !lines[i].trimStart().startsWith("```")) i++
                 val contentEnd = if (i < lines.size) offsets[i] else text.length
-                blocks.add(MdCodeBlock(text.substring(contentStart, contentEnd)))
+                blocks.add(MdCodeBlock(text.substring(contentStart, contentEnd), language))
                 if (i < lines.size) i++
             }
             line.isBlank() -> { flushPara(); i++ }

@@ -5,8 +5,12 @@ const test = require('node:test');
 const { beforePack, afterPack, target } = require('../electron_diffusion_pack.cjs');
 
 function context(os = 'linux', arch = 1) {
-  return { electronPlatformName: os, arch, appOutDir: '/fixture/release',
-    packager: { projectDir: '/fixture', appInfo: { productFilename: 'Quenderin' } } };
+  return {
+    electronPlatformName: os,
+    arch,
+    appOutDir: '/fixture/release',
+    packager: { projectDir: '/fixture', appInfo: { productFilename: 'Quenderin' } },
+  };
 }
 
 test('packaging requires real Prism, image and vision gates', async () => {
@@ -20,33 +24,63 @@ test('packaging requires real Prism, image and vision gates', async () => {
   assert(calls[2].args.includes(path.join('/fixture', 'build', 'diffusion', 'linux-x64')));
   assert(calls[3].args.includes('scripts/build_vision_runtime.py'));
   assert(calls[3].args.includes(path.join('/fixture', 'build', 'vision', 'linux-x64')));
-  assert(calls.every(call => call.cwd === '/fixture'));
-  assert(!calls.some(call => call.args.includes('fetch') || call.args.includes('build')));
+  assert(calls.every((call) => call.cwd === '/fixture'));
+  assert(!calls.some((call) => call.args.includes('fetch') || call.args.includes('build')));
 });
 
 for (const failedGate of [0, 1, 2, 3]) {
   test(`native gate ${failedGate} fails closed before packaging`, async () => {
     let calls = 0;
-    await assert.rejects(beforePack(context(), () => { if (calls++ === failedGate) throw new Error('fixture gate rejected'); }), /fixture gate rejected/);
+    await assert.rejects(
+      beforePack(context(), () => {
+        if (calls++ === failedGate) throw new Error('fixture gate rejected');
+      }),
+      /fixture gate rejected/
+    );
     assert.equal(calls, failedGate + 1);
   });
 }
 
 test('resource copy is checked before signing on Windows, Linux and macOS', async () => {
-  for (const [os, expected] of [['win32', path.join('/fixture/release', 'resources', 'diffusion')], ['linux', path.join('/fixture/release', 'resources', 'diffusion')], ['darwin', path.join('/fixture/release', 'Quenderin.app', 'Contents', 'Resources', 'diffusion')]]) {
+  for (const [os, expected] of [
+    ['win32', path.join('/fixture/release', 'resources', 'diffusion')],
+    ['linux', path.join('/fixture/release', 'resources', 'diffusion')],
+    [
+      'darwin',
+      path.join('/fixture/release', 'Quenderin.app', 'Contents', 'Resources', 'diffusion'),
+    ],
+  ]) {
     const calls = [];
-    await afterPack(context(os), (_program, values) => { calls.push(values); });
+    await afterPack(context(os), (_program, values) => {
+      calls.push(values);
+    });
     assert.equal(calls.length, 2);
     assert.equal(calls[0][calls[0].indexOf('--directory') + 1], expected);
-    assert.equal(calls[1][calls[1].indexOf('--directory') + 1], path.join(path.dirname(expected), 'vision'));
-    assert(calls.every(args => !args.includes('--packaged')), 'pre-sign copy must retain exact hashes');
+    assert.equal(
+      calls[1][calls[1].indexOf('--directory') + 1],
+      path.join(path.dirname(expected), 'vision')
+    );
+    assert(
+      calls.every((args) => !args.includes('--packaged')),
+      'pre-sign copy must retain exact hashes'
+    );
   }
 });
 
 test('unsupported and universal target stages are rejected before commands run', async () => {
-  for (const value of [context('freebsd'), context('linux', 0), context('darwin', 4), context('linux', 99)]) {
+  for (const value of [
+    context('freebsd'),
+    context('linux', 0),
+    context('darwin', 4),
+    context('linux', 99),
+  ]) {
     let ran = false;
-    await assert.rejects(beforePack(value, () => { ran = true; }), /Unsupported/);
+    await assert.rejects(
+      beforePack(value, () => {
+        ran = true;
+      }),
+      /Unsupported/
+    );
     assert.equal(ran, false);
   }
   assert.deepEqual(target(context('win32', 3)), { os: 'win', arch: 'arm64' });

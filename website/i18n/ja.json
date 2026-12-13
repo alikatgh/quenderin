@@ -389,7 +389,7 @@
   "dl.eyebrow": "お使いの端末にインストール",
   "dl.h1": "Quenderin をダウンロード",
   "dl.intro": "Mac・iPhone 向け無料ネイティブアプリ、Windows・Linux デスクトッププレビュー、Android クローズドベータ。アカウントや課金は不要です。",
-  "dl.ver.note": "<strong>ストア版のお知らせ (12月5日):</strong> App Store の Mac と iPhone は現在バージョン <strong>0.6.3</strong> です。チャット入力欄での音声入力を含む <strong>0.6.4</strong> は Apple の審査に通るまで公開されませんので、ストアの表示バージョンをご確認ください。Windows と Linux 向けのデスクトップ版 <strong>0.6.4</strong> は <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a> で公開中です。<a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>0.6.4 のお知らせを読む</a>。",
+  "dl.ver.note": "<strong>ストア版のお知らせ (12月9日):</strong> App Store の Mac と iPhone は現在バージョン <strong>0.6.4</strong> で、チャット入力欄での音声入力を含みます。Apple は 2026年12月6日に 0.6.4 を承認しました。ストアの表示バージョンをご確認ください。Windows と Linux 向けのデスクトップ版 <strong>0.6.4</strong> は <a href=\"https://github.com/alikatgh/quenderin/releases/tag/v0.6.4\" rel=\"noopener\">GitHub Releases</a> で公開中です。<a href=\"blog-quenderin-0-6-4-december-2026\" data-language-link>0.6.4 のお知らせを読む</a>。",
   "dl.apple.h2": "Mac と iPhone",
   "dl.apple.lead": "App Store 署名済みのネイティブ SwiftUI アプリ。量子化 GGUF モデルを一度保存すればオフラインで対話できます。",
   "dl.mac.desc": "SwiftUI 製ネイティブ Mac アプリ。Apple Silicon / Intel 環境でローカルモデルを実行できます。",

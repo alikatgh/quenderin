@@ -19,6 +19,7 @@ inside it (full-bleed square master), then writes:
 
 Pillow required (pip3 install --user Pillow). macOS `iconutil` builds the .icns.
 """
+
 import subprocess
 import sys
 import tempfile
@@ -70,7 +71,9 @@ def rounded(img: Image.Image, radius_frac: float) -> Image.Image:
     """The art with rounded corners + transparency (legacy Android, Windows, Linux)."""
     s = img.size[0]
     mask = Image.new("L", (s, s), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, s - 1, s - 1), radius=int(s * radius_frac), fill=255)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, s - 1, s - 1), radius=int(s * radius_frac), fill=255
+    )
     out = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     out.paste(img, mask=mask)
     return out
@@ -109,7 +112,9 @@ def adaptive_foreground(master: Image.Image, canvas_px: int) -> Image.Image:
 def frame_color(master: Image.Image) -> str:
     """Median color of the art's border band — the adaptive-icon background color."""
     s = master.size[0]
-    band = list(master.crop((0, 0, s, s // 20)).getdata()) + list(master.crop((0, s - s // 20, s, s)).getdata())
+    band = list(master.crop((0, 0, s, s // 20)).getdata()) + list(
+        master.crop((0, s - s // 20, s, s)).getdata()
+    )
     med = tuple(sorted(c[i] for c in band)[len(band) // 2] for i in range(3))
     return "#{:02X}{:02X}{:02X}".format(*med)
 
@@ -140,9 +145,18 @@ def main():
     res = ROOT / "android/app/src/main/res"
     densities = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
     for name, mult in densities.items():
-        save(rounded(master, 0.15).resize((int(48 * mult),) * 2, Image.LANCZOS), res / f"mipmap-{name}/ic_launcher.png")
-        save(circled(master).resize((int(48 * mult),) * 2, Image.LANCZOS), res / f"mipmap-{name}/ic_launcher_round.png")
-        save(adaptive_foreground(master, int(108 * mult)), res / f"mipmap-{name}/ic_launcher_foreground.png")
+        save(
+            rounded(master, 0.15).resize((int(48 * mult),) * 2, Image.LANCZOS),
+            res / f"mipmap-{name}/ic_launcher.png",
+        )
+        save(
+            circled(master).resize((int(48 * mult),) * 2, Image.LANCZOS),
+            res / f"mipmap-{name}/ic_launcher_round.png",
+        )
+        save(
+            adaptive_foreground(master, int(108 * mult)),
+            res / f"mipmap-{name}/ic_launcher_foreground.png",
+        )
     bg = frame_color(master)
     print(f"  adaptive background color: {bg}")
 
@@ -150,7 +164,10 @@ def main():
     save(rounded(master, 0.10).resize((512, 512), Image.LANCZOS), ROOT / "brand/electron/icon.png")
     ico_base = rounded(master, 0.10).resize((256, 256), Image.LANCZOS)
     (ROOT / "brand/electron").mkdir(parents=True, exist_ok=True)
-    ico_base.save(ROOT / "brand/electron/icon.ico", sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
+    ico_base.save(
+        ROOT / "brand/electron/icon.ico",
+        sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)],
+    )
     print("  brand/electron/icon.ico  multi-size")
 
     print("in-app brand avatars (chat orbs / empty states) + dashboard favicon:")
@@ -169,6 +186,7 @@ def main():
     # favicon.svg: an SVG wrapper embedding the 64px PNG, so the existing
     # <link rel="icon" type="image/svg+xml"> keeps working with the raster art.
     import base64, io
+
     buf = io.BytesIO()
     rounded(master, 0.20).resize((64, 64), Image.LANCZOS).save(buf, format="PNG")
     b64 = base64.b64encode(buf.getvalue()).decode()
@@ -184,10 +202,17 @@ def main():
         iconset.mkdir()
         for pt in (16, 32, 128, 256, 512):
             squircle.resize((pt, pt), Image.LANCZOS).save(iconset / f"icon_{pt}x{pt}.png")
-            squircle.resize((pt * 2, pt * 2), Image.LANCZOS).save(iconset / f"icon_{pt}x{pt}@2x.png")
-        subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(ROOT / "brand/electron/icon.icns")], check=True)
+            squircle.resize((pt * 2, pt * 2), Image.LANCZOS).save(
+                iconset / f"icon_{pt}x{pt}@2x.png"
+            )
+        subprocess.run(
+            ["iconutil", "-c", "icns", str(iconset), "-o", str(ROOT / "brand/electron/icon.icns")],
+            check=True,
+        )
     print("  brand/electron/icon.icns")
-    print(f"\nDone. Android adaptive background color (for values/ic_launcher_background.xml): {bg}")
+    print(
+        f"\nDone. Android adaptive background color (for values/ic_launcher_background.xml): {bg}"
+    )
 
 
 if __name__ == "__main__":

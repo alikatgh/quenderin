@@ -11,16 +11,16 @@
 
 /** Regexes over the lowercased message. IDENTICAL strings in the Swift/Kotlin twins. */
 const PATTERNS: RegExp[] = [
-    /\b(open|launch|start|quit|close)\b.*\b(browser|safari|chrome|firefox|mail|finder|app|application)\b/,
-    /\b(write|send|compose|draft)\b.*\b(e-?mail|message)\b/,
-    /\b(organize|organise|clean|sort|tidy)\b.*\b(files?|folders?|desktop|downloads|documents)\b/,
-    /\b(move|rename|trash|copy)\b.*\b(files?|folders?)\b/,
-    /\brun\b.*\bshortcut/,
-    /\b(create|make)\b.*\b(folder|directory)\b/,
+  /\b(open|launch|start|quit|close)\b.*\b(browser|safari|chrome|firefox|mail|finder|app|application)\b/,
+  /\b(write|send|compose|draft)\b.*\b(e-?mail|message)\b/,
+  /\b(organize|organise|clean|sort|tidy)\b.*\b(files?|folders?|desktop|downloads|documents)\b/,
+  /\b(move|rename|trash|copy)\b.*\b(files?|folders?)\b/,
+  /\brun\b.*\bshortcut/,
+  /\b(create|make)\b.*\b(folder|directory)\b/,
 ];
 
 /** True when the text reads as an operate-the-computer request rather than a question. */
 export function looksLikeComputerTask(text: string): boolean {
-    const lowered = text.toLowerCase();
-    return PATTERNS.some(p => p.test(lowered));
+  const lowered = text.toLowerCase();
+  return PATTERNS.some((p) => p.test(lowered));
 }

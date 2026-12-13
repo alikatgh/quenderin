@@ -27,10 +27,10 @@ jobs:
         node-version: [20.x, 22.x]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
@@ -43,6 +43,9 @@ jobs:
 
       - name: Run linter
         run: npm run lint
+
+      - name: Check JS/TS formatting (Oxfmt)
+        run: npm run format:check
 
       - name: Run recommendation guardrail
         run: npm run check:recommendation
@@ -74,10 +77,10 @@ jobs:
       id-token: write   # codecov v4 tokenless upload (OIDC)
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Use Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: '20.x'
           cache: 'npm'
@@ -101,7 +104,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Swift version
         run: swift --version
       - name: Verify staged MAX C sources
@@ -127,7 +130,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Prepare verified Prism source
         run: python3 scripts/prepare_prism_runtime.py fetch --destination "$RUNNER_TEMP/prism-llama"
       - name: Build the real host runtime
@@ -148,7 +151,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and seal the actual iOS and universal macOS framework (no weights)
         run: bash apple/build-prism-xcframework.sh "$RUNNER_TEMP/prism-framework"
       - name: Compile and test Swift against the sealed framework
@@ -186,7 +189,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-15, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify manifests and no-weight image failure fixtures
         if: runner.os != 'Windows'
         env:
@@ -237,7 +240,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Prepare verified Prism source
         run: python3 scripts/prepare_prism_runtime.py fetch --destination "$RUNNER_TEMP/prism-llama"
       - name: Build the pinned CPU runtime
@@ -307,8 +310,8 @@ jobs:
             target: --mac
             unpacked: mac
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -404,7 +407,7 @@ jobs:
     name: iOS app target builds (simulator)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install xcodegen
         run: brew install xcodegen
       - name: Generate the Xcode project
@@ -430,7 +433,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up JDK
         uses: actions/setup-java@v6
         with:
@@ -553,8 +556,24 @@ jobs:
           python3 -m unittest scripts.tests.test_beam_native_prompt scripts.tests.test_jni_exception_boundary scripts.tests.test_native_vision_clients scripts.tests.test_specialist_inference_lease scripts.tests.test_jni_utf8_boundary scripts.tests.test_granite_native
       - name: Verify Android Step 5 transport policy and conversation boundary (no models)
         run: |
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 2 --retry-all-errors https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.jar -o "$RUNNER_TEMP/okhttp-4.12.0.jar"
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 2 --retry-all-errors https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0.jar -o "$RUNNER_TEMP/okio-jvm-3.6.0.jar"
+          fetch_maven_jar() {
+            local rel_path="$1"
+            local out_path="$2"
+            local base
+            for base in \
+              "https://repo.maven.apache.org/maven2" \
+              "https://repo1.maven.org/maven2" \
+              "https://maven-central.storage-download.googleapis.com/maven2"; do
+              if curl --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors \
+                "$base/$rel_path" -o "$out_path"; then
+                return 0
+              fi
+            done
+            echo "Failed to fetch $rel_path from all Maven Central mirrors" >&2
+            return 1
+          }
+          fetch_maven_jar "com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.jar" "$RUNNER_TEMP/okhttp-4.12.0.jar"
+          fetch_maven_jar "com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0.jar" "$RUNNER_TEMP/okio-jvm-3.6.0.jar"
           echo "b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0  $RUNNER_TEMP/okhttp-4.12.0.jar" | sha256sum -c -
           echo "67543f0736fc422ae927ed0e504b98bc5e269fda0d3500579337cb713da28412  $RUNNER_TEMP/okio-jvm-3.6.0.jar" | sha256sum -c -
           step5_cp="$RUNNER_TEMP/okhttp-4.12.0.jar:$RUNNER_TEMP/okio-jvm-3.6.0.jar:$HOME/kotlin/kotlinc/lib/kotlinx-coroutines-core-jvm.jar"
@@ -594,8 +613,23 @@ jobs:
       - name: Verify native discovery snapshot and Android offline catalog
         run: |
           python3 scripts/generate_website_catalog.py --check
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 2 --retry-all-errors \
-            https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o /tmp/org-json.jar
+          fetch_maven_jar() {
+            local rel_path="$1"
+            local out_path="$2"
+            local base
+            for base in \
+              "https://repo.maven.apache.org/maven2" \
+              "https://repo1.maven.org/maven2" \
+              "https://maven-central.storage-download.googleapis.com/maven2"; do
+              if curl --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors \
+                "$base/$rel_path" -o "$out_path"; then
+                return 0
+              fi
+            done
+            echo "Failed to fetch $rel_path from all Maven Central mirrors" >&2
+            return 1
+          }
+          fetch_maven_jar "org/json/json/20240303/json-20240303.jar" /tmp/org-json.jar
           echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  /tmp/org-json.jar" | sha256sum -c -
           kotlinc android/quenderin-core/src/main/kotlin/ai/quenderin/core/*.kt \
             android/app/src/main/kotlin/ai/quenderin/app/ModelReleaseJSON.kt \
@@ -616,7 +650,7 @@ jobs:
     # above cannot catch app-module breakage (missing imports, bad @Composable, manifest errors);
     # only a full Gradle build does (see BUG_JOURNAL.md, 2026-06-15). Verified locally on JDK 21.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify unsigned candidate and manual signing gates (no network)
         run: |
           python3 -B -m unittest scripts.tests.test_android_beta_candidate
@@ -627,7 +661,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Set up Android SDK
-        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v3 — pinned to SHA (audit MEDIUM: third-party action)
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v3 — pinned to SHA (audit MEDIUM: third-party action)
         with:
           # This pinned action defaults to the retired `tools` package. Request only
           # packages used by this app so SDK setup can reach the compile gate.
@@ -648,15 +682,21 @@ jobs:
         run: python3 scripts/prepare_prism_runtime.py fetch --destination "$RUNNER_TEMP/prism-llama"
       - name: Build the isolated image runtime and JNI bridge
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264" bash scripts/build_android_diffusion.sh "$RUNNER_TEMP/android-diffusion"
-      - name: Build the debug APK and release bundle with Prism, image and Noise/JNA runtimes
+      - name: Build the isolated on-device speech runtime and JNI bridge (no model weights)
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264" bash scripts/build_android_speech.sh "$RUNNER_TEMP/android-speech"
+      - name: Build the debug APK and release bundle with Prism, image, speech and Noise/JNA runtimes
         working-directory: android
         # The bundle is unsigned without the existing upload key. Compilation is
         # a release check, not evidence of signing or Play submission.
-        run: ./gradlew :app:assembleDebug :app:bundleRelease --no-daemon --console=plain -Pquenderin.runtime=prism -Pquenderin.llamaDir="$RUNNER_TEMP/prism-llama" -Pquenderin.diffusionLibDir="$RUNNER_TEMP/android-diffusion/jniLibs" -Pquenderin.remoteCryptoDir="$RUNNER_TEMP/remote-android-sdk"
+        run: ./gradlew :app:assembleDebug :app:bundleRelease --no-daemon --console=plain -Pquenderin.runtime=prism -Pquenderin.llamaDir="$RUNNER_TEMP/prism-llama" -Pquenderin.diffusionLibDir="$RUNNER_TEMP/android-diffusion/jniLibs" -Pquenderin.speechLibDir="$RUNNER_TEMP/android-speech/jniLibs" -Pquenderin.remoteCryptoDir="$RUNNER_TEMP/remote-android-sdk"
       - name: Verify both packaged image DSO pairs, dependency closure and 16 KiB alignment
         run: |
           python3 scripts/verify_diffusion_android_package.py --libraries "$RUNNER_TEMP/android-diffusion/jniLibs" --package android/app/build/outputs/apk/debug/app-debug.apk
           python3 scripts/verify_diffusion_android_package.py --libraries "$RUNNER_TEMP/android-diffusion/jniLibs" --package android/app/build/outputs/bundle/release/app-release.aab
+      - name: Verify both packaged speech DSO pairs, dependency closure and 16 KiB alignment
+        run: |
+          python3 scripts/verify_speech_android_package.py --libraries "$RUNNER_TEMP/android-speech/jniLibs" --package android/app/build/outputs/apk/debug/app-debug.apk
+          python3 scripts/verify_speech_android_package.py --libraries "$RUNNER_TEMP/android-speech/jniLibs" --package android/app/build/outputs/bundle/release/app-release.aab
       - name: Verify actual final APK and AAB Noise/JNA bytes, ABI and 16 KiB alignment
         run: |
           timeout 300 python3 -B native/remote-crypto/tools/native_sdk.py verify-package --sdk "$RUNNER_TEMP/remote-android-sdk" --package android/app/build/outputs/apk/debug/app-debug.apk
@@ -683,7 +723,7 @@ jobs:
       GITHUB_DEPENDENCY_GRAPH_JOB_CORRELATOR: quenderin-android-main
     steps:
       - name: Check out the exact trusted main revision
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2; existing Android workflow pin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.2.2; existing Android workflow pin
         timeout-minutes: 2
         with:
           ref: ${{ github.sha }}
@@ -696,13 +736,13 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Set up only the Android compile SDK
-        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v3; existing Android workflow pin
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v3; existing Android workflow pin
         timeout-minutes: 4
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
       - name: Enable artifact-free dependency graph generation
-        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         timeout-minutes: 2
         with:
           validate-wrappers: true
@@ -744,7 +784,7 @@ jobs:
     # syntax-checks it with the pre-installed NDK clang against real llama.cpp headers (HEAD of
     # ggml-org/llama.cpp — the same ref android/verify-llama-link.sh clones for the on-device build).
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fetch llama.cpp headers (shallow, matches verify-llama-link.sh)
         run: git clone --depth 1 https://github.com/ggml-org/llama.cpp.git /tmp/llama.cpp
       - name: Syntax-check the JNI bridge
@@ -759,10 +799,14 @@ jobs:
     name: Model catalog parity
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - name: Check Python formatting (Ruff)
+        run: |
+          python3 -m pip install --quiet ruff==0.15.18
+          ruff format --check
       - name: Manifest is regenerated from the desktop catalog (no drift)
         run: |
           python3 scripts/export_catalog.py
@@ -779,6 +823,7 @@ jobs:
           python3 -m unittest discover -s scripts/tests -p test_prism_node_runtime.py
           python3 -m unittest discover -s scripts/tests -p test_prism_apple_runtime.py
           python3 -m unittest discover -s scripts/tests -p test_diffusion_android_package.py
+          python3 -m unittest discover -s scripts/tests -p test_speech_android_package.py
           python3 -m unittest discover -s scripts/tests -p test_diffusion_apple_runtime.py
           python3 -m unittest discover -s scripts/tests -p test_desktop_diffusion.py
           python3 -m unittest discover -s scripts/tests -p test_experimental_model_support.py
