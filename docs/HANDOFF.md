@@ -129,3 +129,35 @@ Facebook secrets/images · store console pastes · physical-device tok/s · sign
 
 - Merge, push to `main` or protected branches, deploy, store submission, delete, force-push, reset, spend, and external messages all need Albert's explicit yes.
 - No secrets in git.
+
+
+---
+
+## 15 Dec 2026 end-of-day state (about 01:45 Asia/Ulaanbaatar, UTC+8)
+
+This section is the current state for Albert's morning review. Earlier sections are kept for history. The 14 Dec section above still says PR #330 was not merged; it has since been merged (see below).
+
+### Stores
+- **iOS 0.6.5 (build 40):** live on the App Store (`READY_FOR_SALE`) since 22:44 UB on 14 Dec. Re-checked read-only via App Store Connect at 01:45 UB on 15 Dec: still `READY_FOR_SALE` / `READY_FOR_DISTRIBUTION`, iOS review submission `COMPLETE`.
+- **macOS 0.6.5 (build 40):** was `WAITING_FOR_REVIEW` at the last check (23:50 UB, 14 Dec). Re-checked read-only via App Store Connect at 01:45 UB on 15 Dec: now `IN_REVIEW` (version state `IN_REVIEW`; review submission `548b43c8` `IN_REVIEW`). macOS 0.6.4 is still the live Mac version.
+- **Android 0.6.5 (versionCode 10, AAB SHA-256 `5321e6d0906898f1087503456aa5d77bddd0a878ac462ed4b396ae82d5afffbe`):** submitted to Play closed testing (Alpha) and was "Changes in review" at 18:55 UB on 14 Dec. Not re-checked overnight (Play Console status needs a signed-in browser).
+
+### Repository
+- [PR #330](https://github.com/alikatgh/quenderin/pull/330) (CHANGELOG 0.6.5 + handover notes + regenerated docs) merged at 00:32 UB on 15 Dec (GitHub `mergedAt` 2026-12-14T16:32:29Z) as `6d691a90`, with all required checks green. The optional "Apple core (pinned Prism runtime)" check was cancelled because no macOS runner was available; it is not a code failure.
+- The public docs site picks up the handover notes at the next site deploy. No site deploy has run.
+
+### Waiting on Albert's yes or his own action
+- Publishing the GitHub draft prerelease `android-beta-0.6.5-candidate-508091c`.
+- France availability on the App Store.
+- Adding the `CLOUDFLARE_API_TOKEN` repository secret himself (the GitHub token cannot write secrets).
+- The held Mappster Play review submission.
+- Any site deploy.
+
+### Untested
+- 0.6.5 has not been run on a physical phone or Mac.
+
+### Coding rule (from 15 Dec 2026 00:52 UB)
+- New Quenderin coding tasks use OpenCode `google-ai-plan/gemini-4-neon` first while it is available, with automatic fallback to agy `gemini-4-neon-high` (g42944418, then albert.chromium) if it errors or is out of quota.
+
+### Hard gates (unchanged)
+- Merge, push to `main` or protected branches, deploy, store submission, delete, force-push, reset, spend and external messages all need Albert's explicit yes. No secrets in git.
