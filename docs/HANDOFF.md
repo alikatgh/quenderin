@@ -93,3 +93,39 @@ Facebook secrets/images · store console pastes · physical-device tok/s · sign
 - Product thesis: `docs/PRODUCT.md`  
 - Failure ledger: `docs/KNOWN_FAILURE_MODES.md`  
 - Site: https://quenderin.org  
+
+---
+
+## 14 December 2026 — 0.6.5 store status and progress (Quenderin bot notes)
+
+### Progress
+
+- macOS UI test fix merged: [#329](https://github.com/alikatgh/quenderin/pull/329), merge `508091ce` (current `main`), required checks green.
+- Xcode Cloud built iOS and macOS 0.6.5 build 40 from `508091ce`; both submitted for App Store review 14 Dec 2026 11:44 UB.
+- Android 0.6.5 (versionCode 10) unsigned bundle built by CI [run 49222938746](https://github.com/alikatgh/quenderin/actions/runs/49222938746) from `508091ce`, signed on Albert's Mac with the upload key (certificate `88:0A:CA…`), uploaded to Play closed testing (Alpha) release "10 (0.6.5)" and sent for review 14 Dec 2026 18:55 UB; Publishing overview then showed "Changes in review". Signed AAB SHA-256 `5321e6d0906898f1087503456aa5d77bddd0a878ac462ed4b396ae82d5afffbe`. The 0.6.4 (9) bundle was left not included; Production and testers untouched.
+- CHANGELOG 0.6.5 entry proposed on branch `docs/changelog-065-20261214` (this PR).
+
+### Store status (read-only check, 14 Dec 2026 23:29–23:31 UB)
+
+- **iOS 0.6.5 (build 40):** `READY_FOR_SALE` / `READY_FOR_DISTRIBUTION`, review submission `COMPLETE` with item `APPROVED`; public listing shows 0.6.5 released 14 Dec 2026 22:44 UB.
+- **macOS 0.6.5 (build 40):** `WAITING_FOR_REVIEW` (submission `WAITING_FOR_REVIEW`, item `READY_FOR_REVIEW`); App Store Connect still shows macOS 0.6.4 as READY_FOR_SALE (the current live Mac version).
+- **Google Play:** not re-checked, because Play Console status needs a signed-in browser and the public Play page does not show closed-testing releases; last known state is "Changes in review" at 18:55 UB.
+
+### Verified vs untested
+
+- **Verified:** CI and Xcode Cloud builds, bundle identity (`ai.quenderin.app` 0.6.5, versionCode 10, targetSdk 36), fixed LFM2.5 link inside the bundle, upload-certificate signature, checksum match after copying, and the App Store Connect states above.
+- **Untested:** 0.6.5 has not been run on a physical phone or Mac.
+
+### What's left
+
+- Track the macOS App Store review and the Play Alpha review and fix any rejection.
+- Merge the changelog/notes PR only on Albert's yes.
+- GitHub draft prerelease `android-beta-0.6.5-candidate-508091c` is still a draft (publishing it needs Albert's yes).
+- France App Store availability is Albert's decision.
+- The `CLOUDFLARE_API_TOKEN` repository secret is still unset because the GitHub token cannot write repository secrets (Albert must add it).
+- The Mappster Play review submission is held for Albert's yes.
+
+### Hard gates
+
+- Merge, push to `main` or protected branches, deploy, store submission, delete, force-push, reset, spend, and external messages all need Albert's explicit yes.
+- No secrets in git.
