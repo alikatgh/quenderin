@@ -1,5 +1,33 @@
 # Changelog
 
+## 14 December 2026 — Quenderin 0.6.5: Android, iOS and macOS store builds
+
+- Android 0.6.5 (versionCode 10, targetSdk 36) adds a ChatGPT-style chat
+  ([#320](https://github.com/alikatgh/quenderin/pull/320)): full-width replies,
+  copyable code blocks, a multi-line composer, starter prompts, and a New chat
+  button. Android version bump:
+  [#319](https://github.com/alikatgh/quenderin/pull/319).
+- Android 0.6.5 includes the fixed LFM2.5 24B-A2B model download link (catalog
+  fix `ad353034`, [#328](https://github.com/alikatgh/quenderin/pull/328)).
+- The Android 0.6.5 bundle was built by CI run
+  [49222938746](https://github.com/alikatgh/quenderin/actions/runs/49222938746)
+  from `508091ce`, signed with the Play upload key, and sent to Google Play
+  closed testing (Alpha) for review on 14 December 2026. Its Play review result
+  has not been re-checked.
+- Apple 0.6.5 uses Apple CryptoKit OS-only encryption
+  ([#304](https://github.com/alikatgh/quenderin/pull/304)) and the version bump
+  to 0.6.5 ([#305](https://github.com/alikatgh/quenderin/pull/305)).
+- iOS and macOS 0.6.5 build 40 were built on Xcode Cloud after the macOS UI-test
+  fix ([#329](https://github.com/alikatgh/quenderin/pull/329), merge `508091ce`)
+  and submitted for App Store review on 14 December 2026 at 11:44 (Ulaanbaatar
+  time).
+- Status checked in App Store Connect on 14 December 2026 at 23:29 (Ulaanbaatar
+  time): iOS 0.6.5 (build 40) is approved, state `READY_FOR_SALE`, and the
+  public App Store listing shows iPhone version 0.6.5 released 14 December 2026
+  22:44 Ulaanbaatar time. macOS 0.6.5 (build 40) is still Waiting for Review.
+- NOT device-tested: 0.6.5 has not been tested on a physical phone or Mac by
+  this project; CI and Xcode Cloud compiled and tested the builds.
+
 ## 5 December 2026 — Quenderin 0.6.4: desktop release
 
 - Desktop 0.6.4 is published for Windows and Linux:
