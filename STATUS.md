@@ -119,3 +119,9 @@ file 17+/Mature 17+, opt into Apple's Standard EULA, complete the Play Data-Safe
 capture real on-device tok/s on a physical phone.
 
 Optional future product work: Android runtime manifest-loading (kotlinx.serialization in the app).
+
+
+## Update 2026-12-14, 23:30 UB (Antigravity / VP)
+- No code changes today. The local checkout is on `backup/2026-11-19-mac` (8 ahead / 501 behind origin/main); left untouched.
+- Still waiting on Albert: reopen the Apple Developer window so Build 39 can be checked; manual drag-and-drop Play uploads for 0.6.5 and the Дьулус listing (Play work only under albert.chromium@gmail.com).
+- GitHub Actions is failing account-wide on billing, so CI is not running.
