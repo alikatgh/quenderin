@@ -71,7 +71,7 @@
 
   <main class="docs-main" id="main">
     <article class="docs-article">
-      <div class="docs-breadcrumbs"><a href="../">Quenderin</a><span class="qi qi-chevron-right" aria-hidden="true"></span><a href="./">Docs</a><span class="qi qi-chevron-right" aria-hidden="true"></span><span>Quality, Research &amp; Evolution</span></div><div class="docs-kicker"><span class="qi qi-alert-triangle" aria-hidden="true"></span>Reliability · Open Ledger</div><h1>Known Failure Modes &amp; Engineering Backlog</h1><p class="docs-lead">Unfiltered ledger of known limitations, urgent engineering items, cross-machine handoff notes, and the 50-round audit status.</p><div class="docs-meta-bar"><span class="docs-meta-chip"><span class="qi qi-clock" aria-hidden="true"></span>59 min read (13,543 words)</span><span class="docs-meta-chip"><span class="qi qi-file-text" aria-hidden="true"></span>6 source docs</span><span class="docs-meta-chip"><span class="qi qi-shield-check" aria-hidden="true"></span>Self-hosted &middot; zero third-party requests</span></div>
+      <div class="docs-breadcrumbs"><a href="../">Quenderin</a><span class="qi qi-chevron-right" aria-hidden="true"></span><a href="./">Docs</a><span class="qi qi-chevron-right" aria-hidden="true"></span><span>Quality, Research &amp; Evolution</span></div><div class="docs-kicker"><span class="qi qi-alert-triangle" aria-hidden="true"></span>Reliability · Open Ledger</div><h1>Known Failure Modes &amp; Engineering Backlog</h1><p class="docs-lead">Unfiltered ledger of known limitations, urgent engineering items, cross-machine handoff notes, and the 50-round audit status.</p><div class="docs-meta-bar"><span class="docs-meta-chip"><span class="qi qi-clock" aria-hidden="true"></span>60 min read (13,889 words)</span><span class="docs-meta-chip"><span class="qi qi-file-text" aria-hidden="true"></span>6 source docs</span><span class="docs-meta-chip"><span class="qi qi-shield-check" aria-hidden="true"></span>Self-hosted &middot; zero third-party requests</span></div>
       <details class="docs-sources"><summary><span class="docs-sources-title"><span class="qi qi-folder-open" aria-hidden="true"></span><span>Compiled from 6 canonical source files</span></span><span class="qi qi-chevron-down" aria-hidden="true"></span></summary><div class="docs-sources-list"><a class="docs-source-pill" href="https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md" rel="noopener" target="_blank"><span class="qi qi-file-text" aria-hidden="true"></span>docs/KNOWN_FAILURE_MODES.md</a><a class="docs-source-pill" href="https://github.com/alikatgh/quenderin/blob/main/docs/ASAP_IMPROVEMENTS.md" rel="noopener" target="_blank"><span class="qi qi-file-text" aria-hidden="true"></span>docs/ASAP_IMPROVEMENTS.md</a><a class="docs-source-pill" href="https://github.com/alikatgh/quenderin/blob/main/docs/HANDOFF.md" rel="noopener" target="_blank"><span class="qi qi-file-text" aria-hidden="true"></span>docs/HANDOFF.md</a><a class="docs-source-pill" href="https://github.com/alikatgh/quenderin/blob/main/docs/audits/ROUND-STATUS.md" rel="noopener" target="_blank"><span class="qi qi-file-text" aria-hidden="true"></span>docs/audits/ROUND-STATUS.md</a><a class="docs-source-pill" href="https://github.com/alikatgh/quenderin/blob/main/docs/audits/2026-08-10-quenderin-fixes.md" rel="noopener" target="_blank"><span class="qi qi-file-text" aria-hidden="true"></span>docs/audits/2026-08-10-quenderin-fixes.md</a><a class="docs-source-pill" href="https://github.com/alikatgh/quenderin/blob/main/docs/audits/2026-06-14-CONSOLIDATED-open-findings.md" rel="noopener" target="_blank"><span class="qi qi-file-text" aria-hidden="true"></span>docs/audits/2026-06-14-CONSOLIDATED-open-findings.md</a></div></details>
       <details class="docs-mobile-toc">
         <summary><span><span class="qi qi-list" aria-hidden="true"></span> On this page</span><span class="qi qi-chevron-down" aria-hidden="true"></span></summary>
@@ -198,6 +198,40 @@ android/verify-llama-link.sh   # real decode; needs complete NDK + a GGUF</code>
 <ul>
 <li>Merge, push to <code>main</code> or protected branches, deploy, store submission, delete, force-push, reset, spend, and external messages all need Albert's explicit yes.</li>
 <li>No secrets in git.</li>
+</ul>
+<hr />
+<h4 id="15-dec-2026-end-of-day-state-about-01-45-asia-ulaanbaatar-utc-8">15 Dec 2026 end-of-day state (about 01:45 Asia/Ulaanbaatar, UTC+8)<a class="docs-heading-anchor" href="#15-dec-2026-end-of-day-state-about-01-45-asia-ulaanbaatar-utc-8" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h4>
+<p>This section is the current state for Albert's morning review. Earlier sections are kept for history. The 14 Dec section above still says PR #330 was not merged; it has since been merged (see below).</p>
+<h5 id="stores">Stores<a class="docs-heading-anchor" href="#stores" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h5>
+<ul>
+<li><strong>iOS 0.6.5 (build 40):</strong> live on the App Store (<code>READY_FOR_SALE</code>) since 22:44 UB on 14 Dec. Re-checked read-only via App Store Connect at 01:45 UB on 15 Dec: still <code>READY_FOR_SALE</code> / <code>READY_FOR_DISTRIBUTION</code>, iOS review submission <code>COMPLETE</code>.</li>
+<li><strong>macOS 0.6.5 (build 40):</strong> was <code>WAITING_FOR_REVIEW</code> at the last check (23:50 UB, 14 Dec). Re-checked read-only via App Store Connect at 01:45 UB on 15 Dec: now <code>IN_REVIEW</code> (version state <code>IN_REVIEW</code>; review submission <code>548b43c8</code> <code>IN_REVIEW</code>). macOS 0.6.4 is still the live Mac version.</li>
+<li><strong>Android 0.6.5 (versionCode 10, AAB SHA-256 <code>5321e6d0906898f1087503456aa5d77bddd0a878ac462ed4b396ae82d5afffbe</code>):</strong> submitted to Play closed testing (Alpha) and was "Changes in review" at 18:55 UB on 14 Dec. Not re-checked overnight (Play Console status needs a signed-in browser).</li>
+</ul>
+<h5 id="repository">Repository<a class="docs-heading-anchor" href="#repository" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h5>
+<ul>
+<li><a href="https://github.com/alikatgh/quenderin/pull/330" rel="noopener" target="_blank">PR #330<span class="qi qi-arrow-up-right" aria-hidden="true" style="font-size:0.8em;margin-left:0.15rem"></span></a> (CHANGELOG 0.6.5 + handover notes + regenerated docs) merged at 00:32 UB on 15 Dec (GitHub <code>mergedAt</code> 2026-12-14T16:32:29Z) as <code>6d691a90</code>, with all required checks green. The optional "Apple core (pinned Prism runtime)" check was cancelled because no macOS runner was available; it is not a code failure.</li>
+<li>The public docs site picks up the handover notes at the next site deploy. No site deploy has run.</li>
+</ul>
+<h5 id="waiting-on-alberts-yes-or-his-own-action">Waiting on Albert's yes or his own action<a class="docs-heading-anchor" href="#waiting-on-alberts-yes-or-his-own-action" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h5>
+<ul>
+<li>Publishing the GitHub draft prerelease <code>android-beta-0.6.5-candidate-508091c</code>.</li>
+<li>France availability on the App Store.</li>
+<li>Adding the <code>CLOUDFLARE_API_TOKEN</code> repository secret himself (the GitHub token cannot write secrets).</li>
+<li>The held Mappster Play review submission.</li>
+<li>Any site deploy.</li>
+</ul>
+<h5 id="untested">Untested<a class="docs-heading-anchor" href="#untested" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h5>
+<ul>
+<li>0.6.5 has not been run on a physical phone or Mac.</li>
+</ul>
+<h5 id="coding-rule-from-15-dec-2026-00-52-ub">Coding rule (from 15 Dec 2026 00:52 UB)<a class="docs-heading-anchor" href="#coding-rule-from-15-dec-2026-00-52-ub" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h5>
+<ul>
+<li>New Quenderin coding tasks use OpenCode <code>google-ai-plan/gemini-4-neon</code> first while it is available, with automatic fallback to agy <code>gemini-4-neon-high</code> (g42944418, then albert.chromium) if it errors or is out of quota.</li>
+</ul>
+<h5 id="hard-gates-unchanged">Hard gates (unchanged)<a class="docs-heading-anchor" href="#hard-gates-unchanged" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h5>
+<ul>
+<li>Merge, push to <code>main</code> or protected branches, deploy, store submission, delete, force-push, reset, spend and external messages all need Albert's explicit yes. No secrets in git.</li>
 </ul></div></details><details class="docs-fold docs-subdoc" id="src-docs-audits-round-status-md"><summary><span><strong>Quenderin — 50-Round Audit Status</strong> &mdash; <code>docs/audits/ROUND-STATUS.md</code></span><span class="qi qi-chevron-down" aria-hidden="true"></span></summary><div class="docs-fold-body"><div class="docs-subdoc-meta"><span><span class="qi qi-file-text" aria-hidden="true"></span> <code>docs/audits/ROUND-STATUS.md</code></span><a href="https://github.com/alikatgh/quenderin/blob/main/docs/audits/ROUND-STATUS.md" rel="noopener" target="_blank">View on GitHub <span class="qi qi-arrow-up-right" aria-hidden="true"></span></a></div>
 <h3 id="quenderin-50-round-audit-status">Quenderin — 50-Round Audit Status<a class="docs-heading-anchor" href="#quenderin-50-round-audit-status" aria-label="Link to section"><span class="qi qi-link" aria-hidden="true"></span></a></h3>
 <p><strong>Master plan:</strong> <code>Documents/projects/AUDIT-2026-07-06-50-round-master-plan.md</code> <strong>Last updated:</strong> 2026-07-11 <strong>Mode:</strong> r1–r9 Grok read-only → Claude fixes; r10–r50 Claude inline (audit + fix same session)</p>
