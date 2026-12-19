@@ -1,11 +1,11 @@
 import { discoverReleases } from './model-releases.mjs';
 let refreshing;
 
-function json(data, maxAge = 300) {
+function json(data, maxAge = 1800, sMaxAge = 21600) {
   return new Response(JSON.stringify(data), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=' + maxAge,
+      'Cache-Control': `public, max-age=${maxAge}, s-maxage=${sMaxAge}`,
       'X-Content-Type-Options': 'nosniff',
     },
   });
@@ -21,7 +21,7 @@ export async function releaseResponse(request, env, ctx, cache = caches.default,
   let data;
   if (cached) {
     data = await cached.json();
-    if (Date.now() - Date.parse(data.checkedAt) < 3600000) {
+    if (Date.now() - Date.parse(data.checkedAt) < 21600000) {
       const response = json({ ...data, freshness: 'live' });
       return request.method === 'HEAD' ? new Response(null, response) : response;
     }
@@ -35,7 +35,7 @@ export async function releaseResponse(request, env, ctx, cache = caches.default,
     data = await refreshing;
     // Retain the last successful snapshot for a week so an upstream outage doesn't
     // erase the list. checkedAt, not cache expiry, determines whether it's current.
-    ctx.waitUntil(cache.put(key, json(data, 604800)));
+    ctx.waitUntil(cache.put(key, json(data, 604800, 604800)));
     data = { ...data, freshness: 'live' };
   } catch {
     if (!data) {

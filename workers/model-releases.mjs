@@ -89,18 +89,21 @@ export async function discoverReleases(fetcher = fetch, now = new Date()) {
   const lists = await Promise.allSettled(
     sources.map(async ({ author: publisher, search }) => {
       const url = new URL('https://huggingface.co/api/models');
-      url.search = new URLSearchParams({
+      const params = new URLSearchParams({
         author: publisher,
         filter: 'gguf',
         sort: 'createdAt',
         direction: '-1',
-        limit: search ? '12' : '80',
-        full: 'true',
+        limit: search ? '8' : '25',
         ...(search ? { search } : {}),
-      }).toString();
+      });
+      for (const field of ['createdAt', 'tags', 'siblings', 'pipeline_tag']) {
+        params.append('expand[]', field);
+      }
+      url.search = params.toString();
       const res = await fetcher(url.toString(), {
         signal: AbortSignal.timeout(6000),
-        cf: { cacheTtl: 3600, cacheEverything: true },
+        cf: { cacheTtl: 21600, cacheEverything: true },
       });
       if (!res.ok) throw new Error('Publisher metadata unavailable');
       const models = await res.json();
@@ -120,27 +123,34 @@ export async function discoverReleases(fetcher = fetch, now = new Date()) {
       return true;
     });
   // Preserve compact choices when large desktop releases dominate the latest list.
+  // Keep candidate count and payload fields tight to stay well under the 10 ms Workers Free CPU limit.
   const compact = ordered
     .filter((m) => {
       const size = m.base.match(/(?:^|[-_])E?(\d+(?:\.\d+)?)B(?:[-_.]|$)/i);
       return size && Number(size[1]) <= 4;
     })
-    .slice(0, 10);
-  const candidates = [...compact, ...ordered.filter((m) => !compact.includes(m))].slice(0, 20);
+    .slice(0, 5);
+  const candidates = [...compact, ...ordered.filter((m) => !compact.includes(m))].slice(0, 10);
   // Metadata, never model blobs. Keep the number of subrequests and memory bounded.
   const details = await Promise.allSettled(
     candidates.map(async (m) => {
-      const [res, original] = await Promise.all(
-        [m.id + '?blobs=true', m.base].map((id) =>
-          fetcher('https://huggingface.co/api/models/' + id, {
-            signal: AbortSignal.timeout(6000),
-            cf: { cacheTtl: 3600, cacheEverything: true },
-          })
-        )
-      );
-      if (!res.ok || !original.ok) throw new Error('File metadata unavailable');
+      const detailUrl =
+        'https://huggingface.co/api/models/' + m.id + '?blobs=true&expand[]=sha&expand[]=siblings';
+      const detailPromise = fetcher(detailUrl, {
+        signal: AbortSignal.timeout(6000),
+        cf: { cacheTtl: 21600, cacheEverything: true },
+      });
+      const basePromise =
+        m.base === m.id
+          ? Promise.resolve(null)
+          : fetcher('https://huggingface.co/api/models/' + m.base + '?expand[]=createdAt', {
+              signal: AbortSignal.timeout(6000),
+              cf: { cacheTtl: 21600, cacheEverything: true },
+            });
+      const [res, original] = await Promise.all([detailPromise, basePromise]);
+      if (!res.ok || (original && !original.ok)) throw new Error('File metadata unavailable');
       const detail = await res.json();
-      const base = await original.json();
+      const base = original ? await original.json() : { createdAt: m.createdAt };
       const f = detail.siblings?.find((s) => s.rfilename === m.file.rfilename);
       const bytes = f?.size || f?.lfs?.size;
       const sha = f?.lfs?.sha256;
@@ -183,7 +193,7 @@ export async function discoverReleases(fetcher = fetch, now = new Date()) {
   return {
     version: 1,
     checkedAt: now.toISOString(),
-    refreshHours: 1,
+    refreshHours: 6,
     partial: available.length !== sources.length || details.some((r) => r.status === 'rejected'),
     publishers: [
       ...new Set(sources.filter((_, i) => lists[i].status === 'fulfilled').map((s) => s.author)),
