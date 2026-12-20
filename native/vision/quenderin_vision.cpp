@@ -145,7 +145,8 @@ int quenderin_vision_generate(quenderin_vision * s, const quenderin_vision_reque
         std::unique_ptr<mtmd_input_chunks, decltype(&mtmd_input_chunks_free)> chunks(mtmd_input_chunks_init(), mtmd_input_chunks_free);
         if (!chunks) throw std::runtime_error("Could not allocate image chunks");
         const auto prompt = qv::render_prompt(s->descriptor->family, mtmd_get_marker(s->projector), request->prompt);
-        mtmd_input_text text{prompt.data(), prompt.size(), true, true}; const mtmd_bitmap * bitmaps[] = {bitmap.get()};
+        const bool add_special = std::strcmp(s->descriptor->family, "museglimmer15") != 0;
+        mtmd_input_text text{prompt.data(), prompt.size(), add_special, true}; const mtmd_bitmap * bitmaps[] = {bitmap.get()};
         if (mtmd_tokenize(s->projector, chunks.get(), &text, bitmaps, 1)) throw std::runtime_error("Image prompt tokenization failed");
         const auto n_tokens = mtmd_helper_get_n_tokens(chunks.get()); const auto n_pos = mtmd_helper_get_n_pos(chunks.get());
         if (!n_tokens || n_pos <= 0 || n_tokens + request->max_tokens >= s->context_size || uint64_t(n_pos) + request->max_tokens >= s->context_size) throw std::runtime_error("Image and prompt exceed the bounded context; use a smaller image or shorter prompt");

@@ -17,14 +17,16 @@
   },
   "upstreamRevisions": {
     "minicpm47": "69f201a2051ea9b9e9b50c3cc56afd9e2ae64414",
-    "supervl": "cd0a5b6a180dff0048e5fd993098b21c0b2c91b8"
+    "supervl": "cd0a5b6a180dff0048e5fd993098b21c0b2c91b8",
+    "museGlimmer15": "b4db4ebf88c515e9d525c4065748741e0912e829"
   },
   "visionABI": 1,
   "capabilitySymbol": "quenderin_vision_mtmd_runtime_abi",
   "notes": [
     "Backported against complete Muse + weekly text + Beam stack; pinned pure token and embedding batches adapt upstream mixed ubatch M-RoPE handling.",
     "Base mtmd serialized v1 without lead_pad: v3 persists only supported fields and reads existing v1. DFlash-only Lilicorr converter refactor excluded.",
-    "New vision target shares existing llama + ggml targets; no second GGML ABI."
+    "New vision target shares existing llama + ggml targets; no second GGML ABI.",
+    "Still-image Muse Glimmer 1.5 projector (PROJECTOR_TYPE_MUSE_GLIMMER_1_5) backported from llama.cpp #35153: unswapped W/H pos-emb resize and pt=2 dual conv2d patch merge."
   ],
   "files": [
     {
@@ -357,7 +359,7 @@
     {
       "path": "tools/mtmd/clip-impl.h",
       "beforeSha256": "23060c1dea9dec19a722d1ff7f5639996826a49be6ab5446aec5b0a7e0d6c335",
-      "afterSha256": "6277955ffa38abd0717748fa68ea3c6151c65fa95d8193ae56ec02a65072e03a",
+      "afterSha256": "0e26babc1dda873e796e186842e781898d5a9d3c9cbde0e52ee48fd1588db273",
       "replacements": [
         {
           "before": "\n#define KEY_MM_PATCH_MERGE_TYPE    \"clip.vision.mm_patch_merge_type\"\n#define KEY_IMAGE_GRID_PINPOINTS   \"clip.vision.image_grid_pinpoints\"\n#define KEY_WIN_ATTN_PATTERN       \"clip.vision.n_wa_pattern\"\n#define KEY_WIN_ATTN_LAYER_INDEXES \"clip.vision.wa_layer_indexes\"\n#define KEY_WA_PATTERN_MODE        \"clip.vision.wa_pattern_mode\"\n",
@@ -386,6 +388,14 @@
         {
           "before": "struct clip_image_f32_batch {\n    std::vector<clip_image_f32> entries;\n    bool is_audio = false;\n\n    clip_image_f32_batch clone() const {\n        clip_image_f32_batch new_batch{\n            /* entries  */ {},\n            /* is_audio */ is_audio,\n        };\n        new_batch.entries.reserve(entries.size());\n        for (const auto & entry : entries) {\n",
           "after": "struct clip_image_f32_batch {\n    std::vector<clip_image_f32> entries;\n    bool is_audio = false;\n    bool is_video = false;\n\n    clip_image_f32_batch clone() const {\n        clip_image_f32_batch new_batch{\n            /* entries  */ {},\n            /* is_audio */ is_audio,\n            /* is_video */ is_video,\n        };\n        new_batch.entries.reserve(entries.size());\n        for (const auto & entry : entries) {\n"
+        },
+        {
+          "before": "    PROJECTOR_TYPE_MUSE_GLIMMER,\n    PROJECTOR_TYPE_UNKNOWN,\n",
+          "after": "    PROJECTOR_TYPE_MUSE_GLIMMER,\n    PROJECTOR_TYPE_MUSE_GLIMMER_1_5,\n    PROJECTOR_TYPE_UNKNOWN,\n"
+        },
+        {
+          "before": "    { PROJECTOR_TYPE_MUSE_GLIMMER,      \"muse-glimmer\"},\n};",
+          "after": "    { PROJECTOR_TYPE_MUSE_GLIMMER,      \"muse-glimmer\"},\n    { PROJECTOR_TYPE_MUSE_GLIMMER_1_5,  \"muse-glimmer-1.5\"},\n};"
         }
       ]
     },
@@ -411,7 +421,7 @@
     {
       "path": "tools/mtmd/clip.cpp",
       "beforeSha256": "d20869d359fb135e7726e1d0ea1834d581d3222efba664a8fc5804cbdac29a48",
-      "afterSha256": "3532a8766bdd78a33e19af4060794498fa9f442dbb690bac3dbc2eb5b32c70d6",
+      "afterSha256": "59bf3773820d7be5dde446409ff22a3c2516c03cb3f3862063a18ceedfd5bf42",
       "replacements": [
         {
           "before": "\n// aka pixel_shuffle / pixel_unshuffle / patch_merger (Kimi-VL)\n// support dynamic resolution\nggml_tensor * clip_graph::build_patch_merge_permute(ggml_tensor * cur, int scale_factor) {\n    GGML_ASSERT(scale_factor > 1);\n\n",
@@ -492,6 +502,38 @@
         {
           "before": "        case PROJECTOR_TYPE_QWEN2VL:\n        case PROJECTOR_TYPE_QWEN25VL:\n        case PROJECTOR_TYPE_QWEN3VL:\n            return 2;\n        default:\n            return 1;\n",
           "after": "        case PROJECTOR_TYPE_QWEN2VL:\n        case PROJECTOR_TYPE_QWEN25VL:\n        case PROJECTOR_TYPE_QWEN3VL:\n        case PROJECTOR_TYPE_NEMOTRON_OMNI:\n            return 2;\n        default:\n            return 1;\n"
+        },
+        {
+          "before": "        case PROJECTOR_TYPE_MUSE_GLIMMER:\n            {\n                builder = std::make_unique<clip_graph_muse_glimmer>(ctx, img);\n            } break;\n",
+          "after": "        case PROJECTOR_TYPE_MUSE_GLIMMER:\n        case PROJECTOR_TYPE_MUSE_GLIMMER_1_5:\n            {\n                builder = std::make_unique<clip_graph_muse_glimmer>(ctx, img);\n            } break;\n"
+        },
+        {
+          "before": "                case PROJECTOR_TYPE_MUSE_GLIMMER:\n                    {\n                        hparams.n_merge = 2; // pixel-shuffle downsample after the ViT\n",
+          "after": "                case PROJECTOR_TYPE_MUSE_GLIMMER:\n                case PROJECTOR_TYPE_MUSE_GLIMMER_1_5:\n                    {\n                        hparams.n_merge = 2; // pixel-shuffle downsample after the ViT\n"
+        },
+        {
+          "before": "            case PROJECTOR_TYPE_MUSE_GLIMMER:\n                {\n                    // 3-linear MLP: fc -> erf-GELU -> proj -> erf-GELU -> vision_proj (into LLM residual dim)\n",
+          "after": "            case PROJECTOR_TYPE_MUSE_GLIMMER:\n            case PROJECTOR_TYPE_MUSE_GLIMMER_1_5:\n                {\n                    // 3-linear MLP: fc -> erf-GELU -> proj -> erf-GELU -> vision_proj (into LLM residual dim)\n"
+        },
+        {
+          "before": "        case PROJECTOR_TYPE_YOUTUVL:\n        case PROJECTOR_TYPE_MUSE_GLIMMER:\n            return (img->nx() / params.patch_size) / 2;\n",
+          "after": "        case PROJECTOR_TYPE_YOUTUVL:\n        case PROJECTOR_TYPE_MUSE_GLIMMER:\n        case PROJECTOR_TYPE_MUSE_GLIMMER_1_5:\n            return (img->nx() / params.patch_size) / 2;\n"
+        },
+        {
+          "before": "        case PROJECTOR_TYPE_YOUTUVL:\n        case PROJECTOR_TYPE_MUSE_GLIMMER:\n            return (img->ny() / params.patch_size) / 2;\n",
+          "after": "        case PROJECTOR_TYPE_YOUTUVL:\n        case PROJECTOR_TYPE_MUSE_GLIMMER:\n        case PROJECTOR_TYPE_MUSE_GLIMMER_1_5:\n            return (img->ny() / params.patch_size) / 2;\n"
+        },
+        {
+          "before": "        case PROJECTOR_TYPE_YOUTUVL:\n        case PROJECTOR_TYPE_MUSE_GLIMMER:\n            {\n                // dynamic size (2 conv, so double patch size)\n",
+          "after": "        case PROJECTOR_TYPE_YOUTUVL:\n        case PROJECTOR_TYPE_MUSE_GLIMMER:\n        case PROJECTOR_TYPE_MUSE_GLIMMER_1_5:\n            {\n                // dynamic size (2 conv, so double patch size)\n"
+        },
+        {
+          "before": "    switch (ctx->model.proj_type) {\n        case PROJECTOR_TYPE_MUSE_GLIMMER:\n            {\n                const int grid_w = pos_w;",
+          "after": "    switch (ctx->model.proj_type) {\n        case PROJECTOR_TYPE_MUSE_GLIMMER:\n        case PROJECTOR_TYPE_MUSE_GLIMMER_1_5:\n            {\n                const int grid_w = pos_w;"
+        },
+        {
+          "before": "        case PROJECTOR_TYPE_MUSE_GLIMMER:\n            return ctx->model.mm_2_w->ne[1];\n",
+          "after": "        case PROJECTOR_TYPE_MUSE_GLIMMER:\n        case PROJECTOR_TYPE_MUSE_GLIMMER_1_5:\n            return ctx->model.mm_2_w->ne[1];\n"
         }
       ]
     },
@@ -514,6 +556,17 @@
         {
           "before": "struct clip_graph_nemotron_v2_vl : clip_graph {\n    clip_graph_nemotron_v2_vl(clip_ctx * ctx, const clip_image_f32 & img) : clip_graph(ctx, img) {}\n    ggml_cgraph * build() override;\n};\n\nstruct clip_graph_llama4 : clip_graph {\n",
           "after": "struct clip_graph_nemotron_v2_vl : clip_graph {\n    clip_graph_nemotron_v2_vl(clip_ctx * ctx, const clip_image_f32 & img) : clip_graph(ctx, img) {}\n    ggml_cgraph * build() override;\n};\n\nstruct clip_graph_nemotron_omni : clip_graph {\n    clip_graph_nemotron_omni(clip_ctx * ctx, const clip_image_f32 & img) : clip_graph(ctx, img) {}\n    ggml_cgraph * build() override;\n    ggml_tensor * build_inp_with_temporal_merge();\n};\n\nstruct clip_graph_llama4 : clip_graph {\n"
+        }
+      ]
+    },
+    {
+      "path": "tools/mtmd/models/muse-glimmer.cpp",
+      "beforeSha256": "63db3c255908f510378d9dc4981a3968fd6a72466f6269648d06df9c5df65d06",
+      "afterSha256": "f2ec3186e14b55fd446054c2d3ee72e8d8a48b039f0f1ac4199c36e3dbaf405f",
+      "replacements": [
+        {
+          "before": "    // patchify via build_inp (conv2d over raw pixels) + bilinear-resized learned pos-emb\n    ggml_tensor * x = build_inp();                                                     // [n_embd, n_tok, 1]\n    x = ggml_add(ctx0, x, resize_position_embeddings(GGML_SCALE_MODE_BILINEAR));\n    cb(x, \"after_posemb\", -1);\n",
+          "after": "    // patchify + bilinear-resized learned pos-emb (Glimmer 1.0 swaps H/W; 1.5 uses W/H)\n    const int n_per_side = (int) std::sqrt(model.position_embeddings->ne[1]);\n    const bool swap_pos_wh = model.proj_type == PROJECTOR_TYPE_MUSE_GLIMMER;\n    const int pos_w_out = swap_pos_wh ? n_patches_y : n_patches_x;\n    const int pos_h_out = swap_pos_wh ? n_patches_x : n_patches_y;\n    ggml_tensor * pos_embd = ggml_reshape_3d(ctx0, model.position_embeddings, n_embd, n_per_side, n_per_side);\n    pos_embd = ggml_permute(ctx0, pos_embd, 2, 0, 1, 3);\n    pos_embd = ggml_interpolate(ctx0, pos_embd, pos_w_out, pos_h_out, n_embd, 1, GGML_SCALE_MODE_BILINEAR);\n    pos_embd = ggml_permute(ctx0, pos_embd, 1, 2, 0, 3);\n    pos_embd = ggml_cont_2d(ctx0, pos_embd, n_embd, n_tok);\n\n    // Exact pt=2 temporal Conv3d for still images via (patch_embeddings_0, patch_embeddings_1)\n    ggml_tensor * x = nullptr;\n    if (model.patch_embeddings_1 != nullptr) {\n        ggml_tensor * inp_raw = build_inp_raw();\n        ggml_tensor * c0 = ggml_conv_2d(ctx0, model.patch_embeddings_0, inp_raw, patch_size, patch_size, 0, 0, 1, 1);\n        ggml_tensor * c1 = ggml_conv_2d(ctx0, model.patch_embeddings_1, inp_raw, patch_size, patch_size, 0, 0, 1, 1);\n        x = ggml_add(ctx0, c0, c1);\n        x = ggml_reshape_2d(ctx0, x, n_tok, n_embd);\n        x = ggml_cont(ctx0, ggml_transpose(ctx0, x));\n    } else {\n        x = build_inp();\n    }\n    x = ggml_add(ctx0, x, pos_embd);\n    cb(x, \"after_posemb\", -1);\n"
         }
       ]
     },
@@ -564,7 +617,7 @@
     {
       "path": "tools/mtmd/mtmd.cpp",
       "beforeSha256": "9300de0676f5a3100ab67b0194e4999a57b217d12ef5c0c933069d7bf9592925",
-      "afterSha256": "c547aaee0a69cd4f29761a4d6ee723e8f0e1cfb3999c09e97eba7d6976606332",
+      "afterSha256": "adf3a7b6a5f76911af4bb54208b57bd57a51bd0c10867b043e19f39f254386d9",
       "replacements": [
         {
           "before": "\n#include <algorithm>\n#include <cerrno>\n#include <cstdio>\n#include <cstdlib>\n#include <cstring>\n",
@@ -645,6 +698,10 @@
         {
           "before": "        return {};\n    }\n}\n",
           "after": "        return {};\n    }\n}\n\nuint32_t quenderin_vision_mtmd_runtime_abi(void) { return 1; }\n"
+        },
+        {
+          "before": "            case PROJECTOR_TYPE_MUSE_GLIMMER:\n                {\n                    img_beg = \"<|image_start|>\";\n",
+          "after": "            case PROJECTOR_TYPE_MUSE_GLIMMER:\n            case PROJECTOR_TYPE_MUSE_GLIMMER_1_5:\n                {\n                    img_beg = \"<|image_start|>\";\n"
         }
       ]
     },

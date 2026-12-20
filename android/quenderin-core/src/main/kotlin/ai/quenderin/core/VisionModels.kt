@@ -17,6 +17,10 @@ object VisionModels {
             VisionArtifact("model", "NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Q4_0.gguf", 71803752384L, "1d51968bb20cd34760fb75a1e4a03b6dea247bcb4bf5d6e27b0964a558d7f922", "https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/resolve/3c91ad1be60865386af92e8147dafb32470b097d/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Q4_0.gguf"),
             VisionArtifact("projector", "mmproj-NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16.gguf", 1733696768L, "1ce431097d6579f17097ec92282ef8007838ec24dfda60c27a5bd34bb5642c43", "https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/resolve/3c91ad1be60865386af92e8147dafb32470b097d/mmproj-NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16.gguf"),
         )),
+        VisionModelDescriptor("muse-glimmer-1.5-30b", "Muse Glimmer 1.5 30B", 34359738368L, listOf(
+            VisionArtifact("model", "Muse-Glimmer-1.5-30B-Q4_K_M.gguf", 19246235712L, "46f1b94507d91fe7ffe943504e99e6c82dd763ba7cb380de85d9f6cbca16719a", "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/Muse-Glimmer-1.5-30B-Q4_K_M.gguf"),
+            VisionArtifact("projector", "mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf", 2055298080L, "c4710bf65bd1434e801932207a8912944b0b00153c748949fd76b266f7e5eb48", "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf"),
+        )),
     )
     fun model(id: String): VisionModelDescriptor? = all.firstOrNull { it.id == id }
 }

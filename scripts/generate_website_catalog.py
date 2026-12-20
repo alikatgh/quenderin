@@ -37,6 +37,7 @@ RELEASE_BRANDS = {
     "qwen": ("qwen", "Qwen"),
     "deepseek-ai": ("deepseek", "DeepSeek"),
     "meta-llama": ("llama", "Meta"),
+    "meta-models": ("muse", "Meta"),
     "google": ("gemma", "Google"),
     "microsoft": ("phi", "Microsoft"),
     "mistralai": ("mistral", "Mistral AI"),

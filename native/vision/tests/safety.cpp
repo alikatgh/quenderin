@@ -39,9 +39,16 @@ int main() {
     assert(qv::utf8("hello\xe4\xb8\xad"));
     assert(qv::render_prompt("minicpm47", "<__media__>", "Describe") == "<|im_start|>user\n<__media__>\nDescribe<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n");
     assert(qv::render_prompt("nemotron35vl", "<__media__>", "Describe") == "<|im_start|>system\n<|im_end|>\n<|im_start|>user\n<__media__>Describe<|im_end|>\n<|im_start|>assistant\n<think></think>");
+    const auto glimmer = qv::render_prompt("museglimmer15", "<__media__>", "Describe");
+    assert(glimmer.rfind("<|begin_of_text|><|start|>system<|message|>", 0) == 0);
+    assert(glimmer.find("Reasoning strength: 8.") != std::string::npos);
+    assert(glimmer.find("<|start|>user<|message|><__media__>\nDescribe<|eot|><|start|>assistant") != std::string::npos);
     assert(qv::visible_answer("<think>private</think>Answer<|im_end|>") == "Answer");
     assert(qv::visible_answer("private</think>Answer") == "Answer");
     assert(qv::visible_answer("<think>unfinished private").empty());
+    assert(qv::visible_answer(" to=self<|message|>private<|eom|><|start|>assistant to=user<|message|>Visible<|eot|>") == "Visible");
+    assert(qv::visible_answer(" to=self<|message|>unfinished").empty());
+    assert(qv::visible_answer(" to=search<|message|>blocked").empty());
     assert(qv::visible_answer("Answer<tool_call>never execute") == "Answer");
     assert(qv::visible_answer("Answer\xe4\xb8") == "Answer");
 }

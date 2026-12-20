@@ -161,7 +161,11 @@ object ModelRuntimeSupport {
     fun isBonsai(model: ModelEntry): Boolean =
         listOf(model.id, model.label, model.filename, model.url).any { it.contains("bonsai", ignoreCase = true) }
 
-    private val verifiedTextIdentity = Regex("minicpm[-_ ]?v[-_ ]?(?:4[._-]?7|47)|lfm(?:2[._-]?5|25)[-_ ]?24b", RegexOption.IGNORE_CASE)
+    private val museGlimmerIdentity = Regex("muse[\\s_-]*glimmer", RegexOption.IGNORE_CASE)
+    fun isMuseGlimmer(model: ModelEntry): Boolean =
+        listOf(model.id, model.label, model.filename, model.url).any { museGlimmerIdentity.containsMatchIn(it) }
+
+    private val verifiedTextIdentity = Regex("minicpm[-_ ]?v[-_ ]?(?:4[._-]?7|47)|lfm(?:2[._-]?5|25)[-_ ]?24b|muse[-_ ]?glimmer", RegexOption.IGNORE_CASE)
     fun requiresVerifiedTextRuntime(model: ModelEntry): Boolean =
         listOf(model.id, model.label, model.filename, model.url).any { verifiedTextIdentity.containsMatchIn(it) }
 
@@ -192,6 +196,7 @@ object ModelRuntimeSupport {
         val importedFloor = when {
             requiresWeeklyTextRuntime(model) && listOf(model.id, model.filename).any { it.contains("nemotron", ignoreCase = true) } -> 28.0
             requiresWeeklyTextRuntime(model) -> 30.0
+            isMuseGlimmer(model) -> 24.0
             !requiresVerifiedTextRuntime(model) -> 7.0
             listOf(model.id, model.filename).any { it.contains("24b", ignoreCase = true) } -> 18.0
             else -> 25.0

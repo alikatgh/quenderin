@@ -297,6 +297,19 @@ public enum ModelCatalog {
             downloadBytes: 22_018_326_528
         ),
         .init(id: "beam-1.0-501b-a23b-ud-iq2-xxs", label: "Beam 1.0 501B-A23B (Experimental, text only)", filename: "Beam-1.0-501B-A23B-UD-IQ2_XXS-00001-of-00004.gguf", ramGB: 160.0, sizeLabel: "133.89 GB download · 4 files", paramsBillions: 501, quantization: "UD-IQ2_XXS", urlString: "https://huggingface.co/unsloth/Beam-1.0-501B-A23B-GGUF/resolve/4cc80272381734e2b16b34c1af3362c7268a0ebc/UD-IQ2_XXS/Beam-1.0-501B-A23B-UD-IQ2_XXS-00001-of-00004.gguf", sha256: "1ca3bcc65093311a5a6824d1274f581f1253bcd992312d021be4f47d38fc3493", languagesLabel: "See model card", downloadBytes: 133885310500, artifacts: BeamModelArtifacts.parts),
+        ModelEntry(
+            id: "muse-glimmer-1.5-30b",
+            label: "Muse Glimmer 1.5 30B (Experimental, text only)",
+            filename: "Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+            ramGB: 24.0,
+            sizeLabel: "19.25 GB download",
+            paramsBillions: 29.6,
+            quantization: "Q4_K_M",
+            urlString: "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/Muse-Glimmer-1.5-30B-Q4_K_M.gguf?download=true",
+            sha256: "46f1b94507d91fe7ffe943504e99e6c82dd763ba7cb380de85d9f6cbca16719a",
+            languagesLabel: "See model card",
+            downloadBytes: 19_246_235_712
+        ),
         .init(id: "muse-spark-open-q2-k", label: "Muse Spark Open Q2_K (Experimental, text only)", filename: "Muse-Spark-Open-816B-A42B-Q2_K-00001-of-00022.gguf", ramGB: 330.0, sizeLabel: "304.08 GB download · 22 files", paramsBillions: 816, quantization: "Q2_K", urlString: "https://huggingface.co/ggml-org/Muse-Spark-Open-816B-A42B-GGUF/resolve/ada96652107984f184027153a77ec250d67ed271/Muse-Spark-Open-816B-A42B-Q2_K-00001-of-00022.gguf", sha256: "b2eb6f55ee80b4e444fb1bde4dc89d1181fb9d159758307bf91a4118cce8b267", languagesLabel: "See model card", downloadBytes: 304080474208, artifacts: MuseModelArtifacts.parts),
         ModelEntry(
             id: "qwen3-14b",

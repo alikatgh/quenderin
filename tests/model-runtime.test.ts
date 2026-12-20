@@ -91,6 +91,7 @@ describe('desktop model runtime compatibility', () => {
       'jais3-32b',
       'jais3-mova-36b-a4b',
       'nemotron35-bolt-74b-a9b',
+      'muse-glimmer-1.5-30b',
     ];
     for (const id of ids)
       expect(

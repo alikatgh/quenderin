@@ -31,6 +31,35 @@ public enum MuseChatPrompt {
         return prompt + "<|start|>assistant"
     }
 
+    public static func buildGlimmer(system: String, history: [ChatMessage]) -> String {
+        let normalized = system.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "Reasoning effort", with: "Reasoning strength")
+            .replacingOccurrences(of: "Reasoning Effort", with: "Reasoning Strength")
+            .replacingOccurrences(of: "reasoning effort", with: "reasoning strength")
+            .replacingOccurrences(of: "REASONING EFFORT", with: "REASONING STRENGTH")
+        var parts = [
+            "You are an open source large language model trained by Meta Superintelligence Labs",
+            "Knowledge cutoff: 2026-02-28.",
+        ]
+        if !normalized.isEmpty { parts.append(normalized) }
+        if !normalized.lowercased().contains("reasoning strength:") {
+            parts.append("Reasoning strength: 8.")
+        }
+        parts.append(
+            "Use the appropriate recipient for each message:\n\n"
+            + "- \"self\": private reasoning and tool planning.\n"
+            + "- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n"
+            + "- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n"
+            + "# Valid recipients: \"self\", \"commentary\", \"user\"."
+        )
+        var prompt = "<|begin_of_text|><|start|>system<|message|>" + escape(parts.joined(separator: "\n\n")) + "<|eot|>"
+        for message in history {
+            let role = message.role == .user ? "user" : "assistant to=user"
+            prompt += "<|start|>\(role)<|message|>\(escape(message.text.trimmingCharacters(in: .whitespacesAndNewlines)))<|eot|>"
+        }
+        return prompt + "<|start|>assistant"
+    }
+
     public static func escape(_ value: String) -> String {
         var escaped = value.replacingOccurrences(of: "<|", with: "< |")
         for tag in ["image", "video", "audio"] {

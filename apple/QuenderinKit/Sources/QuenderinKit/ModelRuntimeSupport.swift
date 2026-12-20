@@ -123,9 +123,15 @@ public enum ModelRuntimeSupport {
     public static let unavailableMessage = "Bonsai, Prism quantizations, MiniCPM-V 4.7 and LFM2.5 24B require a build with the verified Prism llama.cpp runtime. This build cannot download or load them. MiniCPM support is text only."
     public static let bonsaiMaxContextTokens = 4096
 
+    public static func isMuseGlimmer(_ model: ModelEntry) -> Bool {
+        [model.id, model.label, model.filename, model.urlString].contains {
+            $0.range(of: #"muse[-_ ]?glimmer"#, options: .regularExpression.union(.caseInsensitive)) != nil
+        }
+    }
+
     /// Verified language towers only. Projector/image/video inference is a separate engine.
     public static func requiresVerifiedTextRuntime(_ model: ModelEntry) -> Bool {
-        [model.id, model.label, model.filename, model.urlString].contains {
+        isMuseGlimmer(model) || [model.id, model.label, model.filename, model.urlString].contains {
             $0.range(of: #"minicpm[-_ ]?v[-_ ]?(?:4[._-]?7|47)|lfm(?:2[._-]?5|25)[-_ ]?24b"#,
                      options: .regularExpression.union(.caseInsensitive)) != nil
         }
@@ -159,7 +165,7 @@ public enum ModelRuntimeSupport {
         if identifiers.contains(where: isMuseIdentifier), !supportsMuse { return museUnavailableMessage }
         let needsPrism = identifiers.contains {
             $0.localizedCaseInsensitiveContains("bonsai") || containsPrismFormat($0)
-                || $0.range(of: #"minicpm[-_ ]?v[-_ ]?(?:4[._-]?7|47)|lfm(?:2[._-]?5|25)[-_ ]?24b"#,
+                || $0.range(of: #"minicpm[-_ ]?v[-_ ]?(?:4[._-]?7|47)|lfm(?:2[._-]?5|25)[-_ ]?24b|muse[-_ ]?glimmer"#,
                             options: .regularExpression.union(.caseInsensitive)) != nil
         }
         return needsPrism && !supportsBonsai ? unavailableMessage : nil
@@ -180,6 +186,8 @@ public enum ModelRuntimeSupport {
         }
         let importedFloor = requiresWeeklyTextRuntime(model)
             ? ([model.id, model.filename].contains { $0.localizedCaseInsensitiveContains("nemotron") } ? 28.0 : 30.0)
+            : isMuseGlimmer(model)
+            ? 24.0
             : requiresVerifiedTextRuntime(model)
             ? ([model.id, model.filename].contains { $0.localizedCaseInsensitiveContains("24b") } ? 18.0 : 25.0)
             : 7.0

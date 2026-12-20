@@ -270,6 +270,14 @@ EXPERIMENTAL_TEXT_ARTIFACTS = {
         28.0,
         "IQ2_XXS-mixed",
     ),
+    "muse-glimmer-1.5-30b": (
+        "ggml-org/Muse-Glimmer-1.5-30B-GGUF",
+        "4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa",
+        "Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+        19246235712,
+        24.0,
+        "Q4_K_M",
+    ),
 }
 
 

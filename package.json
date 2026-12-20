@@ -1,6 +1,6 @@
 {
   "name": "quenderin-poc",
-  "version": "0.6.4",
+  "version": "0.6.6",
   "description": "An offline autonomous agent control",
   "author": "Quenderin Team <quenderin@aulenor.com>",
   "bin": {

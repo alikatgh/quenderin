@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "catalogSha256": "0a5374adeffc94c0ba9ed98b037c675049aeba5e583edf1d94cc794377bb8306",
+  "catalogSha256": "21f189bb540ac105e991678aaea21af91a5e9137c70430d9f3c1c16065852e3e",
   "models": [
     {
       "id": "qwen36-35b-a3b",
@@ -221,6 +221,19 @@
           "downloadBytes": 34784951168
         }
       ]
+    },
+    {
+      "id": "muse-glimmer-1.5-30b",
+      "label": "Muse Glimmer 1.5 30B (Experimental, text only)",
+      "filename": "Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+      "ramGb": 24.0,
+      "sizeLabel": "19.25 GB download",
+      "paramsBillions": 29.6,
+      "quantization": "Q4_K_M",
+      "url": "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/Muse-Glimmer-1.5-30B-Q4_K_M.gguf?download=true",
+      "sha256": "46f1b94507d91fe7ffe943504e99e6c82dd763ba7cb380de85d9f6cbca16719a",
+      "languages": "See model card",
+      "downloadBytes": 19246235712
     },
     {
       "id": "muse-spark-open-q2-k",
