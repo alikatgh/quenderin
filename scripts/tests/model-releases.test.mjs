@@ -77,11 +77,7 @@ test('Prism ternary releases are discoverable without enabling arbitrary downloa
     ...model,
     id: 'ggml-org/Muse-Glimmer-1.5-30B-GGUF',
     pipeline_tag: 'image-text-to-text',
-    tags: [
-      'gguf',
-      'license:apache-2.0',
-      'base_model:quantized:meta-models/Muse-Glimmer-1.5-30B',
-    ],
+    tags: ['gguf', 'license:apache-2.0', 'base_model:quantized:meta-models/Muse-Glimmer-1.5-30B'],
     siblings: [
       { rfilename: 'mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf' },
       { rfilename: 'Muse-Glimmer-1.5-30B-Q4_K_M.gguf' },

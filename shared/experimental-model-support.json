@@ -128,58 +128,6 @@
         "appIntegration": "Dedicated desktop and native install/proposal/approval workflows; strict JSON validation, pinned no_think template, compiled runtime preflight, exclusive model lease and cancellation host fixtures.",
         "deviceUI": "not-run"
       }
-    },
-    {
-      "modelId": "muse-glimmer-1.5-30b",
-      "status": "experimental-text-and-still-image-vision",
-      "appAvailable": true,
-      "kind": "image-text-to-text",
-      "modalities": [
-        "text",
-        "image"
-      ],
-      "sourceBlog": "https://research.meta.ai/blog/muse-glimmer-1-5",
-      "repository": "ggml-org/Muse-Glimmer-1.5-30B-GGUF",
-      "revision": "4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa",
-      "license": "apache-2.0",
-      "runtime": {
-        "repository": "https://github.com/PrismML-Eng/llama.cpp.git",
-        "revision": "e8fd209c975c80aa7fb36a8423571ff3b1b7e955",
-        "textArchitecture": "muse-glimmer",
-        "visionProjectorType": "muse-glimmer-1.5",
-        "visionPatchUpstreamRevision": "b4db4ebf88c515e9d525c4065748741e0912e829",
-        "visionPatchSha256": "3859dd3bd57b9870e92b0e75c34ec46f649436123943525da90cf05d4f3f88bc"
-      },
-      "chat": {
-        "format": "muse-recipients",
-        "templateUrl": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/resolve/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa/chat_template.jinja",
-        "templateSha256": "ea996e9c9830d740c1527fbd51a3dd88ef2633bbfce9a6e969b2d617af5f5be3",
-        "reasoningEffort": "low",
-        "reasoningStrength": 8,
-        "generationPrefix": "<|start|>assistant",
-        "visibleRecipients": [
-          "user"
-        ],
-        "hiddenRecipients": [
-          "self",
-          "commentary"
-        ],
-        "notes": [
-          "Uses LLM_ARCH_MUSE_GLIMMER already compiled in Prism e8fd209c for Q4_K_M text chat (19,246,235,712 bytes, 24 GB floor before overhead).",
-          "Still-image vision pairs the same Q4_K_M GGUF with mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf (2,055,298,080 bytes) via PROJECTOR_TYPE_MUSE_GLIMMER_1_5 backported from llama.cpp #35153.",
-          "Video input, ATEM tool calls, and DFlash-2 speculative decoding remain out of scope for this release."
-        ]
-      },
-      "blockers": [
-        "Full-weight Muse Glimmer 1.5 text and still-image inference and physical-device UI validation have not been run."
-      ],
-      "validation": {
-        "artifactMetadata": "verified",
-        "officialTemplateFixture": "rendered",
-        "modelInference": "not-run",
-        "appIntegration": "Cross-platform Desktop, Apple QuenderinKit, and Android quenderin-core/JNI text chat plus Ask about an image still-image pair.",
-        "deviceUI": "not-run"
-      }
     }
   ]
 }
