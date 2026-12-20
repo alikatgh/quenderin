@@ -49,7 +49,7 @@ class NativeVisionEngine internal constructor(private val nativeLibDir: String, 
     private external fun nativeFree(handle: Long)
     companion object {
         internal const val REVISION = "e8fd209c975c80aa7fb36a8423571ff3b1b7e955"
-        internal const val PATCH_SHA256 = "417a4d19ed4e05625cd4bc3ec269bf1a4331e8dd9263956b95e86b6158f938a9"
+        internal const val PATCH_SHA256 = "3859dd3bd57b9870e92b0e75c34ec46f649436123943525da90cf05d4f3f88bc"
         @JvmStatic private external fun nativeIdentity(): String
         val available: Boolean by lazy {
             runCatching { System.loadLibrary("quenderin_llama"); nativeIdentity() == "1:$REVISION:$PATCH_SHA256" }.getOrDefault(false)

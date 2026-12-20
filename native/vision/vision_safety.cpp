@@ -85,9 +85,51 @@ std::string render_prompt(const std::string & family, const std::string & marker
         return "<|im_start|>user\n" + marker + "\n" + prompt + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n";
     if (family == "nemotron35vl")
         return "<|im_start|>system\n<|im_end|>\n<|im_start|>user\n" + marker + prompt + "<|im_end|>\n<|im_start|>assistant\n<think></think>";
+    if (family == "museglimmer15")
+        return "<|begin_of_text|><|start|>system<|message|>You are an open source large language model trained by Meta Superintelligence Labs\n\n"
+               "Knowledge cutoff: 2026-02-28.\n\n"
+               "Reasoning strength: 8.\n\n"
+               "Use the appropriate recipient for each message:\n\n"
+               "- \"self\": private reasoning and tool planning.\n"
+               "- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n"
+               "- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n"
+               "# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|>"
+               "<|start|>user<|message|>" + marker + "\n" + prompt + "<|eot|><|start|>assistant";
     throw std::runtime_error("Unsupported vision prompt family");
 }
+static std::string muse_visible_answer(const std::string & s) {
+    size_t pos = 0;
+    std::string out;
+    while (pos < s.size()) {
+        auto msg = s.find("<|message|>", pos);
+        if (msg == std::string::npos || msg - pos > 1024) break;
+        std::string header = s.substr(pos, msg - pos);
+        auto hb = header.find_first_not_of(" \t\r\n");
+        header = (hb == std::string::npos) ? "" : header.substr(hb, header.find_last_not_of(" \t\r\n") - hb + 1);
+        bool visible = false;
+        if (header.empty() || header == "to=user") visible = true;
+        else if (header == "to=self" || header == "to=commentary") visible = false;
+        else break;
+        size_t body_start = msg + 11;
+        auto ctrl = s.find("<|", body_start);
+        std::string body = (ctrl == std::string::npos) ? s.substr(body_start) : s.substr(body_start, ctrl - body_start);
+        if (visible) out += body;
+        if (ctrl == std::string::npos) break;
+        auto ctrl_end = s.find("|>", ctrl);
+        if (ctrl_end == std::string::npos) break;
+        std::string tok = s.substr(ctrl, ctrl_end + 2 - ctrl);
+        if (tok != "<|eom|>") break;
+        size_t next = ctrl_end + 2;
+        const std::string prefix = "<|start|>assistant";
+        if (s.compare(next, prefix.size(), prefix) != 0) break;
+        pos = next + prefix.size();
+    }
+    return out;
+}
 std::string visible_answer(std::string s) {
+    if (s.find("<|message|>") != std::string::npos || s.rfind("to=", 0) == 0 || s.rfind(" to=", 0) == 0) {
+        s = muse_visible_answer(s);
+    }
     // Buffer through completion; no reasoning fragment is emitted before its
     // matching close. An orphan close also discards the preceding reasoning.
     for (;;) {

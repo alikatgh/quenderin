@@ -49,7 +49,7 @@ final class ModelRecommenderTests: XCTestCase {
     }
 
     func testCatalogIntegrity() throws {
-        XCTAssertEqual(ModelCatalog.models.count, 28)
+        XCTAssertEqual(ModelCatalog.models.count, 29)
         for model in ModelCatalog.models {
             XCTAssertNotNil(model.downloadURL, "\(model.id) has a malformed URL")
             XCTAssertNotNil(Quantization.info(id: model.quantization), "\(model.id) uses unknown quant \(model.quantization)")

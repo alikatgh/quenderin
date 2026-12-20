@@ -256,6 +256,19 @@ export const MODEL_CATALOG = [
     artifacts: BEAM_ARTIFACTS,
   },
   {
+    id: 'muse-glimmer-1.5-30b',
+    label: 'Muse Glimmer 1.5 30B (Experimental, text only)',
+    filename: 'Muse-Glimmer-1.5-30B-Q4_K_M.gguf',
+    ramGb: 24.0,
+    sizeLabel: '19.25 GB download',
+    downloadBytes: 19246235712,
+    paramsBillions: 29.6,
+    quantization: 'Q4_K_M',
+    url: 'https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/Muse-Glimmer-1.5-30B-Q4_K_M.gguf?download=true',
+    sha256: '46f1b94507d91fe7ffe943504e99e6c82dd763ba7cb380de85d9f6cbca16719a',
+    languages: 'See model card',
+  },
+  {
     id: 'muse-spark-open-q2-k',
     label: 'Muse Spark Open Q2_K (Experimental, text only)',
     filename: 'Muse-Spark-Open-816B-A42B-Q2_K-00001-of-00022.gguf',
@@ -479,6 +492,7 @@ export function checkMemoryForModel(
   const identity = `${entry.id} ${entry.label} ${entry.filename} ${entry.url}`;
   const isBeam = /(?:^|[^a-z0-9])beam(?:[^a-z0-9]|$)/i.test(identity);
   const isMuse = /muse[-_ ]?spark/i.test(identity);
+  const isMuseGlimmer = /muse[-_ ]?glimmer/i.test(identity);
   const isBonsai = /bonsai/i.test(identity);
   const isMiniCPM47 = /minicpm[-_ ]?v[-_ ]?(?:4[._-]?7|47)/i.test(identity);
   const isLfm25 = /lfm(?:2[._-]?5|25)[-_ ]?24b/i.test(identity);
@@ -491,7 +505,7 @@ export function checkMemoryForModel(
   // Smaller experimental-model floors apply only to the pinned catalog artifact. An
   // imported model's name or claimed RAM cannot inherit the small-model budget from its id.
   const pinnedExperimental =
-    isBonsai || isMiniCPM47 || isLfm25 || isJais3 || isNemotron35
+    isBonsai || isMiniCPM47 || isLfm25 || isJais3 || isNemotron35 || isMuseGlimmer
       ? MODEL_CATALOG.find(
           (model) =>
             model.id === entry.id &&
@@ -514,7 +528,9 @@ export function checkMemoryForModel(
         ? (pinnedExperimental?.ramGb ?? 30)
         : isNemotron35
           ? 28
-          : 0;
+          : isMuseGlimmer
+            ? 24
+            : 0;
   const footprint = isBeam
     ? Math.max(160, Number.isFinite(entry.ramGb) ? entry.ramGb : 160)
     : isMuse

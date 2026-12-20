@@ -104,7 +104,7 @@ fun main() {
         listOf(0.5, 2.0, 3.5, 8.0, 18.0, 64.0).all { ModelCatalog.entry(ModelRecommender.recommendedModelId(it)) != null })
 
     // --- Catalog integrity ---
-    check("28 models across families", ModelCatalog.models.size == 28)
+    check("29 models across families", ModelCatalog.models.size == 29)
     check("smallest is the ultra-light", ModelCatalog.smallest.id == "llama32-1b-q2")
     check("every model uses a known quant", ModelCatalog.models.all { Quantization.info(it.quantization) != null })
     check("Beam has its exact experimental dynamic quant and complete artifact contract", run {

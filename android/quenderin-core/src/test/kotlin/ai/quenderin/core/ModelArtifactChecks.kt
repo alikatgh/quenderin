@@ -386,5 +386,24 @@ internal object ModelArtifactChecks {
         check(MuseOutputFilter.finalText(" to=user<|message|>Answer<|eo") == "Answer")
         check(MuseOutputFilter.finalText("x".repeat(513) + "<|message|>secret").isEmpty())
         check(MuseOutputFilter.finalText(" to=user<|message|><|unknown|>secret").isEmpty())
+
+        // ThinkingMode.SHOW surfaces to=self wrapped in <think>…</think> for ThinkingSplitter,
+        // while keeping commentary hidden and unknown/tool channels fail-closed.
+        for (width in 1..37) {
+            val streamed = StringBuilder()
+            val filter = MuseOutputFilter({ streamed.append(it) }, includeThinking = true)
+            wire.chunked(width).forEach(filter::accept)
+            filter.finish()
+            check(streamed.toString() == "<think>secret chain</think>Final answer.") {
+                "Thinking channel framing width=$width got=${streamed}"
+            }
+        }
+        val splitter = ThinkingSplitter()
+        val wrapped = MuseOutputFilter.finalText(wire, includeThinking = true)
+        val d1 = splitter.feed(wrapped)
+        val d2 = splitter.finish()
+        check(d1.thinking + d2.thinking == "secret chain")
+        check(d1.answer + d2.answer == "Final answer.")
+        check(MuseOutputFilter.finalText(" to=browser<|message|>tool output<|eot|>", includeThinking = true).isEmpty())
     }
 }

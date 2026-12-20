@@ -1,13 +1,21 @@
 package ai.quenderin.core
 
-/** Incremental final-only Muse wire parser. Prompt ends in `<|start|>assistant`, so generation
- * starts with a recipient header. Private reasoning, commentary and tools never reach chat UI.
- * Headers/control fragments are bounded; malformed framing fails closed through the token cap. */
-internal class MuseOutputFilter(private val emit: (String) -> Unit) {
+/** Incremental Muse wire parser. Prompt ends in `<|start|>assistant`, so generation starts with a
+ * recipient header. Only `to=user` (or omitted recipient) emits visible answer text. When
+ * [includeThinking] is true (ThinkingMode.SHOW), `to=self` is wrapped in `<think>…</think>` for
+ * ChatModel's ThinkingSplitter. Commentary and tools never reach chat UI; malformed framing fails
+ * closed through the token cap. */
+internal class MuseOutputFilter(
+    private val emit: (String) -> Unit,
+    private val includeThinking: Boolean = false,
+) {
+    constructor(emit: (String) -> Unit) : this(emit, false)
+    private enum class Channel { HIDDEN, USER, THINKING }
     private enum class State { HEADER, BODY, NEXT_ASSISTANT, DONE, FAILED }
     private var state = State.HEADER
     private val pending = StringBuilder()
-    private var visible = false
+    private var channel = Channel.HIDDEN
+    private var thinkingOpen = false
     private val header = Regex("^\\s*(?:to=(user|self|commentary))?\\s*$")
 
     fun accept(piece: String) {
@@ -23,11 +31,36 @@ internal class MuseOutputFilter(private val emit: (String) -> Unit) {
     fun finish() {
         // A partial control delimiter/header must not escape on token-cap/cancel. Plain final
         // text has already streamed; the only retained body text can be a `<` prefix.
+        closeThinkingIfNeeded()
         pending.setLength(0)
         state = State.DONE
     }
 
     private fun fail() { pending.setLength(0); state = State.FAILED }
+
+    private fun emitBody(chunk: String) {
+        if (chunk.isEmpty()) return
+        when (channel) {
+            Channel.HIDDEN -> Unit
+            Channel.USER -> {
+                closeThinkingIfNeeded()
+                emit(chunk)
+            }
+            Channel.THINKING -> {
+                if (!thinkingOpen) {
+                    emit("<think>")
+                    thinkingOpen = true
+                }
+                emit(chunk)
+            }
+        }
+    }
+
+    private fun closeThinkingIfNeeded() {
+        if (!thinkingOpen) return
+        thinkingOpen = false
+        emit("</think>")
+    }
 
     private fun drain() {
         while (pending.isNotEmpty()) {
@@ -37,7 +70,11 @@ internal class MuseOutputFilter(private val emit: (String) -> Unit) {
                     if (end < 0) { if (pending.length > 512) fail(); return }
                     val match = header.matchEntire(pending.substring(0, end))
                     if (match == null || end > 512) { fail(); return }
-                    visible = match.groupValues[1].let { it.isEmpty() || it == "user" }
+                    channel = when (match.groupValues[1]) {
+                        "", "user" -> Channel.USER
+                        "self" -> if (includeThinking) Channel.THINKING else Channel.HIDDEN
+                        else -> Channel.HIDDEN
+                    }
                     pending.delete(0, end + "<|message|>".length)
                     state = State.BODY
                 }
@@ -46,12 +83,12 @@ internal class MuseOutputFilter(private val emit: (String) -> Unit) {
                     if (start < 0) {
                         val keep = if (pending.last() == '<') 1 else 0
                         val count = pending.length - keep
-                        if (visible && count > 0) emit(pending.substring(0, count))
+                        if (count > 0) emitBody(pending.substring(0, count))
                         pending.delete(0, count)
                         return
                     }
                     if (start > 0) {
-                        if (visible) emit(pending.substring(0, start))
+                        emitBody(pending.substring(0, start))
                         pending.delete(0, start)
                     }
                     val end = pending.indexOf("|>")
@@ -59,8 +96,16 @@ internal class MuseOutputFilter(private val emit: (String) -> Unit) {
                     val token = pending.substring(0, end + 2)
                     pending.delete(0, end + 2)
                     when (token) {
-                        "<|eom|>" -> state = State.NEXT_ASSISTANT
-                        "<|eot|>" -> { state = State.DONE; pending.setLength(0); return }
+                        "<|eom|>" -> {
+                            closeThinkingIfNeeded()
+                            state = State.NEXT_ASSISTANT
+                        }
+                        "<|eot|>" -> {
+                            closeThinkingIfNeeded()
+                            state = State.DONE
+                            pending.setLength(0)
+                            return
+                        }
                         else -> { fail(); return }
                     }
                 }
@@ -80,8 +125,8 @@ internal class MuseOutputFilter(private val emit: (String) -> Unit) {
     }
 
     companion object {
-        fun finalText(wire: String): String = buildString {
-            val filter = MuseOutputFilter { append(it) }
+        fun finalText(wire: String, includeThinking: Boolean = false): String = buildString {
+            val filter = MuseOutputFilter({ append(it) }, includeThinking = includeThinking)
             filter.accept(wire)
             filter.finish()
         }

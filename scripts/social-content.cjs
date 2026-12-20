@@ -503,6 +503,8 @@ const modelPurpose = (m) => {
   if (/coder|code/.test(s)) return 'Tuned for writing and explaining code';
   if (/r1|deepseek|reason/.test(s))
     return 'A reasoning model — it thinks step by step before it answers';
+  if (/muse-glimmer/i.test(s))
+    return "Meta's Apache 2.0 30B dense model for local coding, reasoning, and still-image vision (source integration; 32 GB Mac / 24 GB+ GPU class)";
   if (/gemma|multiling/.test(s)) return 'Broad multilingual coverage';
   if (/a3b|moe|35b/.test(s)) return 'A mixture-of-experts model: big-model skills on modest RAM';
   if (/best quality|14b/.test(s)) return 'The highest-quality model in the catalog';
@@ -534,6 +536,16 @@ const modelSeries = modelList.map((m) => {
 /* actually exist on quenderin.org).                                       */
 /* ---------------------------------------------------------------------- */
 const engineeringExtra = [
+  {
+    id: 'muse-glimmer-1-5-vision',
+    caption:
+      `Muse Glimmer 1.5 (30B) in Quenderin source: why text worked immediately and vision needed a backport.\n\n` +
+      `Meta's Apache 2.0 30B dense model runs on the same muse-glimmer text graph already in our pinned llama.cpp runtime (19.25 GB Q4_K_M, 24 GB RAM floor). ` +
+      `Its 1.5 perception encoder adds a new projector type (muse-glimmer-1.5) with unswapped W/H position interpolation and split pt=2 patch convolutions — backported from llama.cpp #35153 into our still-image Ask about an image workflow.\n\n` +
+      `Source and website update (0.6.6 in source, inferenceVerified: false). Store releases remain separate.`,
+    image: IMG('picker.png'),
+    link: utm(`${SITE}/blog-muse-glimmer-1-5-december-2026`, 'engineering'),
+  },
   {
     id: 'quant-tradeoff',
     caption:

@@ -86,7 +86,15 @@ export function unsupportedModelWorkflowReason(
 
 /** These language towers exist in the pinned source, but are too new for arbitrary
  * bundled stock addons. This is text-only: a GGUF is not a vision projector. */
+export function isMuseGlimmerIdentity(entry: RuntimeModelDescriptor): boolean {
+  const arch = entry.architecture?.toLowerCase().replace(/_/g, '-') ?? '';
+  if (arch === 'muse-glimmer') return true;
+  const identity = identifiers(entry).map(decodedIdentity).join(' ');
+  return /muse[-_ ]?glimmer/i.test(identity);
+}
+
 export function requiresVerifiedTextRuntime(entry: RuntimeModelDescriptor): boolean {
+  if (isMuseGlimmerIdentity(entry)) return true;
   const identity = identifiers(entry).map(decodedIdentity).join(' ');
   return /minicpm[-_ ]?v[-_ ]?(?:4[._-]?7|47)|lfm(?:2[._-]?5|25)[-_ ]?24b/i.test(identity);
 }

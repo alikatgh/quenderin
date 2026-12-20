@@ -58,7 +58,7 @@ in `apple/QuenderinKit/Sources/QuenderinKit/VisionEngine.swift`:
 
 - **ABI version:** `1` (`quenderin_vision_runtime_abi() == 1`)
 - **Pinned revision:** `e8fd209c975c80aa7fb36a8423571ff3b1b7e955`
-- **Pinned patch SHA-256:** `417a4d19ed4e05625cd4bc3ec269bf1a4331e8dd9263956b95e86b6158f938a9`
+- **Pinned patch SHA-256:** `3859dd3bd57b9870e92b0e75c34ec46f649436123943525da90cf05d4f3f88bc`
 
 ## Device verification required before flipping the flag
 

@@ -38,17 +38,18 @@
   "visionPatch": {
     "id": "vision-minicpm47-supervl-v1",
     "path": "scripts/patches/vision-prism-e8fd209.json",
-    "sha256": "417a4d19ed4e05625cd4bc3ec269bf1a4331e8dd9263956b95e86b6158f938a9",
+    "sha256": "3859dd3bd57b9870e92b0e75c34ec46f649436123943525da90cf05d4f3f88bc",
     "upstreamRevisions": {
       "minicpm47": "69f201a2051ea9b9e9b50c3cc56afd9e2ae64414",
-      "supervl": "cd0a5b6a180dff0048e5fd993098b21c0b2c91b8"
+      "supervl": "cd0a5b6a180dff0048e5fd993098b21c0b2c91b8",
+      "museGlimmer15": "b4db4ebf88c515e9d525c4065748741e0912e829"
     },
     "visionABI": 1
   },
   "graniteConverterPatch": {
     "id": "granite41-official-converter-v1",
     "path": "scripts/patches/granite41-converter-prism-e8fd209.json",
-    "sha256": "301fbf51eb833e8481b4f516b28a23cd374f25db88c3e6e8af8277ecad826248",
+    "sha256": "a769d65e10e91a8d00c91a214da678f7f88c71790c8a1a5b20a9997a2f36887b",
     "upstreamRevisions": [
       "59d5fad7c111d30a547d690b69235ed9e05c035d",
       "23f7aabc16c72f6f707dba227251c35d7bd1ed96",

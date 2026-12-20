@@ -20,6 +20,7 @@ const experimental = [
   ['jais3-32b', 28.0, 1.3],
   ['jais3-mova-36b-a4b', 30.0, 1.3],
   ['nemotron35-bolt-74b-a9b', 28.0, 1.3],
+  ['muse-glimmer-1.5-30b', 24.0, 1.3],
 ] as const;
 
 beforeEach(() => {

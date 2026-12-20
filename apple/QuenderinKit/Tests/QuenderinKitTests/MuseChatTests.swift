@@ -62,4 +62,35 @@ final class MuseChatTests: XCTestCase {
         XCTAssertEqual(filter.feed(" to=user<|message|>final<|image|>secret"), "final")
         XCTAssertTrue(filter.isStopped)
     }
+
+    func testIncludeThinkingSurfacesSelfReasoningForThinkingSplitterWhileHidingCommentaryAndTools() {
+        let stream = " to=self<|message|>Check 2+2=4.<|eom|><|start|>assistant to=commentary<|message|>hidden aside<|eom|><|start|>assistant to=user<|message|>4<|eot|>ignored"
+        let chars = Array(stream)
+        for cut in 0...chars.count {
+            var filter = MuseFinalChannelFilter(includeThinking: true)
+            let wrapped = filter.feed(String(chars[..<cut])) + filter.feed(String(chars[cut...])) + filter.finish()
+            XCTAssertEqual(wrapped, "<think>Check 2+2=4.</think>4", "boundary \(cut)")
+        }
+        var filter = MuseFinalChannelFilter(includeThinking: true)
+        var splitter = ThinkingSplitter()
+        var thinking = ""
+        var answer = ""
+        for ch in chars {
+            let chunk = filter.feed(String(ch))
+            let delta = splitter.feed(chunk)
+            thinking += delta.thinking
+            answer += delta.answer
+        }
+        let endChunk = filter.finish()
+        let endDelta = splitter.feed(endChunk)
+        let tail = splitter.finish()
+        thinking += endDelta.thinking + tail.thinking
+        answer += endDelta.answer + tail.answer
+        XCTAssertEqual(thinking, "Check 2+2=4.")
+        XCTAssertEqual(answer, "4")
+
+        var toolFilter = MuseFinalChannelFilter(includeThinking: true)
+        XCTAssertEqual(toolFilter.feed(" to=browser<|message|>tool output<|eot|>"), "")
+        XCTAssertTrue(toolFilter.isStopped)
+    }
 }

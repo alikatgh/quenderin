@@ -5,7 +5,7 @@
   "baseRevision": "e8fd209c975c80aa7fb36a8423571ff3b1b7e955",
   "parentVisionPatch": {
     "id": "vision-minicpm47-supervl-v1",
-    "sha256": "417a4d19ed4e05625cd4bc3ec269bf1a4331e8dd9263956b95e86b6158f938a9"
+    "sha256": "3859dd3bd57b9870e92b0e75c34ec46f649436123943525da90cf05d4f3f88bc"
   },
   "upstreamRevisions": [
     "59d5fad7c111d30a547d690b69235ed9e05c035d",

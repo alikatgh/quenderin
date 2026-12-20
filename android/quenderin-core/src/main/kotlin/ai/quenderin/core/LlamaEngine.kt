@@ -52,6 +52,7 @@ class LlamaEngine(
     /** Opaque native pointer (a `llama_context*` on the C++ side); 0 = nothing loaded. */
     private var handle: Long = 0L
     private var loadedMuse = false
+    private var loadedMuseGlimmer = false
     private var loadedJais = false
     private var loadedBeam = false
     private var loadedSpecialist = false
@@ -253,7 +254,7 @@ class LlamaEngine(
 
     override fun chatPromptStartsInsideThinking(systemPrompt: String, history: List<ChatMessage>): Boolean =
         synchronized(lock) {
-            if (!NATIVE_AVAILABLE || handle == 0L || loadedBeam || loadedMuse || loadedSpecialist) return false
+            if (!NATIVE_AVAILABLE || handle == 0L || loadedBeam || loadedMuse || loadedMuseGlimmer || loadedSpecialist) return false
             val activeGrammar = if (loadedJais) null else chatGrammarValue
             val input = prepareChatStream(systemPrompt, history, thinkingMode(), activeGrammar)
             if (input.disableThinking) return false
@@ -297,7 +298,7 @@ class LlamaEngine(
         val receipt = artifactIdentity?.let { checkNotNull(artifactReceipts.verify(model, filePath)) { "Model artifact verification failed." } }
         if (model.artifacts.isNotEmpty() && artifactIdentity == null) ModelArtifacts.requireComplete(model, filePath) { cancelRequested }
         loadedArtifactIdentity = null
-        if (handle != 0L) { nativeFree(handle); handle = 0L; loadedModelId = null; loadedMuse = false; loadedContextTokens = null }
+        if (handle != 0L) { nativeFree(handle); handle = 0L; loadedModelId = null; loadedMuse = false; loadedMuseGlimmer = false; loadedContextTokens = null }
         // Performance (big) cores, not all cores — LITTLE cores slow + heat up mobile decode.
         val base = if (threads > 0) threads
         else ThreadPlanner.recommend(ThreadPlanner.performanceCoreCount(), Runtime.getRuntime().availableProcessors())
@@ -331,6 +332,7 @@ class LlamaEngine(
         loadedKVCacheNativeId = if (supportsPerformance) nativeLoadedKVCache(handle) else kvCacheType.nativeId
         loadedModelId = model.id
         loadedMuse = ModelRuntimeSupport.isMuse(model)
+        loadedMuseGlimmer = ModelRuntimeSupport.isMuseGlimmer(model)
         loadedJais = nativeIsJais(handle) || ModelRuntimeSupport.isJais(model)
         loadedBeam = ModelRuntimeSupport.isBeam(model)
         // JNI may shrink n_ctx on the q8_0→F16 KV-cache fallback; publish the window that
@@ -349,6 +351,7 @@ class LlamaEngine(
         }
         loadedModelId = null
         loadedMuse = false
+        loadedMuseGlimmer = false
         loadedJais = false
         loadedBeam = false
         loadedSpecialist = false
@@ -361,7 +364,7 @@ class LlamaEngine(
         capRun++
         lastCapStatus = ChatCapStatus.UNKNOWN
         ensureReady()
-        check(!loadedMuse && !loadedJais && !loadedBeam && !loadedSpecialist) { "This experimental model supports text chat only. Choose another model for agent actions." }
+        check(!loadedMuse && !loadedMuseGlimmer && !loadedJais && !loadedBeam && !loadedSpecialist) { "This experimental model supports text chat only. Choose another model for agent actions." }
         cancelRequested = false   // fresh generation (M3)
         nativeComplete(handle, prompt, maxTokens)
     }
@@ -384,7 +387,7 @@ class LlamaEngine(
         capRun++
         lastCapStatus = ChatCapStatus.UNKNOWN
         ensureReady()
-        check(!loadedMuse && !loadedJais && !loadedBeam && !loadedSpecialist) { "This experimental model supports text chat only. Choose another model for agent actions." }
+        check(!loadedMuse && !loadedMuseGlimmer && !loadedJais && !loadedBeam && !loadedSpecialist) { "This experimental model supports text chat only. Choose another model for agent actions." }
         cancelRequested = false   // fresh generation (M3)
         if (requiresFullPrompt) {
             nativeCompleteWithFullPromptGrammar(handle, prompt, maxTokens, grammar, topP, topK, temperature, repeatPenalty, repeatLastN)
@@ -400,7 +403,7 @@ class LlamaEngine(
         capRun++
         lastCapStatus = ChatCapStatus.UNKNOWN
         ensureReady()
-        check(!loadedMuse && !loadedJais && !loadedBeam && !loadedSpecialist) { "This experimental model supports text chat only. Choose another model for agent actions." }
+        check(!loadedMuse && !loadedMuseGlimmer && !loadedJais && !loadedBeam && !loadedSpecialist) { "This experimental model supports text chat only. Choose another model for agent actions." }
         cancelRequested = false   // fresh generation (M3)
         nativeComplete(handle, prompt, maxTokens)
     }
@@ -413,7 +416,7 @@ class LlamaEngine(
         capRun++
         lastCapStatus = ChatCapStatus.UNKNOWN
         ensureReady()
-        check(!loadedMuse && !loadedJais && !loadedBeam && !loadedSpecialist) { "This experimental model supports text chat only. Choose another model for agent actions." }
+        check(!loadedMuse && !loadedMuseGlimmer && !loadedJais && !loadedBeam && !loadedSpecialist) { "This experimental model supports text chat only. Choose another model for agent actions." }
         cancelRequested = false   // fresh generation (M3)
         nativeCompleteStreaming(handle, prompt, maxTokens, TokenSink { onToken(it) })
     }
@@ -437,7 +440,7 @@ class LlamaEngine(
             if (!isCurrent()) return ""
             cancelRequested = false
             if (!isCurrent()) { cancelRequested = true; return "" }
-            val activeGrammar = if (loadedBeam || loadedMuse || loadedJais) null else chatGrammarValue
+            val activeGrammar = if (loadedBeam || loadedMuse || loadedMuseGlimmer || loadedJais) null else chatGrammarValue
             val input = prepareChatStream(systemPrompt, history, thinkingMode(), activeGrammar)
             val payload = input.payload
             val cap = chatMaxTokensOverride ?: maxTokens
@@ -476,12 +479,13 @@ class LlamaEngine(
                 val final = BeamOutputFilter.finalText(wire)
                 check(final.isNotEmpty() || cancelRequested) { "Beam generation ended before a final-channel answer." }
                 final
-            } else if (loadedMuse) {
-                val filter = MuseOutputFilter(onToken)
+            } else if (loadedMuse || loadedMuseGlimmer) {
+                val showThinking = !disableThinking && thinkingMode() == ThinkingMode.SHOW
+                val filter = MuseOutputFilter(onToken, includeThinking = showThinking)
                 val wire = try {
                     generate(disableThinking, TokenSink { filter.accept(it) })
                 } finally { filter.finish() }
-                MuseOutputFilter.finalText(wire)
+                MuseOutputFilter.finalText(wire, includeThinking = showThinking)
             } else if (loadedJais) {
                 val filter = JaisOutputFilter(onToken)
                 val wire = try {

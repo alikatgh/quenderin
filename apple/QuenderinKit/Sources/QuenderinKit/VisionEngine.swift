@@ -11,7 +11,7 @@ public enum VisionEngineError: LocalizedError, Sendable {
 /// One short-lived native handle per answer. Cancellation never frees a running handle.
 public final class NativeVisionEngine: @unchecked Sendable {
     static let revision = "e8fd209c975c80aa7fb36a8423571ff3b1b7e955"
-    static let patchSHA256 = "417a4d19ed4e05625cd4bc3ec269bf1a4331e8dd9263956b95e86b6158f938a9"
+    static let patchSHA256 = "3859dd3bd57b9870e92b0e75c34ec46f649436123943525da90cf05d4f3f88bc"
     public static var available: Bool {
         #if canImport(llama) && QUENDERIN_VISION_LLAMA
         guard quenderin_vision_runtime_abi() == 1,

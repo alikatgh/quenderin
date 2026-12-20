@@ -40,6 +40,15 @@
   <h1>What's new</h1>
   <p class="legal-updated">Updates to the app and website, newest first. See the <a href="https://github.com/alikatgh/quenderin/commits/main" rel="noopener">git history</a> for technical changes.</p>
 
+  <h2 id="2026-12-20-v0-6-6">20 December 2026 &middot; Quenderin 0.6.6: Muse Glimmer 1.5 (30B text + still-image vision) in source</h2>
+  <ul>
+    <li><strong>Muse Glimmer 1.5 (30B, Apache 2.0) text chat across Desktop, Apple, and Android.</strong> Pins <code>ggml-org/Muse-Glimmer-1.5-30B-GGUF</code> (<code>Muse-Glimmer-1.5-30B-Q4_K_M.gguf</code>, 19.25&nbsp;GB, 24&nbsp;GB RAM floor before overhead) at immutable revision <code>4d7120d7</code>, using <code>LLM_ARCH_MUSE_GLIMMER</code> already compiled in Prism <code>e8fd209c</code> plus Meta&rsquo;s official <code>chat_template.jinja</code> (<code>Reasoning strength: 8.</code>) and fail-closed recipient channel filtering across all three clients.</li>
+    <li><strong>Still-image vision (&ldquo;Ask about an image&rdquo;).</strong> Pairs the same <code>Q4_K_M</code> GGUF with <code>mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf</code> (2.06&nbsp;GB) behind a 32&nbsp;GiB memory floor, backporting <code>PROJECTOR_TYPE_MUSE_GLIMMER_1_5</code> from <code>llama.cpp #35153</code> into <code>scripts/patches/vision-prism-e8fd209.json</code> and adding <code>museglimmer15</code> prompt/channel handling to <code>native/vision</code>.</li>
+    <li><strong>Live <code>meta-models</code> discovery on <code>quenderin.org</code>.</strong> Adds <code>meta-models</code> to the Cloudflare Worker <code>/api/model-releases</code> author allowlist and brand marks.</li>
+    <li><strong>Source version bump to 0.6.6.</strong> Desktop <code>package.json</code> 0.6.6, Apple marketing version 0.6.6 (build floor 41), Android <code>versionName</code> 0.6.6 (<code>versionCode</code> 11).</li>
+  </ul>
+  <p>This is a source and website update, not a published store release. Full-weight Muse Glimmer 1.5 inference (<code>inferenceVerified: false</code>) and physical-device runs have not been executed. Public store availability remains separate until signed archives pass review and rollout. <a href="blog-muse-glimmer-1-5-december-2026">Read the 20 December engineering note</a>.</p>
+
   <h2 id="2026-12-05-v0-6-4">5 December 2026 &middot; Quenderin 0.6.4: desktop release</h2>
   <ul>
     <li><strong>Desktop 0.6.4 is published for Windows and Linux.</strong> <a href="https://github.com/alikatgh/quenderin/releases/tag/v0.6.4" rel="noopener">v0.6.4 on GitHub Releases</a> has the Windows Setup and Portable builds and the Linux <code>.deb</code> and AppImage, built by CI from <code>b77d4b5</code>. The Windows builds are unsigned.</li>

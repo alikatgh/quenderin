@@ -154,6 +154,11 @@ class ChatModel(
     var generationPhase: GenerationPhase = GenerationPhase.IDLE
         private set
 
+    /** True while reasoning tokens (`<think>` or Muse `to=self`) are streaming before the answer. */
+    @Volatile
+    var isThinking: Boolean = false
+        private set
+
     /**
      * True when the last settled reply stopped because it hit the engine's token cap mid-stream
      * (not Stop, not EOG). The UI surfaces a "Continue" affordance so the user can extend the
@@ -169,6 +174,7 @@ class ChatModel(
     /** UI dispatchers must validate the revision when consuming a queued event. */
     var onRevisionChange: ((Long, List<ChatMessage>) -> Unit)? = null
     var onRevisionPhaseChange: ((Long, GenerationPhase) -> Unit)? = null
+    var onRevisionThinkingChange: ((Long, Boolean) -> Unit)? = null
 
     private fun publish(revision: Long, snapshot: List<ChatMessage>) {
         if (!isRevisionCurrent(revision)) return
@@ -180,6 +186,13 @@ class ChatModel(
         if (!accepted) return
         onPhaseChange(phase)
         if (isRevisionCurrent(revision)) onRevisionPhaseChange?.invoke(revision, phase)
+    }
+    private fun publishThinking(revision: Long, thinking: Boolean) {
+        val changed = synchronized(lock) {
+            if (activeGeneration != revision || isThinking == thinking) false
+            else { isThinking = thinking; true }
+        }
+        if (changed && isRevisionCurrent(revision)) onRevisionThinkingChange?.invoke(revision, thinking)
     }
 
     /**
@@ -285,6 +298,7 @@ class ChatModel(
             myGen = ++activeGeneration
             admissionRevision++                  // consume the admission token: a re-used one is stale
             generationPhase = GenerationPhase.LOADING_PROMPT
+            isThinking = false
             lastHitTokenCap = false
             _messages += ChatMessage(Role.USER, trimmed, documents)
             afterUser = _messages.toList()
@@ -352,6 +366,7 @@ class ChatModel(
                 // A stale send may neither append to nor cancel a newer generation.
                 if (!ownsGeneration()) return@completeChatOwned
                 var beganWriting = false
+                var thinkingTransition: Boolean? = null
                 var cancelDegeneration = false
                 var cancelExternal = false
                 val toFlush = synchronized(lock) {
@@ -376,14 +391,21 @@ class ChatModel(
                     }
                     if (splitter != null) {
                         val delta = splitter.feed(piece)
-                        if (delta.thinking.isNotEmpty()) thinkingSb.append(delta.thinking)
-                        if (delta.answer.isNotEmpty()) sb.append(delta.answer)
+                        if (delta.thinking.isNotEmpty()) {
+                            thinkingSb.append(delta.thinking)
+                            if (sb.isEmpty() && !isThinking) thinkingTransition = true
+                        }
+                        if (delta.answer.isNotEmpty()) {
+                            sb.append(delta.answer)
+                            if (isThinking) thinkingTransition = false
+                        }
                     } else {
                         sb.append(piece)
                     }
                     if (flushGate.shouldFlush()) sb.toString() else null
                 }
                 if (beganWriting) publishPhase(myGen, GenerationPhase.WRITING)
+                thinkingTransition?.let { publishThinking(myGen, it) }
                 if (cancelDegeneration || cancelExternal) engine.requestCancel()
                 if (RoleSeat.checkerModelId == null) toFlush?.let { text ->
                     writeAssistant(myGen, placeholderIndex, OutputCheck.shape(text, OutputKind.REPLY).text)
@@ -502,7 +524,10 @@ class ChatModel(
                     true
                 } else false
             }
-            if (finished) publishPhase(myGen, GenerationPhase.IDLE)
+            if (finished) {
+                publishThinking(myGen, false)
+                publishPhase(myGen, GenerationPhase.IDLE)
+            }
         }
     }
 
@@ -621,6 +646,7 @@ class ChatModel(
             snapshot = if (index >= 0) _messages.toList() else null
         }
         if (cancel) engine.requestCancel()
+        publishThinking(revision, false)
         publishPhase(revision, GenerationPhase.IDLE)
         snapshot?.let { publish(revision, it) }
     }
@@ -632,6 +658,7 @@ class ChatModel(
         val cancel: Boolean
         synchronized(lock) { revision = ++activeGeneration; admissionRevision++; cancel = isGenerating; isGenerating = false; stopRequested = false; lastHitTokenCap = false; inFlightAssistantId = null; _messages.clear() }
         if (cancel) engine.requestCancel()
+        publishThinking(revision, false)
         publishPhase(revision, GenerationPhase.IDLE)
         publish(revision, emptyList())
     }
@@ -651,6 +678,7 @@ class ChatModel(
             _messages.addAll(saved)
         }
         if (cancel) engine.requestCancel()
+        publishThinking(revision, false)
         publishPhase(revision, GenerationPhase.IDLE)
         publish(revision, saved.toList())
     }

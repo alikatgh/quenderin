@@ -6,6 +6,7 @@ const MODEL_AUTHORS = new Set([
   'Qwen',
   'google',
   'meta-llama',
+  'meta-models',
   'microsoft',
   'mistralai',
   'deepseek-ai',

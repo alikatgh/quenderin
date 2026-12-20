@@ -10,7 +10,7 @@ import { nativeWorkloads } from './nativeWorkloads.js';
 
 export const GRANITE_SOURCE_REVISION = '0d1625d16df2d54cafb6bc5cb0650aec043f77d6';
 export const GRANITE_CONVERTER_PATCH_SHA256 =
-  '301fbf51eb833e8481b4f516b28a23cd374f25db88c3e6e8af8277ecad826248';
+  'a769d65e10e91a8d00c91a214da678f7f88c71790c8a1a5b20a9997a2f36887b';
 export const GRANITE_MIN_MEMORY_BYTES = 32 * 1024 ** 3;
 export function granitePrompt(messages: readonly Step5Message[]): string {
   const escape = (text: string) => text.replaceAll('<|', '< |');

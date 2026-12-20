@@ -18,6 +18,7 @@ public struct ChatView: View {
     @State private var agentSuggestion: String?
     @State private var showAttachPicker = false
     @State private var showThisChat = false
+    @State private var showModelPicker = false
     /// Streaming auto-follows ONLY while true. Bool + hysteresis only — never continuous
     /// CGFloat scroll metrics (those force a full body rebuild every wheel tick).
     @State private var nearBottom = true
@@ -277,6 +278,29 @@ public struct ChatView: View {
         AgentHandoff.shared.send(goal)
     }
 
+    private func regenerate(from prompt: String, documents: [AttachedDocument]) {
+        guard !model.isGenerating, !visionBusy else { return }
+        agentSuggestion = nil
+        Task {
+            await model.send(
+                prompt,
+                documents: documents,
+                model: activeModel,
+                thinkingMode: settings.thinkingMode,
+                replyAsJSON: settings.replyAsJSON
+            )
+        }
+    }
+
+    /// Short display name for compact Grok-style pills ("Muse Glimmer 1.5 30B (Experimental…)" → "Muse Glimmer 1.5 30B").
+    private var compactModelName: String {
+        guard let label = activeModel?.label else { return "Quenderin" }
+        if let open = label.range(of: " ("), label.hasSuffix(")") {
+            return String(label[..<open.lowerBound])
+        }
+        return label
+    }
+
     public var body: some View {
         let p = QuenderinPalette.of(scheme)
         VStack(spacing: 0) {
@@ -287,12 +311,6 @@ public struct ChatView: View {
                 Text(model.automaticSelectionStatus ?? "Automatic · selects installed, verified models before a new chat's first reply; estimated until observed locally")
                     .font(.caption2).foregroundStyle(.secondary).padding(6)
             }
-            if !model.messages.isEmpty, activeModel != nil {
-                Button(OnDeviceCopy.title) { showThisChat = true }
-                    .font(.caption.weight(.semibold))
-                    .padding(.top, 4)
-                    .accessibilityHint("Choose the chat, checker, and photo models, or run a checkup")
-            }
             // NO GeometryReader around ScrollView — that fights content size and makes wheel
             // scroll rubber-band, jump, and lag. nearBottom comes from AppKit (macOS) or a
             // cheap bottom sentinel (iOS) with hysteresis only.
@@ -302,10 +320,8 @@ public struct ChatView: View {
                         EmptyChatState(
                             palette: p,
                             activeModel: activeModel,
-                            conversationID: conversationID ?? "new",
-                            guidanceNotes: model.guidance.noteCount(),
-                            skillCount: SkillMemoryStore.shared.count(),
-                            onSelectChat: onSwitchModel,
+                            onThisChat: activeModel != nil ? { showThisChat = true } : nil,
+                            onChooseModel: onSwitchModel != nil ? { showModelPicker = true } : nil,
                             onStarter: { starter in
                                 // Prompts that end with ":\n\n" want the user to paste — fill draft.
                                 // Complete prompts send immediately so first-run is one tap.
@@ -322,21 +338,30 @@ public struct ChatView: View {
                         .frame(maxWidth: .infinity, minHeight: 360)
                     } else {
                         // macOS: plain VStack (LazyVStack remeasure jank). iOS: lazy for memory.
-                        transcriptStack(spacing: settings.messageDensity.spacing) {
+                        transcriptStack(spacing: max(18, settings.messageDensity.spacing + 8)) {
                             DayDivider(text: String(localized: "Today"), palette: p)
-                            ForEach(model.messages) { message in
+                            ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
                                 // The just-appended assistant message is EMPTY until the first
-                                // token lands; rendering it would stack an "…" bubble on top of
-                                // the typing indicator below — two thinking bubbles at once
-                                // (user report, 0.2.0(6)). Exactly one owns each moment: the
-                                // TypingBubble before the first token, this bubble from then on.
+                                // token lands; rendering it would stack an "…" row on top of
+                                // the typing/thinking indicator below.
+                                let isStreamingThisMessage = model.isGenerating && index == model.messages.count - 1 && message.role == .assistant
                                 if !(message.role == .assistant && message.text.isEmpty && (message.thinking?.isEmpty ?? true) && model.isGenerating) {
-                                ChatBubble(message: message, palette: p,
-                                           accent: settings.bubbleAccent.colors(dark: scheme == .dark))
+                                    let prevUser = index > 0 && model.messages[index - 1].role == .user
+                                        ? model.messages[index - 1]
+                                        : nil
+                                    ChatBubble(
+                                        message: message,
+                                        palette: p,
+                                        activeModel: activeModel,
+                                        accent: settings.bubbleAccent.colors(dark: scheme == .dark),
+                                        isStreaming: isStreamingThisMessage,
+                                        canRegenerate: !model.isGenerating && !visionBusy && prevUser != nil,
+                                        onRegenerate: prevUser.map { userMsg in
+                                            { regenerate(from: userMsg.text, documents: userMsg.documents) }
+                                        }
+                                    )
                                     .id(message.id)
-                                    // New bubbles spring up from the composer edge; streaming
-                                    // (which mutates the last message's text, not the count) never
-                                    // re-triggers this. Honors Reduce Motion.
+                                    // New turns spring in; streaming (text mutation) never re-triggers.
                                     .transition(.asymmetric(
                                         insertion: .move(edge: .bottom).combined(with: .opacity),
                                         removal: .opacity))
@@ -348,21 +373,26 @@ public struct ChatView: View {
                                     .id("handoff-\(message.id)")
                                 }
                             }
-                            // Only while NOTHING has streamed yet — once the reply bubble has
-                            // text, it is its own progress signal and the dots would just
-                            // double it below.
+                            // Only while NOTHING visible has streamed yet — shows live "Thinking · Ns"
+                            // during Muse `to=self` or `<think>` reasoning, "Loading prompt" during
+                            // prefill, and "Writing" once tokens start.
                             if model.isGenerating, model.messages.last?.text.isEmpty != false, model.messages.last?.thinking?.isEmpty != false {
-                                TypingBubble(palette: p, phase: model.generationPhase)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .id("typing")
+                                TypingBubble(
+                                    palette: p,
+                                    phase: model.generationPhase,
+                                    isThinking: model.isThinking,
+                                    activeModelID: activeModel?.id
+                                )
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .id("typing")
                             }
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 16)
                         .environment(\.font, effectiveChatFont)
                         .frame(maxWidth: 760)
                         .frame(maxWidth: .infinity)
-                        // Drives the bubble insertion transition; keyed on count so token
+                        // Drives the message insertion transition; keyed on count so token
                         // streaming (text mutation) doesn't animate. Nil under Reduce Motion.
                         .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82),
                                    value: model.messages.count)
@@ -482,14 +512,6 @@ public struct ChatView: View {
                     .accessibilityLabel(String(localized: "Demo mode. Replies are canned until a real on-device engine is linked."))
             }
 
-            Divider()
-            Text(SupportContact.aiDisclaimer)
-                .font(.caption2)
-                .foregroundStyle(p.onSurfaceVariant)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal)
-
             // Sticky handoff above the composer (mirrors the in-transcript card) so the CTA
             // stays visible while scrolling history.
             if let suggestion = agentSuggestion {
@@ -504,9 +526,35 @@ public struct ChatView: View {
             composer(palette: p)
                 .frame(maxWidth: 760)     // same centered column as the transcript on wide panes
                 .frame(maxWidth: .infinity)
+
+            Text(SupportContact.aiDisclaimer)
+                .font(.caption2)
+                .foregroundStyle(p.onSurfaceVariant.opacity(0.75))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 6)
         }
         .background(p.background)
         .quenderinDarkCanvas()
+        .sheet(isPresented: $showModelPicker) {
+            NavigationStack {
+                ModelPickerView.forThisDevice(currentModelID: activeModel?.id) { picked in
+                    showModelPicker = false
+                    onSwitchModel?(picked)
+                }
+                .navigationTitle(String(localized: "Choose a model"))
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(String(localized: "Done")) { showModelPicker = false }
+                    }
+                }
+            }
+            #if os(macOS)
+            .frame(minWidth: 520, minHeight: 600)
+            #endif
+            .quenderinSheetWindowCanvas()
+        }
         .sheet(isPresented: $showThisChat) {
             if let activeModel {
                 NavigationStack {
@@ -567,6 +615,15 @@ public struct ChatView: View {
                     .accessibilityIdentifier("chat-dismiss-keyboard")
             }
             #endif
+            if activeModel != nil, !model.messages.isEmpty {
+                ToolbarItem(placement: .automatic) {
+                    Button { showThisChat = true } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .accessibilityLabel(OnDeviceCopy.title)
+                    }
+                    .help(OnDeviceCopy.title)
+                }
+            }
             if !model.messages.isEmpty {
                 ToolbarItem(placement: .primaryAction) {
                     ShareLink(item: ConversationExporter.markdown(model.messages),
@@ -709,70 +766,134 @@ public struct ChatView: View {
     private func composerRow(palette p: QuenderinPalette) -> some View {
         let isBusy = model.isGenerating || visionBusy
         let voiceConversationKey = model.conversationKey
-        HStack(spacing: 8) {
-            Button {
-                showAttachPicker = true
-            } label: {
-                Image(systemName: "paperclip")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(p.onSurfaceVariant)
-                    .frame(width: 34, height: 34)
-                    .glassChrome(in: Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(isBusy)
-            .help(visionInChatEnabled
-                  ? String(localized: "Attach a text, PDF, or still image")
-                  : String(localized: "Attach a text, PDF, or image (images: vision not available yet)"))
-            .accessibilityLabel(String(localized: "Attach a file"))
+        let thinkingOn = settings.thinkingMode == .show && !settings.replyAsJSON
+        let canSend = (!composer.draft.trimmingCharacters(in: .whitespaces).isEmpty
+                       || !composer.pendingDocuments.isEmpty
+                       || (visionInChatEnabled && pendingImageURL != nil)) && !isBusy
 
-            VoiceComposerMic(
-                voice: voice,
-                palette: p,
-                disabled: isBusy,
-                onTranscript: { text in
-                    guard model.conversationKey == voiceConversationKey, !model.isGenerating, !visionBusy else { return }
-                    composer.draft = VoiceDraft.append(composer.draft, text)
-                    TranscriptHistoryStore.shared.record(text)
-                    composerFocused = true
-                },
-                onSetup: { showVoiceSetup = true }
-            )
-
-            TextField(String(localized: "Message"), text: $composer.draft)   // the empty state already says "Try one" — a long hint truncated here on every iPhone width
+        // Grok-style unified floating pill composer: full-width input above an integrated
+        // control bar (Attach · Think toggle · Model pill · Voice · circular Send/Stop).
+        VStack(alignment: .leading, spacing: 6) {
+            TextField(String(localized: "Message"), text: $composer.draft)
                 .textFieldStyle(.plain)
                 .foregroundStyle(p.onSurface)
                 .submitLabel(.send)
                 .onSubmit { send() }
                 .focused($composerFocused)
-                // A chat you just opened (or created with ⌘N) is for TYPING — put the caret there,
-                // WhatsApp-style, instead of making the user click the field first.
+                // A chat you just opened (or created with ⌘N) is for TYPING — put the caret there
+                // instead of making the user click the field first.
                 .onAppear { composerFocused = true }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 11)
-                // Liquid Glass on OS 26 (material below): the composer is chrome floating
-                // over the transcript, not part of the content.
-                .glassChrome(in: Capsule())
+                .padding(.top, 12)
+                .padding(.bottom, 4)
 
-            let canSend = (!composer.draft.trimmingCharacters(in: .whitespaces).isEmpty
-                           || !composer.pendingDocuments.isEmpty
-                           || (visionInChatEnabled && pendingImageURL != nil)) && !isBusy
-            Button {
-                if visionBusy { cancelVision() } else if model.isGenerating { model.stopGenerating() } else { send() }
-            } label: {
-                Image(systemName: isBusy ? "stop.fill" : "arrow.up")
-                    .font(.system(size: isBusy ? 15 : 18, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(p.primary.opacity(canSend || isBusy ? 1 : 0.4), in: Circle())
+            HStack(spacing: 6) {
+                Button {
+                    showAttachPicker = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(p.onSurfaceVariant)
+                        .frame(width: 34, height: 34)
+                        .background(p.onSurfaceVariant.opacity(0.08), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isBusy)
+                .help(visionInChatEnabled
+                      ? String(localized: "Attach a text, PDF, or still image")
+                      : String(localized: "Attach a text, PDF, or image (images: vision not available yet)"))
+                .accessibilityLabel(String(localized: "Attach a file"))
+
+                // Grok-style Think toggle: toggles step-by-step reasoning (including Muse Glimmer 1.5
+                // `to=self` thought process) directly from the composer.
+                Button {
+                    settings.thinkingMode = thinkingOn ? .off : .show
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text(String(localized: "Think"))
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(thinkingOn ? p.primary : p.onSurfaceVariant)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(thinkingOn ? p.primary.opacity(0.15) : p.onSurfaceVariant.opacity(0.08))
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(thinkingOn ? p.primary.opacity(0.55) : .clear, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isBusy || settings.replyAsJSON)
+                .help(thinkingOn
+                      ? String(localized: "Thinking is on — tap to switch to fast replies")
+                      : String(localized: "Show step-by-step reasoning before answering"))
+                .accessibilityLabel(thinkingOn ? String(localized: "Think mode on") : String(localized: "Think mode off"))
+
+                if activeModel != nil, onSwitchModel != nil {
+                    Button {
+                        showModelPicker = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(compactModelName)
+                                .font(.caption.weight(.medium))
+                                .lineLimit(1)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9, weight: .semibold))
+                        }
+                        .foregroundStyle(p.onSurfaceVariant)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(p.onSurfaceVariant.opacity(0.08), in: Capsule(style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isBusy)
+                    .help(String(localized: "Switch local model"))
+                    .accessibilityLabel(String(localized: "Switch model: \(compactModelName)"))
+                }
+
+                Spacer(minLength: 4)
+
+                VoiceComposerMic(
+                    voice: voice,
+                    palette: p,
+                    disabled: isBusy,
+                    onTranscript: { text in
+                        guard model.conversationKey == voiceConversationKey, !model.isGenerating, !visionBusy else { return }
+                        composer.draft = VoiceDraft.append(composer.draft, text)
+                        TranscriptHistoryStore.shared.record(text)
+                        composerFocused = true
+                    },
+                    onSetup: { showVoiceSetup = true }
+                )
+
+                Button {
+                    if visionBusy { cancelVision() } else if model.isGenerating { model.stopGenerating() } else { send() }
+                } label: {
+                    Image(systemName: isBusy ? "stop.fill" : "arrow.up")
+                        .font(.system(size: isBusy ? 14 : 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(p.primary.opacity(canSend || isBusy ? 1 : 0.35), in: Circle())
+                }
+                .buttonStyle(.plain)
+                // Sendable state is signalled by COLOUR only (primary → 35% opacity) — never geometry.
+                .disabled(!canSend && !isBusy)
+                .help(isBusy ? String(localized: "Stop generating") : String(localized: "Send message"))
+                .accessibilityLabel(isBusy ? String(localized: "Stop generating") : String(localized: "Send message"))
             }
-            .buttonStyle(.plain)
-            // Sendable state is signalled by COLOUR only (primary → 40% opacity, above) — never
-            // geometry. UI_DESIGN_RULES §1: state must not drive transform/scale.
-            .disabled(!canSend && !isBusy)
-            .help(isBusy ? String(localized: "Stop generating") : String(localized: "Send message"))
-            .accessibilityLabel(isBusy ? String(localized: "Stop generating") : String(localized: "Send message"))
+            .padding(.horizontal, 10)
+            .padding(.bottom, 8)
         }
+        .background(p.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(p.onSurfaceVariant.opacity(0.18), lineWidth: 1)
+        )
     }
 
     /// The checker and photo seats follow this conversation even after the card leaves the screen.
@@ -789,12 +910,18 @@ public struct ChatView: View {
 private struct ChatBubble: View {
     let message: ChatMessage
     let palette: QuenderinPalette
+    var activeModel: ModelEntry? = nil
     /// The user-bubble color preset (Appearance → Message bubbles).
     var accent: (bubble: Color, text: Color, timestamp: Color)? = nil
+    var isStreaming: Bool = false
+    var canRegenerate: Bool = false
+    var onRegenerate: (() -> Void)? = nil
+    @State private var thinkingExpanded = false
+    @State private var copied = false
     @Environment(\.openURL) private var openURL
 
-    /// Phone-width bubbles look like ribbons in the Mac's wide detail pane.
-    static var bubbleMaxWidth: CGFloat {
+    /// User prompt pill max width (assistant replies span the full editorial column).
+    static var userPillMaxWidth: CGFloat {
         #if os(macOS)
         return 460
         #else
@@ -808,84 +935,181 @@ private struct ChatBubble: View {
         let accessibleBody = shown.isEmpty
             ? (mine && !message.documents.isEmpty ? "" : "…")
             : (mine ? shown : markdownPresentedText(shown))
-        // Match the visible bubble: attachment names only, presented body, and its warning.
         let accessibleText = (message.documents.map(\.name) + [accessibleBody])
             .filter { !$0.isEmpty }.joined(separator: "\n\n")
-        let bubble = VStack(alignment: .leading, spacing: 2) {
-            // Attached-document chips — the transcript shows WHAT was attached, not the extracted
-            // text (that lives in engineText for the model).
-            if !message.documents.isEmpty {
-                HStack(spacing: 5) {
-                    ForEach(message.documents, id: \.name) { doc in
-                        Label(doc.name, systemImage: "doc.text")
-                            .font(.caption2)
-                            .foregroundStyle((accent?.timestamp ?? palette.userTimestamp))
-                            .lineLimit(1)
+
+        if mine {
+            // Grok-style right-aligned rounded pill for the user's message.
+            VStack(alignment: .leading, spacing: 4) {
+                if !message.documents.isEmpty {
+                    HStack(spacing: 5) {
+                        ForEach(message.documents, id: \.name) { doc in
+                            Label(doc.name, systemImage: "doc.text")
+                                .font(.caption2)
+                                .foregroundStyle(accent?.timestamp ?? palette.userTimestamp)
+                                .lineLimit(1)
+                        }
                     }
                 }
-                .padding(.bottom, 2)
-            }
-            if mine {
-                // The user's own message is shown literally (what they typed), not re-interpreted.
-                // A documents-only send has no typed text — the chips ARE the message.
                 if !message.text.isEmpty || message.documents.isEmpty {
                     Text(message.text.isEmpty ? "…" : message.text)
                         .foregroundStyle(accent?.text ?? palette.onUserBubble)
                         .textSelection(.enabled)
                 }
-            } else if message.text.isEmpty && (message.thinking?.isEmpty ?? true) {
-                Text("…").foregroundStyle(palette.onAssistantBubble)
-            } else {
-                if !message.isFlagged, let thinking = message.thinking, !thinking.isEmpty {
-                    DisclosureGroup("Thinking") {
-                        Text(thinking)
-                            .font(.callout)
-                            .foregroundStyle(palette.onAssistantBubble.opacity(0.85))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(
+                accent?.bubble ?? palette.userBubble,
+                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+            )
+            .frame(maxWidth: Self.userPillMaxWidth, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(verbatim: accessibleText))
+            .accessibilityIdentifier("chat-message-\(message.role.rawValue)-\(message.id.uuidString)")
+            .contextMenu {
+                if !message.text.isEmpty {
+                    Button { copyToPasteboard(message.text) } label: {
+                        Label(String(localized: "Copy"), systemImage: "doc.on.doc")
                     }
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(palette.onAssistantBubble.opacity(0.85))
-                    .padding(.bottom, message.text.isEmpty ? 0 : 4)
-                }
-                if !message.text.isEmpty || message.isFlagged {
-                    // A held reply shows the on-device notice, not the text. Other replies
-                    // rewrite old "I cannot fulfill…" walls to the guided handoff.
-                    MarkdownText(text: shown, color: palette.onAssistantBubble)
-                        .textSelection(.enabled)
                 }
             }
-        }
-        .padding(.horizontal, 13)
-        .padding(.vertical, 9)
-        .background(mine ? (accent?.bubble ?? palette.userBubble) : palette.assistantBubble, in: BubbleShape(mine: mine))
-        // BOTH frames must align to the speaker's side: the inner cap-width frame still expands
-        // to bubbleMaxWidth when the pane is wider, so a short user bubble pinned .leading inside
-        // it would float mid-pane instead of hugging the right edge.
-        .frame(maxWidth: Self.bubbleMaxWidth, alignment: mine ? .trailing : .leading)
-        .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-        .accessibilityElement(children: .combine)
-        // Selectable Markdown can otherwise leave the combined Mac element unnamed.
-        .accessibilityLabel(Text(verbatim: accessibleText))
-        .accessibilityIdentifier("chat-message-\(message.role.rawValue)-\(message.id.uuidString)")
+        } else {
+            // Grok-style full-width editorial assistant response directly on the canvas.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 7) {
+                    ModelAvatar(size: 22, modelID: activeModel?.id)
+                    Text(activeModel?.label ?? "Quenderin")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.onSurfaceVariant)
+                        .lineLimit(1)
+                }
 
-        // Every bubble answers a right-click: Copy always; Report on AI responses only
-        // (Generative-AI content policy).
-        bubble.contextMenu {
-            if !message.text.isEmpty {
-                Button {
-                    copyToPasteboard(message.text)
-                } label: {
-                    Label(String(localized: "Copy"), systemImage: "doc.on.doc")
+                if !message.isFlagged, let thinking = message.thinking, !thinking.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                thinkingExpanded.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "sparkles")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(palette.primary)
+                                Text(thinkingExpanded ? String(localized: "Hide thought process") : String(localized: "Thought process"))
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(palette.onSurfaceVariant)
+                                Image(systemName: thinkingExpanded ? "chevron.up" : "chevron.down")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(palette.onSurfaceVariant)
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(palette.surfaceVariant.opacity(0.65), in: Capsule(style: .continuous))
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(palette.onSurfaceVariant.opacity(0.14), lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        if thinkingExpanded {
+                            Text(thinking)
+                                .font(.callout)
+                                .foregroundStyle(palette.onSurfaceVariant)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                                .background(palette.surfaceVariant.opacity(0.45), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(palette.onSurfaceVariant.opacity(0.12), lineWidth: 1)
+                                )
+                        }
+                    }
+                }
+
+                Group {
+                    if message.text.isEmpty && (message.thinking?.isEmpty ?? true) {
+                        Text("…").foregroundStyle(palette.onSurfaceVariant)
+                    } else if !message.text.isEmpty || message.isFlagged {
+                        MarkdownText(text: shown, color: palette.onSurface, showsCodeCopyButton: true)
+                            .lineSpacing(3)
+                            .textSelection(.enabled)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text(verbatim: accessibleText))
+                .accessibilityIdentifier("chat-message-\(message.role.rawValue)-\(message.id.uuidString)")
+
+                if !isStreaming, !message.text.isEmpty, !message.isFlagged {
+                    HStack(spacing: 14) {
+                        Button {
+                            copyToPasteboard(shown)
+                            copied = true
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .seconds(1.5))
+                                copied = false
+                            }
+                        } label: {
+                            Label(copied ? String(localized: "Copied") : String(localized: "Copy"),
+                                  systemImage: copied ? "checkmark" : "doc.on.doc")
+                                .font(.caption)
+                                .foregroundStyle(copied ? palette.primary : palette.onSurfaceVariant)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(localized: "Copy"))
+
+                        if canRegenerate, let onRegenerate {
+                            Button(action: onRegenerate) {
+                                Label(String(localized: "Regenerate"), systemImage: "arrow.clockwise")
+                                    .font(.caption)
+                                    .foregroundStyle(palette.onSurfaceVariant)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(String(localized: "Regenerate reply"))
+                        }
+
+                        ShareLink(item: shown) {
+                            Label(String(localized: "Share"), systemImage: "square.and.arrow.up")
+                                .font(.caption)
+                                .foregroundStyle(palette.onSurfaceVariant)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(localized: "Share reply"))
+
+                        Button {
+                            if let url = SupportContact.reportMailto(reportedText: message.text, context: "chat") {
+                                openURL(url)
+                            }
+                        } label: {
+                            Label(String(localized: "Report"), systemImage: "flag")
+                                .font(.caption)
+                                .foregroundStyle(palette.onSurfaceVariant)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(localized: "Report response"))
+                    }
+                    .padding(.top, 2)
                 }
             }
-            if message.role == .assistant, !message.text.isEmpty {
-                Button {
-                    if let url = SupportContact.reportMailto(reportedText: message.text, context: "chat") {
-                        openURL(url)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contextMenu {
+                if !message.text.isEmpty {
+                    Button { copyToPasteboard(message.text) } label: {
+                        Label(String(localized: "Copy"), systemImage: "doc.on.doc")
                     }
-                } label: {
-                    Label(String(localized: "Report response"), systemImage: "flag")
+                }
+                if !message.text.isEmpty {
+                    Button {
+                        if let url = SupportContact.reportMailto(reportedText: message.text, context: "chat") {
+                            openURL(url)
+                        }
+                    } label: {
+                        Label(String(localized: "Report response"), systemImage: "flag")
+                    }
                 }
             }
         }
@@ -1066,57 +1290,52 @@ private struct ViewportBottomKey: PreferenceKey {
 }
 #endif
 
-/// Assistant-side thinking indicator — phase label (loading prompt vs writing) + elapsed
-/// seconds so long prefill doesn't look frozen.
+/// Borderless Grok-style live status indicator directly on the canvas — shows "Thinking · Ns"
+/// during Muse `to=self` or `<think>` reasoning, "Loading prompt · Ns" during prefill, and
+/// "Writing · Ns" once answer tokens start.
 private struct TypingBubble: View {
     let palette: QuenderinPalette
     var phase: GenerationPhase = .loadingPrompt
+    var isThinking: Bool = false
+    var activeModelID: String? = nil
     @State private var pulsePhase = 0.0
     @State private var startedAt = Date()
 
     var body: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 5) {
-                ForEach(0..<3, id: \.self) { i in
-                    Circle()
-                        .fill(palette.assistantTimestamp)
-                        .frame(width: 7, height: 7)
-                        .opacity(0.3 + 0.7 * pulse(i))
-                }
-            }
+            ModelAvatar(size: 22, modelID: activeModelID)
+            Circle()
+                .fill(palette.primary)
+                .frame(width: 8, height: 8)
+                .opacity(0.35 + 0.65 * pulsePhase)
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let secs = max(0, Int(context.date.timeIntervalSince(startedAt)))
-                // String(localized:) so phase labels hit the catalog (raw "Writing" stayed EN in RU UI).
                 let base: String = {
+                    if isThinking { return String(localized: "Thinking") }
                     switch phase {
                     case .writing: return String(localized: "Writing")
                     case .loadingPrompt, .idle: return String(localized: "Loading prompt")
                     }
                 }()
                 Text(secs < 1 ? "\(base)…" : "\(base) · \(secs)s")
-                    .font(.caption)
-                    .foregroundStyle(palette.assistantTimestamp)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(palette.onSurfaceVariant)
                     .monospacedDigit()
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(palette.assistantBubble, in: BubbleShape(mine: false))
+        .padding(.vertical, 6)
         .onAppear {
             startedAt = Date()
-            withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { pulsePhase = 1 }
+            withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { pulsePhase = 1 }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            phase == .writing
-                ? String(localized: "Writing a reply")
-                : String(localized: "Loading prompt, generating a reply")
+            isThinking
+                ? String(localized: "Thinking through the reply")
+                : (phase == .writing
+                    ? String(localized: "Writing a reply")
+                    : String(localized: "Loading prompt, generating a reply"))
         )
-    }
-
-    private func pulse(_ i: Int) -> Double {
-        let shifted = (pulsePhase + Double(i) * 0.22).truncatingRemainder(dividingBy: 1)
-        return shifted
     }
 }
 
@@ -1137,10 +1356,8 @@ private struct DayDivider: View {
 private struct EmptyChatState: View {
     let palette: QuenderinPalette
     var activeModel: ModelEntry? = nil
-    var conversationID: String = "new"
-    var guidanceNotes: Int = 0
-    var skillCount: Int = 0
-    var onSelectChat: ((ModelEntry) -> Void)? = nil
+    var onThisChat: (() -> Void)? = nil
+    var onChooseModel: (() -> Void)? = nil
     var onStarter: ((ChatStarter) -> Void)? = nil
 
     /// True when the loaded model's quantization is graded "Low" — the honest heads-up
@@ -1151,54 +1368,47 @@ private struct EmptyChatState: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
-            ModelAvatar(size: 72, modelID: activeModel?.id)
-            if let label = activeModel?.label {
-                // Format key "Ask %@" lives in the string catalog.
-                Text("Ask \(label)")
-                    .font(.title3.weight(.medium))
-                    .foregroundStyle(palette.onSurface)
-            } else {
-                Text("Ask Quenderin anything")
-                    .font(.title3.weight(.medium))
-                    .foregroundStyle(palette.onSurface)
+        VStack(spacing: 16) {
+            ModelAvatar(size: 58, modelID: activeModel?.id)
+            VStack(spacing: 6) {
+                if let label = activeModel?.label {
+                    Text("Ask \(label)")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(palette.onSurface)
+                        .multilineTextAlignment(.center)
+                } else {
+                    Text("Ask Quenderin anything")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(palette.onSurface)
+                        .multilineTextAlignment(.center)
+                }
+                Text("This chat runs on your \(deviceNoun). Its messages are processed locally.")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.onSurfaceVariant)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 320)
             }
-            Text("This chat runs on your \(deviceNoun). Its messages are processed locally.")
-                .font(.subheadline)
-                .foregroundStyle(palette.onSurfaceVariant)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 280)
             if isLowQualityModel {
                 Text("You're on the lightest model — quick, but it simplifies and sometimes rambles. For anything that matters, pick a bigger one in the Model library.")
                     .font(.footnote)
                     .foregroundStyle(palette.onSurfaceVariant)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 300)
-                    .padding(.top, 2)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(palette.surfaceVariant.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .frame(maxWidth: 360)
             }
-            if let activeModel {
-                OnDeviceJobCard(
-                    conversationID: conversationID,
-                    chatModel: activeModel,
-                    guidanceNotes: guidanceNotes,
-                    skillCount: skillCount,
-                    onSelectChat: { onSelectChat?($0) }
-                )
-                .frame(maxWidth: 420)
-                .padding(.top, 8)
-            }
-            // Starters turn a blank chat into a one-tap first success with small models.
+            // Starters turn a blank chat into a one-tap first success.
             if let onStarter {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     Text("Try one")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.onSurfaceVariant)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    // FlowLayout isn't available on older OS — simple wrapping via adaptive grid.
                     LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 140), spacing: 8)],
+                        columns: [GridItem(.adaptive(minimum: 155), spacing: 10)],
                         alignment: .leading,
-                        spacing: 8
+                        spacing: 10
                     ) {
                         ForEach(ChatStarters.offlineChat()) { starter in
                             Button {
@@ -1207,12 +1417,12 @@ private struct EmptyChatState: View {
                                 Text(starter.title)
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(palette.onSurface)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 10)
-                                    .background(palette.surfaceVariant, in: RoundedRectangle(cornerRadius: 10))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 12)
+                                    .background(palette.surfaceVariant.opacity(0.65), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 10)
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
                                             .strokeBorder(palette.onSurfaceVariant.opacity(0.14), lineWidth: 1)
                                     )
                             }
@@ -1222,11 +1432,50 @@ private struct EmptyChatState: View {
                         }
                     }
                 }
-                .frame(maxWidth: 340)
-                .padding(.top, 10)
+                .frame(maxWidth: 440)
+                .padding(.top, 4)
             }
+            HStack(spacing: 8) {
+                if let onThisChat {
+                    Button(action: onThisChat) {
+                        Text(OnDeviceCopy.title)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(palette.onSurfaceVariant)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(palette.surfaceVariant.opacity(0.55), in: Capsule(style: .continuous))
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(palette.onSurfaceVariant.opacity(0.14), lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Choose the chat, checker, and photo models, or run a checkup")
+                }
+                if let onChooseModel {
+                    Button(action: onChooseModel) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles")
+                                .font(.caption2)
+                            Text(String(localized: "Models & Muse"))
+                                .font(.caption.weight(.medium))
+                        }
+                        .foregroundStyle(palette.primary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(palette.primary.opacity(0.10), in: Capsule(style: .continuous))
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(palette.primary.opacity(0.25), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.top, 4)
         }
-        .padding(32)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 32)
     }
 }
 #endif

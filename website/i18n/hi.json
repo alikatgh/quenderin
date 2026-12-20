@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>प्रति-क्रिया कोई बिल नहीं, कोई दर सीमा या आउटेज नहीं।</strong> हज़ार बार चलाएँ या एक बार, लागत शून्य रहती है।",
   "wla.s4.h2": "ईमानदार चेतावनी",
   "wla.s4.p": "छोटा लोकल मॉडल कभी-कभी गलत कदम चुन सकता है। अंतर सुरक्षा घेरे का है: Quenderin में सबसे खराब स्थिति आपके लॉग में एक <em>अस्वीकृत</em> क्रिया है, डिस्क पर कोई अनचाहा बदलाव नहीं। हम <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">हर ज्ञात विफलता मोड</a> प्रकाशित करते हैं।",
-  "simple.update.latest.title": "Quenderin 0.6.4: डेस्कटॉप रिलीज़, कम्पोज़र में डिक्टेशन",
+  "simple.update.latest.title": "Quenderin में Muse Glimmer 1.5 (30B): टेक्स्ट चैट और स्टिल-इमेज विज़न",
   "catalog.filter.search": "नाम, कार्य या क्वांटाइज़ेशन से मॉडल खोजें…",
   "catalog.filter.clear": "खोज साफ़ करें",
   "catalog.filter.all": "सभी (28)",

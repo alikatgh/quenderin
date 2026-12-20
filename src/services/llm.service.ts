@@ -94,6 +94,7 @@ import { readGgufModelIdentity } from './ggufModelIdentity.js';
 import { nativeWorkloads } from './nativeWorkloads.js';
 import {
   getModelRuntimeCompatibility,
+  isMuseGlimmerIdentity,
   isPrismRuntime,
   modelRuntimeError,
   requiresPrismRuntime,
@@ -496,7 +497,11 @@ export class LlmService extends EventEmitter implements ILlmProvider {
     // reuse) and frees it via releaseActionCache/unloadModel instead.
     if (this.isPublisherSelected())
       return new PublisherChatSession(
-        isBeamIdentity(this.activeModelEntry ?? {}) ? 'beam' : 'muse',
+        isBeamIdentity(this.activeModelEntry ?? {})
+          ? 'beam'
+          : isMuseGlimmerIdentity(this.activeModelEntry ?? {})
+            ? 'muse-glimmer'
+            : 'muse',
         opts.contextSequence,
         opts.systemPrompt ?? '',
         _llamaBindings.weeklyWrappers
@@ -513,7 +518,9 @@ export class LlmService extends EventEmitter implements ILlmProvider {
   private isPublisherSelected(): boolean {
     return (
       !!this.activeModelEntry &&
-      (isBeamIdentity(this.activeModelEntry) || isMuseIdentity(this.activeModelEntry))
+      (isBeamIdentity(this.activeModelEntry) ||
+        isMuseIdentity(this.activeModelEntry) ||
+        isMuseGlimmerIdentity(this.activeModelEntry))
     );
   }
 

@@ -136,6 +136,7 @@ struct LlamaHandle {
     // Set true by the last generate() when it stopped at maxTokens (not EOG/cancel). Chat "Continue".
     bool hitTokenCap = false;
     bool muse = false;
+    bool muse_glimmer = false;
     bool beam = false;
     std::unique_ptr<SpecialistControl> specialist;
 };
@@ -235,7 +236,7 @@ std::string generate(LlamaHandle* h, const std::string& prompt, int max_tokens,
     h->hitTokenCap = false;
 
     // The Muse adapter already writes its explicit begin_of_text token.
-    std::vector<llama_token> newTokens = tokenize(vocab, prompt, !h->muse && !h->beam && !h->specialist);
+    std::vector<llama_token> newTokens = tokenize(vocab, prompt, !h->muse && !h->muse_glimmer && !h->beam && !h->specialist);
     LOGI("generate: prompt_bytes=%zu tokens=%zu max_tokens=%d cached=%zu", prompt.size(), newTokens.size(), max_tokens, h->cached.size());
     if (newTokens.empty()) return std::string();
     if (h->specialist && (max_tokens != 512 || newTokens.size() + 512 > llama_n_ctx(h->ctx))) { failed = true; return {}; }
@@ -437,6 +438,11 @@ std::string buildChatPrompt(llama_model* model, const std::string& payload, bool
         return quenderin::museChatPrompt(msgs);
     }
 
+    if (std::strcmp(architecture, "muse-glimmer") == 0) {
+        templated = true;
+        return quenderin::museGlimmerChatPrompt(msgs);
+    }
+
     if (std::strcmp(architecture, "beam") == 0) {
         templated = true;
         return quenderin::beamChatPrompt(msgs);
@@ -603,6 +609,9 @@ Java_ai_quenderin_core_LlamaEngine_nativeLoadWithF16Retry(JNIEnv* env, jobject t
     const bool is_muse = architecture_key >= 0
         && gguf_get_kv_type(metadata, architecture_key) == GGUF_TYPE_STRING
         && std::strcmp(gguf_get_val_str(metadata, architecture_key), "muse-spark") == 0;
+    const bool is_muse_glimmer = architecture_key >= 0
+        && gguf_get_kv_type(metadata, architecture_key) == GGUF_TYPE_STRING
+        && std::strcmp(gguf_get_val_str(metadata, architecture_key), "muse-glimmer") == 0;
     const bool is_beam = architecture_key >= 0
         && gguf_get_kv_type(metadata, architecture_key) == GGUF_TYPE_STRING
         && std::strcmp(gguf_get_val_str(metadata, architecture_key), "beam") == 0;
@@ -748,6 +757,7 @@ Java_ai_quenderin_core_LlamaEngine_nativeLoadWithF16Retry(JNIEnv* env, jobject t
     auto* h = new LlamaHandle{};
     h->model = model;
     h->muse = is_muse;
+    h->muse_glimmer = is_muse_glimmer;
     h->beam = is_beam;
     h->specialist = std::move(specialist);
     h->ctx = ctx;
@@ -927,7 +937,7 @@ Java_ai_quenderin_core_LlamaEngine_nativeCompleteChatWithGrammar(JNIEnv* env, jo
                                                                  jobject sink) {
     LlamaHandle* h = as_handle(handle);
     if (!h) return make_jstring(env, "");
-    if (h->muse || h->beam || h->specialist) return throw_generation_failed(env, "This model does not support JSON chat grammar.");
+    if (h->muse || h->muse_glimmer || h->beam || h->specialist) return throw_generation_failed(env, "This model does not support JSON chat grammar.");
     const char* g = quenderin::jni::get_chars(env, grammar);
     if (!g) return nullptr;
     llama_sampler* sampler = g[0] ? makeGrammarSampler(h, g, top_p, 40, temperature, 1.1f, 256) : nullptr;
@@ -1058,7 +1068,7 @@ Java_ai_quenderin_core_LlamaEngine_nativeChatExecutionProfile(JNIEnv* env, jobje
     std::string source(p); quenderin::jni::release_chars(p);
     bool templated = false;
     const auto prompt = buildChatPrompt(h->model, source, templated, disable_thinking == JNI_TRUE);
-    const auto tokens = tokenize(llama_model_get_vocab(h->model), prompt, !h->muse && !h->beam && !h->specialist);
+    const auto tokens = tokenize(llama_model_get_vocab(h->model), prompt, !h->muse && !h->muse_glimmer && !h->beam && !h->specialist);
     const auto clamped = quenderin::clampToContext(tokens, h->ctx, max_tokens);
     const auto plan = quenderin::kvReusePlan(h->cached, clamped);
     const jlong values[4] = {(jlong)llama_n_ctx(h->ctx), (jlong)h->kvCacheNativeId, (jlong)tokens.size(),

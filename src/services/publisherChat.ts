@@ -1,6 +1,6 @@
 import { generateLocalTokens } from './localTokenGeneration.js';
 /** Pinned publisher text protocols. Tools, grammar and multimodal turns are deliberately absent. */
-export type PublisherFamily = 'beam' | 'muse';
+export type PublisherFamily = 'beam' | 'muse' | 'muse-glimmer';
 export interface PublisherTurn {
   role: 'user' | 'assistant';
   text: string;
@@ -35,6 +35,43 @@ export function publisherPrompt(
           '<|return|>';
     }
     return prompt + '<|start|>assistant';
+  }
+  if (family === 'muse-glimmer') {
+    const normalized = system
+      .trim()
+      .replace(/Reasoning effort/g, 'Reasoning strength')
+      .replace(/Reasoning Effort/g, 'Reasoning Strength')
+      .replace(/reasoning effort/g, 'reasoning strength')
+      .replace(/REASONING EFFORT/g, 'REASONING STRENGTH');
+    const parts = [
+      'You are an open source large language model trained by Meta Superintelligence Labs',
+      'Knowledge cutoff: 2026-02-28.',
+      ...(normalized ? [normalized] : []),
+      ...(normalized.toLowerCase().includes('reasoning strength:')
+        ? []
+        : ['Reasoning strength: 8.']),
+      'Use the appropriate recipient for each message:\n\n' +
+        '- "self": private reasoning and tool planning.\n' +
+        '- "commentary": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n' +
+        '- "user": messages that end the assistant turn, such as a completed response or clarification question that waits for the user\'s reply; do not use for pre-tool updates or partial responses.\n\n' +
+        '# Valid recipients: "self", "commentary", "user".',
+    ];
+    return (
+      '<|begin_of_text|><|start|>system<|message|>' +
+      escape(parts.join('\n\n')) +
+      '<|eot|>' +
+      history
+        .map(
+          (turn) =>
+            '<|start|>' +
+            (turn.role === 'assistant' ? 'assistant to=user' : 'user') +
+            '<|message|>' +
+            escape(turn.text) +
+            '<|eot|>'
+        )
+        .join('') +
+      '<|start|>assistant'
+    );
   }
   const guide =
     'Reasoning strength: 16.\nUse to=self for private reasoning and to=user for the final answer.';

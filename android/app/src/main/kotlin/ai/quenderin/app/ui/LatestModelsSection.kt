@@ -9,14 +9,17 @@ import ai.quenderin.core.ModelCatalog
 import ai.quenderin.core.ModelReleaseRepository
 import ai.quenderin.core.ModelReleaseSnapshot
 import ai.quenderin.core.ModelRuntimeSupport
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -124,7 +127,38 @@ internal fun LatestModelsSection(onSelect: (ModelEntry) -> Unit) {
         TextButton(onClick = { scope.launch { refresh(force = true) } }, enabled = !refreshing) {
             Text(stringResource(R.string.releases_refresh))
         }
-        val muse = ModelCatalog.models.firstOrNull { ModelRuntimeSupport.isMuse(it) }
+        val glimmer = ModelCatalog.models.firstOrNull { it.id == "muse-glimmer-1.5-30b" }
+        if (glimmer != null) {
+            val fitness = AndroidModelSelector.fitness(glimmer, profile)
+            val supported = ModelRuntimeSupport.supports(glimmer)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.releases_muse_glimmer_title), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(R.string.releases_muse_glimmer_summary, glimmer.sizeLabel, fitness.requiredGB),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        fitness.message,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { onSelect(glimmer) }, enabled = supported && fitness.canLoad) {
+                        Text(stringResource(R.string.releases_choose, glimmer.label))
+                    }
+                    TextButton(onClick = { uri.openUri("https://research.meta.ai/blog/muse-glimmer-1-5") }) {
+                        Text(stringResource(R.string.releases_muse_glimmer_link))
+                    }
+                }
+            }
+        }
+        val muse = ModelCatalog.models.firstOrNull { it.id == "muse-spark-open-q2-k" }
         if (muse != null) {
             val fitness = AndroidModelSelector.fitness(muse, profile)
             val supported = ModelRuntimeSupport.supports(muse)

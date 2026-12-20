@@ -69,17 +69,23 @@ public struct ChatHomeView: View {
         )
             .inlineNavTitle()
             .toolbar {
-                // Tappable model name (twin of Android's tappable chat header) → the model profile.
+                // Grok-style tappable model pill (twin of Android & macOS) → model profile & switcher.
                 ToolbarItem(placement: .principal) {
                     Button { showProfile = true } label: {
-                        VStack(spacing: 1) {
-                            Text(model.label).font(.headline).foregroundStyle(p.onSurface).lineLimit(1)
-                            HStack(spacing: 4) {
-                                Circle().fill(p.status).frame(width: 6, height: 6)
-                                Text(LocalPace.statusLine(firstUserText: chat.messages.first { $0.role == .user }?.text, badge: "on-device · private"))
-                                    .font(.caption2).foregroundStyle(p.statusText).lineLimit(1)
-                            }
+                        HStack(spacing: 6) {
+                            ModelAvatar(size: 20, modelID: model.id)
+                            Text(model.label)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(p.onSurface)
+                                .lineLimit(1)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(p.onSurfaceVariant)
                         }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(p.surfaceVariant.opacity(0.75), in: Capsule())
+                        .overlay(Capsule().strokeBorder(p.onSurfaceVariant.opacity(0.16), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("About \(model.label)")

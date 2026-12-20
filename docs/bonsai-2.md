@@ -1,5 +1,43 @@
 # Bonsai 2 27B integration
 
+## 20 December 2026: Muse Glimmer 1.5 (30B text + still-image vision)
+
+Meta Superintelligence Labs released [Muse Glimmer 1.5](https://research.meta.ai/blog/muse-glimmer-1-5)
+under Apache 2.0 (~29.6B total dense parameters including a ~1.8B ViT-G/14
+perception encoder). Quenderin 0.6.6 source integrates it across Desktop, Apple
+(`QuenderinKit`), Android (`quenderin-core` + JNI), and `quenderin.org`, expanding
+the canonical text catalog to **29 entries** and the still-image vision catalog to
+**4 entries**:
+
+- **Pinned official GGUF repository:** `ggml-org/Muse-Glimmer-1.5-30B-GGUF` at
+  immutable revision `4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa` (Apache 2.0).
+- **Text chat (`muse-glimmer-1.5-30b`):** `Muse-Glimmer-1.5-30B-Q4_K_M.gguf`
+  (`19,246,235,712` bytes, SHA-256
+  `46f1b94507d91fe7ffe943504e99e6c82dd763ba7cb380de85d9f6cbca16719a`), 24 GB
+  footprint floor (~31.2 GB working memory with the 1.3× overhead multiplier).
+  `LLM_ARCH_MUSE_GLIMMER` (`src/models/muse-glimmer.cpp`) is already compiled in
+  the pinned Prism `e8fd209c` checkout. All three clients format conversations
+  using Meta's official `chat_template.jinja` (`Reasoning strength: 8.`, valid
+  recipients `self`, `commentary`, `user`, SHA-256 `ea996e9c…7af5f5be3`) and
+  enforce fail-closed `to=user` final-channel output filtering; raw completion,
+  JSON grammar, ATEM tool calling, and DFlash-2 speculative decoding remain
+  disabled.
+- **Still-image vision (`shared/vision-models.json`, `muse-glimmer-1.5-30b`):**
+  reuses the exact same `Q4_K_M` model paired with
+  `mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf` (`2,055,298,080` bytes, SHA-256
+  `c4710bf65bd1434e801932207a8912944b0b00153c748949fd76b266f7e5eb48`) behind a
+  32 GiB available-memory floor. Because Glimmer 1.5 uses a distinct projector
+  type (`muse-glimmer-1.5`, unswapped W/H position-embedding interpolation, and
+  split `pt=2` `v.patch_embd.weight` / `.weight.1` conv2d slabs), still-image
+  support from upstream `llama.cpp #35153`
+  (`b4db4ebf88c515e9d525c4065748741e0912e829`) is backported into
+  `scripts/patches/vision-prism-e8fd209.json` (SHA-256
+  `3859dd3bd57b9870e92b0e75c34ec46f649436123943525da90cf05d4f3f88bc`). Video input
+  remains unavailable.
+- **Verification boundary:** Source integration and host/catalog/patch checks only;
+  full-weight text and image inference (`inferenceVerified: false`) and
+  physical-device runs have not been executed.
+
 ## 22 November 2026: Kromoss DMD2 LoRA and Hex / transcribe.cpp speech
 
 Quenderin adds native cross-platform source integrations for **`lodestones/Kromoss`** (Apache-2.0) image generation and **`anomalyco/hex`** + **`anomalyco/transcribe.cpp`** (MIT) speech-to-text & dictation formatting:

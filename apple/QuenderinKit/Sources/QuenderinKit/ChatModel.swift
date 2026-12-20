@@ -151,6 +151,9 @@ public final class ChatModel: ObservableObject {
     @Published public private(set) var isGenerating = false
     /// Prefill vs decode — UI shows "Loading prompt…" until the first token, then "Writing…".
     @Published public private(set) var generationPhase: GenerationPhase = .idle
+    /// True while a reasoning model (including Muse Glimmer 1.5 `to=self`) is streaming private
+    /// thought tokens before the visible answer starts. Drives the live "Thinking · Ns" indicator.
+    @Published public private(set) var isThinking = false
     /// True when the engine positively observed a token-budget stop (not Stop, not EOG).
     /// The chat UI surfaces a "Continue" chip so a mid-sentence cut is recoverable
     /// (KNOWN_FAILURE_MODES). Cleared on the next send / reset / restore.
@@ -319,10 +322,12 @@ public final class ChatModel: ObservableObject {
 
         isGenerating = true
         generationPhase = .loadingPrompt
+        isThinking = false
         stopRequested = false
         defer {
             isGenerating = false
             generationPhase = .idle
+            isThinking = false
         }
 
         let turnRevision = conversationRevision
@@ -498,8 +503,14 @@ public final class ChatModel: ObservableObject {
                 if var activeSplitter = splitter {
                     let delta = activeSplitter.feed(token)
                     splitter = activeSplitter
-                    if !delta.thinking.isEmpty { thinkingBuffer += delta.thinking }
-                    if !delta.answer.isEmpty { assistant.text += delta.answer }
+                    if !delta.thinking.isEmpty {
+                        thinkingBuffer += delta.thinking
+                        if assistant.text.isEmpty, !isThinking { isThinking = true }
+                    }
+                    if !delta.answer.isEmpty {
+                        assistant.text += delta.answer
+                        if isThinking { isThinking = false }
+                    }
                 } else {
                     assistant.text += token
                 }
@@ -631,6 +642,7 @@ public final class ChatModel: ObservableObject {
         // loop keeps appending tokens into a transcript that's just been replaced (cross-chat bleed).
         if isGenerating { engine.requestCancel() }
         lastHitTokenCap = false
+        isThinking = false
         inFlightAssistantID = nil
         messages.removeAll()
     }
@@ -643,6 +655,7 @@ public final class ChatModel: ObservableObject {
         preparationError = nil; automaticSelectionStatus = nil
         engine.requestCancel()   // Q-323: same — stop the decode before swapping the transcript out
         lastHitTokenCap = false
+        isThinking = false
         inFlightAssistantID = nil
         messages = saved
     }

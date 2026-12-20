@@ -19,7 +19,7 @@ private struct VisionWorkflowFixtureEngine: VisionInferencePort {
 final class VisionWorkflowTests: XCTestCase {
     private let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/hj0AAAAASUVORK5CYII=")!
     func testCompletePresetMemoryAndDiskFloors() throws {
-        XCTAssertEqual(VisionModels.all.map(\.minimumMemoryBytes), [8, 32, 96].map { Int64($0) * 1_073_741_824 })
+        XCTAssertEqual(VisionModels.all.map(\.minimumMemoryBytes), [8, 32, 96, 32].map { Int64($0) * 1_073_741_824 })
         for model in VisionModels.all {
             XCTAssertEqual(Set(model.artifacts.map(\.role)), ["model", "projector"])
             XCTAssertThrowsError(try VisionModelInstaller.checkResources(model, memory: model.minimumMemoryBytes - 1, disk: .max))

@@ -1,5 +1,47 @@
 # Changelog
 
+## 20 December 2026 — Quenderin 0.6.6: Muse Glimmer 1.5 (30B text + still-image vision) in source
+
+- **Muse Glimmer 1.5 (30B, Apache 2.0) text chat** added as an experimental manual
+  catalog entry (`muse-glimmer-1.5-30b`) across Desktop (`src/constants.ts`),
+  Apple (`ModelCatalog.swift`), and Android (`ModelCatalog.kt`), expanding the
+  canonical manifest to **29 models**. Pins `ggml-org/Muse-Glimmer-1.5-30B-GGUF`
+  at revision `4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa`
+  (`Muse-Glimmer-1.5-30B-Q4_K_M.gguf`, `19,246,235,712` bytes, SHA-256
+  `46f1b94507d91fe7ffe943504e99e6c82dd763ba7cb380de85d9f6cbca16719a`) with a
+  24 GB footprint floor (~31.2 GB working memory with overhead). Uses
+  `LLM_ARCH_MUSE_GLIMMER` already compiled in Prism `e8fd209c` together with
+  Meta's official `chat_template.jinja` (`Reasoning strength: 8.`) and
+  fail-closed recipient channel filtering (`to=user` visible; `to=self` /
+  `to=commentary` hidden) across Desktop, Swift, Kotlin, and Android JNI.
+- **Still-image vision ("Ask about an image"):** adds `muse-glimmer-1.5-30b` to
+  `shared/vision-models.json`, reusing the same `Q4_K_M` GGUF paired with
+  `mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf` (`2,055,298,080` bytes, SHA-256
+  `c4710bf65bd1434e801932207a8912944b0b00153c748949fd76b266f7e5eb48`) behind a
+  32 GiB available-memory floor. Backports `PROJECTOR_TYPE_MUSE_GLIMMER_1_5`
+  still-image support (unswapped W/H position-embedding interpolation + split
+  `pt=2` dual-conv2d patch merge) from upstream `llama.cpp #35153`
+  (`b4db4ebf88c515e9d525c4065748741e0912e829`) into
+  `scripts/patches/vision-prism-e8fd209.json` (SHA-256
+  `3859dd3bd57b9870e92b0e75c34ec46f649436123943525da90cf05d4f3f88bc`) and adds
+  `museglimmer15` prompt/channel support to `native/vision`. Video input, ATEM
+  tool calling, and DFlash-2 speculative decoding remain out of scope.
+- **Website & Worker (`quenderin.org`):** adds `meta-models` to
+  `workers/model-releases.mjs` (`MODEL_AUTHORS`) and brand marks so
+  `/api/model-releases` discovers Meta's `meta-models/*` releases; regenerates
+  website catalog, docs portal, and adds
+  [blog-muse-glimmer-1-5-december-2026](https://quenderin.org/blog-muse-glimmer-1-5-december-2026).
+- **Version 0.6.6 in source for release preparation:** Desktop `package.json`
+  `0.6.6`, Apple marketing version `0.6.6` (build floor `41`), Android
+  `versionName` `0.6.6` (`versionCode` `11`, `targetSdk` `36`).
+- **Verification & store boundary:** Source and website update only — not a
+  published store release. Full-weight Muse Glimmer 1.5 text/image inference
+  (`inferenceVerified: false`) and physical-device runs have not been executed.
+  Store listings remain at their last verified releases (iOS `0.6.5` live,
+  macOS `0.6.5` in review after `0.6.4` live, Android closed Alpha `0.6.5` in
+  review, Desktop GitHub Releases `v0.6.4`) until signed 0.6.6 builds pass CI,
+  signing, and store review.
+
 ## 14 December 2026 — Quenderin 0.6.5: Android, iOS and macOS store builds
 
 - Android 0.6.5 (versionCode 10, targetSdk 36) adds a ChatGPT-style chat

@@ -175,6 +175,7 @@ fun ChatScreen(
     var input by remember(draftOwner) { mutableStateOf(coordinator.draft(draftOwner).text) }
     var busy by remember { mutableStateOf(false) }
     var genPhase by remember { mutableStateOf(ai.quenderin.core.GenerationPhase.IDLE) }
+    var isThinking by remember { mutableStateOf(chat.isThinking) }
     // The in-flight generation coroutine, so Stop can cancel it (and the coordinator can join it on a
     // conversation switch). Held across recompositions.
     var sendJob by remember { mutableStateOf<Job?>(null) }
@@ -275,6 +276,7 @@ fun ChatScreen(
         messages = chat.messages
         draftOwner = coordinator.currentId
         genPhase = chat.generationPhase
+        isThinking = chat.isThinking
         // chat.send() runs on Dispatchers.IO (below), so its onChange fires from a background thread —
         // writing Compose state (`messages`) off the main thread is a threading violation (Q-228). Marshal
         // every emit onto the main dispatcher. Main.immediate keeps same-thread emits (the settle, which
@@ -286,6 +288,9 @@ fun ChatScreen(
         chat.onPhaseChange = {}
         chat.onRevisionPhaseChange = { revision, phase ->
             scope.launch(Dispatchers.Main.immediate) { if (chat.isRevisionCurrent(revision)) genPhase = phase }
+        }
+        chat.onRevisionThinkingChange = { revision, thinking ->
+            scope.launch(Dispatchers.Main.immediate) { if (chat.isRevisionCurrent(revision)) isThinking = thinking }
         }
     }
     val listState = rememberLazyListState()
@@ -464,6 +469,7 @@ fun ChatScreen(
                 model = model,
                 modifier = Modifier.weight(1f),
                 onThisChat = { showThisChat = true },
+                onChooseModel = { showPicker = true },
                 onStarter = { starter ->
                     // Paste-ready prompts end with ":\n\n" — fill composer. Others send now.
                     if (starter.prompt.endsWith(":\n\n") || starter.prompt.endsWith(":\n")) {
@@ -489,9 +495,27 @@ fun ChatScreen(
                             placementSpec = spring(stiffness = Spring.StiffnessMediumLow,
                                                    dampingRatio = Spring.DampingRatioNoBouncy))) {
                             Column {
-                                MessageBubble(msg, modelLabel = model.label)
-                                // In-transcript handoff under the guided assistant bubble (iOS twin).
                                 val prev = messages.getOrNull(index - 1)
+                                val isStreamingThis = busy && index == messages.lastIndex && msg.role == Role.ASSISTANT
+                                val regeneratePrompt = if (!busy && msg.role == Role.ASSISTANT && prev?.role == Role.USER && prev.text.isNotBlank()) {
+                                    prev.text
+                                } else null
+                                MessageBubble(
+                                    msg = msg,
+                                    modelLabel = model.label,
+                                    isStreaming = isStreamingThis,
+                                    onRegenerate = regeneratePrompt?.let { promptText ->
+                                        { sendCurrent(promptText, useDraft = false) }
+                                    },
+                                    onShare = { replyText ->
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, replyText)
+                                        }
+                                        runCatching { context.startActivity(Intent.createChooser(share, shareTitle)) }
+                                    },
+                                )
+                                // In-transcript handoff under the guided assistant bubble (iOS twin).
                                 if (msg.role == Role.ASSISTANT &&
                                     prev?.role == Role.USER &&
                                     ActionIntent.looksLikeComputerTask(prev.text)
@@ -504,7 +528,7 @@ fun ChatScreen(
                             }
                         }
                     }
-                    if (busy) item(key = "typing-indicator") { TypingBubble(phase = genPhase) }
+                    if (busy) item(key = "typing-indicator") { TypingBubble(phase = genPhase, isThinking = isThinking) }
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !isNearBottom && messages.isNotEmpty(),
@@ -670,6 +694,8 @@ fun ChatScreen(
             input = input,
             busy = busy,
             voiceOwner = voiceOwner,
+            deepThinking = deepThinking,
+            onDeepThinkingChange = onDeepThinkingChange,
             canSendWithAttachments = pendingDocuments.isNotEmpty(),
             onInput = { editDraft(it) },
             onVoiceTranscript = { text ->
@@ -937,7 +963,13 @@ private fun RouteSuggestionChip(
 // ── Message rendering: ChatGPT-style right-aligned user pill & full-width editorial AI reply ──
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MessageBubble(msg: ChatMessage, modelLabel: String) {
+private fun MessageBubble(
+    msg: ChatMessage,
+    modelLabel: String,
+    isStreaming: Boolean = false,
+    onRegenerate: (() -> Unit)? = null,
+    onShare: ((String) -> Unit)? = null,
+) {
     val mine = msg.role == Role.USER
     val colors = Quenderin.colors
     val context = LocalContext.current
@@ -1088,19 +1120,25 @@ private fun MessageBubble(msg: ChatMessage, modelLabel: String) {
                 )
             }
         }
-        if (msg.text.isNotBlank() && !msg.isFlagged) {
+        if (!isStreaming && msg.text.isNotBlank() && !msg.isFlagged) {
+            val presented = ActionIntent.displayAssistantText(msg.text, java.util.Locale.getDefault().language)
             ResponseActions(
-                ActionIntent.displayAssistantText(msg.text, java.util.Locale.getDefault().language),
-                ReportSource.LOCAL_CHAT,
+                text = presented,
+                source = ReportSource.LOCAL_CHAT,
                 modifier = Modifier.padding(top = 2.dp),
+                onRegenerate = onRegenerate,
+                onShare = onShare?.let { share -> { share(presented) } },
             )
         }
     }
 }
 
-/** Inline editorial thinking/writing indicator directly on the canvas. */
+/** Inline Grok-style thinking/writing indicator directly on the canvas. */
 @Composable
-private fun TypingBubble(phase: ai.quenderin.core.GenerationPhase = ai.quenderin.core.GenerationPhase.LOADING_PROMPT) {
+private fun TypingBubble(
+    phase: ai.quenderin.core.GenerationPhase = ai.quenderin.core.GenerationPhase.LOADING_PROMPT,
+    isThinking: Boolean = false,
+) {
     val t = rememberInfiniteTransition(label = "typing")
     var elapsedSec by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -1110,14 +1148,15 @@ private fun TypingBubble(phase: ai.quenderin.core.GenerationPhase = ai.quenderin
             elapsedSec += 1
         }
     }
-    val base = when (phase) {
-        ai.quenderin.core.GenerationPhase.WRITING -> stringResource(R.string.chat_writing)
-        else -> stringResource(R.string.chat_loading_prompt)
-    }
-    val label = if (elapsedSec < 1) {
-        "$base…"
+    val label = if (isThinking) {
+        if (elapsedSec < 1) stringResource(R.string.chat_thinking)
+        else stringResource(R.string.chat_thinking_elapsed, elapsedSec)
     } else {
-        stringResource(R.string.chat_phase_elapsed, base, elapsedSec)
+        val base = when (phase) {
+            ai.quenderin.core.GenerationPhase.WRITING -> stringResource(R.string.chat_writing)
+            else -> stringResource(R.string.chat_loading_prompt)
+        }
+        if (elapsedSec < 1) "$base…" else stringResource(R.string.chat_phase_elapsed, base, elapsedSec)
     }
     val pulse by t.animateFloat(
         initialValue = 0.35f,
@@ -1151,6 +1190,7 @@ private fun EmptyState(
     model: ModelEntry,
     modifier: Modifier,
     onThisChat: () -> Unit = {},
+    onChooseModel: () -> Unit = {},
     onStarter: (ChatStarter) -> Unit = {},
 ) {
     Column(
@@ -1235,30 +1275,47 @@ private fun EmptyState(
             }
         }
         Spacer(Modifier.height(16.dp))
-        // Compact entry point to the OnDeviceCard bottom sheet (roles, Doctor, Practice, tools)
-        // without crowding the empty chat canvas.
-        Surface(
-            onClick = onThisChat,
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Text(
-                text = ai.quenderin.core.OnDeviceCopy.TITLE,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            )
+        // Compact entry points to OnDeviceCard and the Models & Muse picker without crowding the canvas.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                onClick = onThisChat,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Text(
+                    text = ai.quenderin.core.OnDeviceCopy.TITLE,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+            Surface(
+                onClick = onChooseModel,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+            ) {
+                Text(
+                    text = stringResource(R.string.chat_models_muse),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }
 
-// ── Composer: unified ChatGPT-style rounded container with full-width input + control bar ──
+// ── Composer: unified Grok-style rounded container with input + Attach · Think · Voice · Send/Stop ──
 @Composable
 private fun Composer(
     input: String,
     busy: Boolean,
     voiceOwner: String?,
+    deepThinking: Boolean = false,
+    onDeepThinkingChange: (Boolean) -> Unit = {},
     canSendWithAttachments: Boolean = false,
     onInput: (String) -> Unit,
     onVoiceTranscript: (String) -> Unit,
@@ -1330,7 +1387,36 @@ private fun Composer(
                             modifier = Modifier.size(22.dp),
                         )
                     }
-                    Spacer(Modifier.width(2.dp))
+                    // Grok-style Think mode pill right inside the composer.
+                    val thinkDesc = stringResource(
+                        if (deepThinking) R.string.chat_think_on_a11y else R.string.chat_think_off_a11y,
+                    )
+                    Surface(
+                        onClick = { if (enabled) onDeepThinkingChange(!deepThinking) },
+                        enabled = enabled,
+                        shape = CircleShape,
+                        color = if (deepThinking) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(
+                            1.dp,
+                            if (deepThinking) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 34.dp)
+                            .testTag("chat.think")
+                            .semantics { contentDescription = thinkDesc },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chat_think_chip),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (deepThinking) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
                     key(voiceOwner) {
                         VoiceComposerButton(
                             enabled = enabled,

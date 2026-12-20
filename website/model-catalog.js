@@ -33,6 +33,7 @@ export function releaseBrand(model) {
     'qwen': { family: 'qwen', name: 'Qwen' },
     'deepseek-ai': { family: 'deepseek', name: 'DeepSeek' },
     'meta-llama': { family: 'llama', name: 'Meta' },
+    'meta-models': { family: 'muse', name: 'Meta' },
     'google': { family: 'gemma', name: 'Google' },
     'microsoft': { family: 'phi', name: 'Microsoft' },
     'mistralai': { family: 'mistral', name: 'Mistral AI' },

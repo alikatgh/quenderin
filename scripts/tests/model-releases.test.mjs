@@ -73,6 +73,24 @@ test('Prism ternary releases are discoverable without enabling arbitrary downloa
   assert.equal(candidate(prism, 'prism-ml').file.quantization, 'PTQ1_0');
   assert.equal(candidate(prism, 'prism-ml').base, prism.id);
   assert.equal(chooseQuant([{ rfilename: 'Muse-Spark-Open-Q2_K-00001-of-00022.gguf' }]), null);
+  const glimmer = {
+    ...model,
+    id: 'ggml-org/Muse-Glimmer-1.5-30B-GGUF',
+    pipeline_tag: 'image-text-to-text',
+    tags: ['gguf', 'license:apache-2.0', 'base_model:quantized:meta-models/Muse-Glimmer-1.5-30B'],
+    siblings: [
+      { rfilename: 'mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf' },
+      { rfilename: 'Muse-Glimmer-1.5-30B-Q4_K_M.gguf' },
+    ],
+  };
+  const glimmerCandidate = candidate(glimmer, 'ggml-org');
+  assert.ok(glimmerCandidate);
+  assert.equal(glimmerCandidate.file.rfilename, 'Muse-Glimmer-1.5-30B-Q4_K_M.gguf');
+  assert.equal(glimmerCandidate.base, 'meta-models/Muse-Glimmer-1.5-30B');
+  assert.deepEqual(releaseBrand({ baseModel: glimmerCandidate.base }), {
+    family: 'muse',
+    name: 'Meta',
+  });
 });
 
 test('Prism feed requests metadata only and retains pinned artifact identity', async () => {

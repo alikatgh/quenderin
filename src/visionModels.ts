@@ -83,6 +83,34 @@ export const VISION_MODELS = [
     "inferenceVerified": false,
     "label": "Nemotron 3.5 Super VL 120B-A12B",
     "minimumMemoryBytes": 103079215104
+  },
+  {
+    "id": "muse-glimmer-1.5-30b",
+    "family": "museglimmer15",
+    "repository": "ggml-org/Muse-Glimmer-1.5-30B-GGUF",
+    "revision": "4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa",
+    "artifacts": [
+      {
+        "role": "model",
+        "filename": "Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+        "bytes": 19246235712,
+        "sha256": "46f1b94507d91fe7ffe943504e99e6c82dd763ba7cb380de85d9f6cbca16719a",
+        "url": "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
+      },
+      {
+        "role": "projector",
+        "filename": "mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf",
+        "bytes": 2055298080,
+        "sha256": "c4710bf65bd1434e801932207a8912944b0b00153c748949fd76b266f7e5eb48",
+        "url": "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf"
+      }
+    ],
+    "template": "muse-glimmer-1.5-low-reasoning",
+    "image": true,
+    "video": false,
+    "inferenceVerified": false,
+    "label": "Muse Glimmer 1.5 30B",
+    "minimumMemoryBytes": 34359738368
   }
 ] as const;
 export type VisionModel = typeof VISION_MODELS[number];

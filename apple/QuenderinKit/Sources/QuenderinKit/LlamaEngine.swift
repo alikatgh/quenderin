@@ -92,6 +92,7 @@ public actor LlamaEngine: InferenceEngine {
     private var effectiveProfiles: [InferenceExecutionProfile] = []
     private var loaded: String?
     private var loadedMuse = false
+    private var loadedMuseGlimmer = false
     private var loadedJais = false
     private var loadedBeam = false
     private var loadedSpecialist = false
@@ -183,7 +184,7 @@ public actor LlamaEngine: InferenceEngine {
     }
 
     public func chatPromptStartsInsideThinking(system: String, history: [ChatMessage], options: GenerationOptions) async -> Bool {
-        guard loaded != nil, !loadedSpecialist, !loadedBeam, !loadedMuse else { return false }
+        guard loaded != nil, !loadedSpecialist, !loadedBeam, !loadedMuse, !loadedMuseGlimmer else { return false }
         let effectiveThinking: ThinkingMode = options.gbnfGrammar != nil ? .off : options.thinkingMode
         guard effectiveThinking.allowsThinking else { return false }
         #if canImport(llama)
@@ -207,9 +208,10 @@ public actor LlamaEngine: InferenceEngine {
         #if canImport(llama)
         let effectiveThinking: ThinkingMode = options.gbnfGrammar != nil ? .off : options.thinkingMode
         let prompt = loadedBeam ? BeamChatPrompt.build(system: system, history: history)
+            : loadedMuseGlimmer ? MuseChatPrompt.buildGlimmer(system: system, history: history)
             : loadedMuse ? MuseChatPrompt.build(system: system, history: history)
             : (buildChatPrompt(system: system, history: history, thinkingMode: effectiveThinking) ?? flatTranscriptPrompt(system: system, history: history))
-        let muse = loadedMuse, beam = loadedBeam, hy = loadedSpecialist
+        let muse = loadedMuse || loadedMuseGlimmer, beam = loadedBeam, hy = loadedSpecialist
         let request = try? await ModelArtifactSet.inBackground {
             self.expectedRequestProfile(prompt: prompt, addBOS: !muse && !beam && !hy)
         }
@@ -314,6 +316,7 @@ public actor LlamaEngine: InferenceEngine {
             if effectiveProfiles.count > 64 { effectiveProfiles.removeFirst(effectiveProfiles.count - 64) }
         }
         loadedMuse = ModelRuntimeSupport.isMuse(entry)
+        loadedMuseGlimmer = ModelRuntimeSupport.isMuseGlimmer(entry)
         loadedJais = metadata.architecture == "k2-horizon" || ModelRuntimeSupport.isJais(entry)
         loadedBeam = ModelRuntimeSupport.isBeam(entry)
         loadedSpecialist = false
@@ -334,6 +337,7 @@ public actor LlamaEngine: InferenceEngine {
         loadedPerformance = nil
         loadedNCtx = nil
         loadedMuse = false
+        loadedMuseGlimmer = false
         loadedJais = false
         loadedBeam = false
         loadedSpecialist = false
@@ -353,7 +357,7 @@ public actor LlamaEngine: InferenceEngine {
         guard !loadedSpecialist else { throw InferenceError.generationFailed(reason: "This specialist is available only through its dedicated text workflow.") }
         guard !loadedBeam else { throw InferenceError.generationFailed(reason: "Beam supports structured text chat only; raw/agent requests are unavailable.") }
         guard !loadedJais else { throw InferenceError.generationFailed(reason: "Jais 3 currently supports structured text chat only; choose another model for agent actions.") }
-        try MuseGenerationPolicy.validate(isMuse: loadedMuse, request: .raw, hasGrammar: options.gbnfGrammar != nil)
+        try MuseGenerationPolicy.validate(isMuse: loadedMuse || loadedMuseGlimmer, request: .raw, hasGrammar: options.gbnfGrammar != nil)
         var rawOptions = options
         rawOptions.collectPerformance = false
         return try await startGeneration(prompt: prompt, options: rawOptions)
@@ -368,9 +372,9 @@ public actor LlamaEngine: InferenceEngine {
         guard !loadedJais || options.gbnfGrammar == nil else {
             throw InferenceError.generationFailed(reason: "Jais 3 agent grammar decoding is unavailable.")
         }
-        try MuseGenerationPolicy.validate(isMuse: loadedMuse, request: .chat, hasGrammar: options.gbnfGrammar != nil)
+        try MuseGenerationPolicy.validate(isMuse: loadedMuse || loadedMuseGlimmer, request: .chat, hasGrammar: options.gbnfGrammar != nil)
         #if canImport(llama)
-        let muse = loadedMuse
+        let muse = loadedMuse || loadedMuseGlimmer
         let jais = loadedJais
         let beam = loadedBeam
         let hy = loadedSpecialist
@@ -407,6 +411,7 @@ public actor LlamaEngine: InferenceEngine {
         #if canImport(llama)
         let effectiveThinking: ThinkingMode = options.gbnfGrammar != nil ? .off : options.thinkingMode
         let prompt = loadedBeam ? BeamChatPrompt.build(system: system, history: history)
+            : loadedMuseGlimmer ? MuseChatPrompt.buildGlimmer(system: system, history: history)
             : loadedMuse ? MuseChatPrompt.build(system: system, history: history)
             : (buildChatPrompt(system: system, history: history, thinkingMode: effectiveThinking)
             ?? flatTranscriptPrompt(system: system, history: history))   // model exposes no template
@@ -943,7 +948,7 @@ public actor LlamaEngine: InferenceEngine {
         // Watches for a stop sequence (e.g. "</think>") that may span tokens; inert when none set,
         // so a plain generation is byte-for-byte unchanged. (Revives the dead stopSequences field.)
         var stopScanner = StopSequenceScanner(stops: options.stopSequences)
-        var museFilter = MuseFinalChannelFilter()
+        var museFilter = MuseFinalChannelFilter(includeThinking: options.thinkingMode == .show && options.gbnfGrammar == nil)
         var jaisFilter = JaisFinalChannelFilter()
         var beamFilter = BeamFinalChannelFilter()
         var yieldedAnyText = false   // mirrors llama_generate.h's `out.empty()` — true once ANY non-empty

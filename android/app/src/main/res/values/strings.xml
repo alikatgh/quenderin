@@ -421,4 +421,13 @@
     <string name="voice_microphone_access">Microphone access</string>
     <string name="voice_open_settings">Open settings</string>
     <string name="voice_not_now">Not now</string>
+    <string name="chat_think_chip">Think</string>
+    <string name="chat_think_on_a11y">Think mode on — tap to disable step-by-step reasoning</string>
+    <string name="chat_think_off_a11y">Think mode off — tap to enable step-by-step reasoning</string>
+    <string name="chat_models_muse">Models &amp; Muse</string>
+    <string name="response_regenerate">Regenerate</string>
+    <string name="response_share">Share</string>
+    <string name="releases_muse_glimmer_title">Muse Glimmer 1.5 · 30B (Apache 2.0)</string>
+    <string name="releases_muse_glimmer_summary">Single GGUF (%1$s · Q4_K_M). Meta’s dense 30B local reasoning model — enable Think in chat to inspect its step-by-step thought process. Needs roughly %2$.0f GB of memory.</string>
+    <string name="releases_muse_glimmer_link">Muse Glimmer 1.5 release notes ↗</string>
 </resources>

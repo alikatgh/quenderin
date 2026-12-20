@@ -3,5 +3,5 @@
 package ai.quenderin.core
 
 object InferencePerformanceRuntime {
-    const val ID = "f455023f44edb9aff22f6f7b88a4e0a8f829b1b23f9d8c094e2b1e86ce31204f"
+    const val ID = "b685bab301c132c789226a14263f56292554393860ab9829f67274aefaf2c27e"
 }

@@ -1090,7 +1090,11 @@ class VisionPatchTests(unittest.TestCase):
                     ("parentBeamPatch", "beamPatch"),
                 )
             },
-            "upstreamRevisions": {"minicpm47": "a" * 40, "supervl": "b" * 40},
+            "upstreamRevisions": {
+                "minicpm47": "a" * 40,
+                "supervl": "b" * 40,
+                "museGlimmer15": "c" * 40,
+            },
             "visionABI": 1,
             "capabilitySymbol": "quenderin_vision_mtmd_runtime_abi",
             "files": [
@@ -1134,7 +1138,11 @@ class VisionPatchTests(unittest.TestCase):
             elif mutation == "abi":
                 self.manifest["visionABI"] = True
             elif mutation == "revision":
-                self.manifest["upstreamRevisions"] = {"minicpm47": "latest", "supervl": "b" * 40}
+                self.manifest["upstreamRevisions"] = {
+                    "minicpm47": "latest",
+                    "supervl": "b" * 40,
+                    "museGlimmer15": "c" * 40,
+                }
             elif mutation == "symbol":
                 self.manifest["capabilitySymbol"] = "quenderin_beam_runtime_abi"
             else:

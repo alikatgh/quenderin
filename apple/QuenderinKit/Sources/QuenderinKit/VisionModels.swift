@@ -27,6 +27,10 @@ public enum VisionModels {
             VisionArtifact(role: "model", filename: "NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Q4_0.gguf", bytes: 71803752384, sha256: "1d51968bb20cd34760fb75a1e4a03b6dea247bcb4bf5d6e27b0964a558d7f922", url: URL(string: "https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/resolve/3c91ad1be60865386af92e8147dafb32470b097d/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Q4_0.gguf")!),
             VisionArtifact(role: "projector", filename: "mmproj-NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16.gguf", bytes: 1733696768, sha256: "1ce431097d6579f17097ec92282ef8007838ec24dfda60c27a5bd34bb5642c43", url: URL(string: "https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/resolve/3c91ad1be60865386af92e8147dafb32470b097d/mmproj-NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16.gguf")!),
         ]),
+        VisionModelDescriptor(id: "muse-glimmer-1.5-30b", label: "Muse Glimmer 1.5 30B", minimumMemoryBytes: 34359738368, artifacts: [
+            VisionArtifact(role: "model", filename: "Muse-Glimmer-1.5-30B-Q4_K_M.gguf", bytes: 19246235712, sha256: "46f1b94507d91fe7ffe943504e99e6c82dd763ba7cb380de85d9f6cbca16719a", url: URL(string: "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/Muse-Glimmer-1.5-30B-Q4_K_M.gguf")!),
+            VisionArtifact(role: "projector", filename: "mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf", bytes: 2055298080, sha256: "c4710bf65bd1434e801932207a8912944b0b00153c748949fd76b266f7e5eb48", url: URL(string: "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf")!),
+        ]),
     ]
     public static func model(_ id: String) -> VisionModelDescriptor? { all.first { $0.id == id } }
 }

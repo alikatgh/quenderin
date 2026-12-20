@@ -87,6 +87,41 @@ struct LatestModelsView: View {
                 Text("The release list is unavailable. Your installed and built-in models remain available.")
                     .font(.caption).foregroundStyle(p.onSurfaceVariant)
             }
+            if let glimmer = ModelCatalog.entry(id: "muse-glimmer-1.5-30b") {
+                let fit = fitness(glimmer)
+                let supported = ModelRuntimeSupport.supports(glimmer)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Text("Muse Glimmer 1.5 · 30B")
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(p.onSurface)
+                        Text("Apache 2.0")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(p.primary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(p.primary.opacity(0.12), in: Capsule())
+                    }
+                    Text("\(glimmer.sizeLabel) · Q4_K_M · single GGUF. Meta’s dense 30B local reasoning model — enable Think in chat to inspect its reasoning step-by-step. Still-image vision projector is also available in Vision.")
+                        .font(.caption).foregroundStyle(p.onSurfaceVariant)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(supported ? fit.message : ModelRuntimeSupport.unavailableReason(for: glimmer))
+                        .font(.caption2).foregroundStyle(supported && fit.canLoad ? p.statusText : .orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 10) {
+                        Button("Choose Muse Glimmer 1.5") { onSelect(glimmer) }
+                            .buttonStyle(.borderedProminent).tint(p.primary).controlSize(.small)
+                            .disabled(!supported || !fit.canLoad)
+                        Link("Meta release notes ↗", destination: URL(string: "https://research.meta.ai/blog/muse-glimmer-1-5")!)
+                            .font(.caption).foregroundStyle(p.primary)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(p.surface, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(p.primary.opacity(0.28), lineWidth: 1))
+                .padding(.top, 6)
+            }
             if let muse = ModelCatalog.entry(id: "muse-spark-open-q2-k") {
                 let fit = fitness(muse)
                 let supported = ModelRuntimeSupport.supports(muse)

@@ -210,7 +210,7 @@ def load_vision_patch(root: Path | None = None, lock: dict | None = None) -> dic
     revisions = manifest["upstreamRevisions"]
     if (
         not isinstance(revisions, dict)
-        or set(revisions) != {"minicpm47", "supervl"}
+        or set(revisions) != {"minicpm47", "supervl", "museGlimmer15"}
         or not all(re.fullmatch(r"[0-9a-f]{40}", value or "") for value in revisions.values())
     ):
         raise ValueError("Vision upstream revisions are invalid")
