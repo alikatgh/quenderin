@@ -265,6 +265,11 @@ pre {
   min-height: 64px;
 }
 
+.q-drawer-brand {
+  color: var(--text);
+  text-decoration: none;
+}
+
 .q-drawer-close {
   display: inline-flex;
   align-items: center;
@@ -276,6 +281,11 @@ pre {
   background: var(--surface-tint);
   color: var(--text);
   cursor: pointer;
+}
+
+.q-drawer-close:hover {
+  border-color: var(--brand);
+  color: var(--brand);
 }
 
 .q-drawer-links {
@@ -421,7 +431,13 @@ pre {
   }
 }
 
-/* Tell-me-more mobile jump strip: clean horizontal scroll bar instead of a tall 3-row pile */
+/* Tell-me-more sticky jump strip: align seamlessly with 64px unified header on desktop, horizontal scroll on mobile */
+@media (min-width: 861px) {
+  .detail-page .detail-index {
+    top: 64px;
+  }
+}
+
 @media (max-width: 860px) {
   .detail-page .detail-index {
     flex-wrap: nowrap;

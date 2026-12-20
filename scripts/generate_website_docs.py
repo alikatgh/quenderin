@@ -134,7 +134,7 @@ PAGES: tuple[DocPage, ...] = (
         icon="qi-cpu",
         title="Model Catalog & Runtime Manifests",
         kicker="Models · Live Registry",
-        description="All 28 curated GGUF models, RAM floors, SHA-256 verification, image models, and source-level experimental runtime manifests.",
+        description="Curated GGUF models, RAM floors, SHA-256 verification, image models, speech models, and source-level experimental runtime manifests.",
         sources=("docs/MODEL_CATALOG_FRESHNESS.md",),
         extra_section="live_models",
     ),
@@ -1486,7 +1486,8 @@ def render_extra_section(key: str, used_ids: set[str], headings: list[dict]) -> 
         )
         rows = []
         for m in cat["models"]:
-            langs = ", ".join(m.get("languages", [])) or "en"
+            raw_langs = m.get("languages")
+            langs = ", ".join(raw_langs) if isinstance(raw_langs, list) else str(raw_langs or "en")
             sha = m.get("sha256", "")[:12] + "…" if m.get("sha256") else "—"
             rows.append(
                 f"<tr><td><strong>{html.escape(m['label'])}</strong><br /><code>{html.escape(m['id'])}</code></td>"
@@ -1821,6 +1822,7 @@ def render_page_html(
         else "<div></div>"
     )
 
+    curated_model_count = len(load_json("shared/model-catalog.json").get("models", []))
     page_title_full = page.title if page.slug == "index" else f"{page.title} — Quenderin Docs"
     hero_or_header = (
         f'<div class="docs-hero">'
@@ -1829,7 +1831,7 @@ def render_page_html(
         f'<p class="docs-lead" style="margin-bottom:0">{html.escape(page.description)}</p>'
         f'<div class="docs-hero-actions">'
         f'<a class="btn btn-primary" href="quickstart"><span class="qi qi-rocket" aria-hidden="true"></span>Quickstart</a>'
-        f'<a class="btn btn-ghost" href="models-catalog"><span class="qi qi-cpu" aria-hidden="true"></span>Models (28)</a>'
+        f'<a class="btn btn-ghost" href="models-catalog"><span class="qi qi-cpu" aria-hidden="true"></span>Models ({curated_model_count})</a>'
         f'<a class="btn btn-ghost" href="architecture"><span class="qi qi-layers" aria-hidden="true"></span>Architecture</a>'
         f'<a class="btn btn-ghost" href="api-reference"><span class="qi qi-braces" aria-hidden="true"></span>API Reference</a>'
         f"</div></div>"
@@ -1918,6 +1920,13 @@ def render_page_html(
         <span class="qi qi-x" aria-hidden="true"></span>
       </button>
     </div>
+    <nav class="docs-mobile-site-links" aria-label="Main site">
+      <a href="../"><span class="qi qi-home" aria-hidden="true"></span>Home</a>
+      <a href="../models"><span class="qi qi-cpu" aria-hidden="true"></span>Models</a>
+      <a href="../download"><span class="qi qi-download" aria-hidden="true"></span>Download</a>
+      <a href="../blog"><span class="qi qi-book-open" aria-hidden="true"></span>Blog</a>
+      <a href="https://github.com/alikatgh/quenderin" rel="noopener" target="_blank"><span class="qi qi-code-2" aria-hidden="true"></span>GitHub</a>
+    </nav>
     {sidebar_html}
   </aside>
 

@@ -46,6 +46,11 @@
   if (openBtn) openBtn.addEventListener("click", function () { setDrawer(!sidebar.classList.contains("is-open")); });
   if (closeBtn) closeBtn.addEventListener("click", function () { setDrawer(false); });
   if (backdrop) backdrop.addEventListener("click", function () { setDrawer(false); });
+  if (sidebar) {
+    sidebar.querySelectorAll("a").forEach(function (link) {
+      link.addEventListener("click", function () { setDrawer(false); });
+    });
+  }
 
   // 3. Active "On this page" TOC highlighting
   var tocLinks = Array.prototype.slice.call(document.querySelectorAll(".docs-toc .docs-toc-list a"));
@@ -274,4 +279,22 @@
   }
   revealHashTarget();
   window.addEventListener("hashchange", revealHashTarget);
+
+  // 6. Responsive mobile card labels for multi-column documentation tables
+  document.querySelectorAll(".docs-table-wrap table").forEach(function (table) {
+    var headers = Array.prototype.slice.call(table.querySelectorAll("thead th")).map(function (th) {
+      return (th.textContent || "").trim();
+    });
+    if (headers.length < 2) return;
+    var bodyRows = table.querySelectorAll("tbody tr");
+    if (!bodyRows.length) return;
+    bodyRows.forEach(function (tr) {
+      Array.prototype.slice.call(tr.children).forEach(function (cell, idx) {
+        if (cell.tagName === "TD" && headers[idx]) {
+          cell.setAttribute("data-label", headers[idx]);
+        }
+      });
+    });
+    table.classList.add("docs-table-cards");
+  });
 })();

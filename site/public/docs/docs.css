@@ -238,6 +238,34 @@ html[data-theme-mode="dark"] .docs-page .theme-toggle .icon-moon { display: none
   border-bottom: 1px solid var(--border);
 }
 
+.docs-mobile-site-links {
+  display: none;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding-bottom: 0.9rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.docs-mobile-site-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--r-full);
+  border: 1px solid var(--border);
+  background: var(--surface-tint);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.docs-mobile-site-links a:hover {
+  border-color: var(--brand);
+  color: var(--doc-link);
+}
+
 .docs-sidebar-close {
   width: 38px;
   height: 38px;
@@ -325,7 +353,7 @@ html[data-theme-mode="dark"] .docs-page .theme-toggle .icon-moon { display: none
 }
 
 .docs-article {
-  max-width: 78ch;
+  max-width: 86ch;
 }
 
 .docs-breadcrumbs {
@@ -497,7 +525,7 @@ html[data-theme-mode="dark"] .docs-page .theme-toggle .icon-moon { display: none
   font-size: 1rem;
   line-height: 1.76;
   color: var(--text);
-  max-width: 68ch;
+  max-width: 76ch;
 }
 
 .docs-prose > * + * {
@@ -707,27 +735,28 @@ html[data-theme-mode="dark"] .docs-page .theme-toggle .icon-moon { display: none
 .docs-table-wrap table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
 .docs-table-wrap th {
   text-align: left;
-  padding: 0.72rem 0.95rem;
+  padding: 0.64rem 0.8rem;
   background: var(--surface-tint);
   border-bottom: 1px solid var(--border);
   font-family: var(--font-display);
   font-stretch: 82%;
   font-variation-settings: "wdth" 82;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .docs-table-wrap td {
-  padding: 0.68rem 0.95rem;
+  padding: 0.62rem 0.8rem;
   border-top: 1px solid var(--border);
   color: var(--text-secondary);
   vertical-align: top;
@@ -893,6 +922,18 @@ html[data-theme-mode="dark"] .docs-prose .docs-status-note--remaining > strong:f
   margin-top: 2.5rem;
   padding-top: 1.5rem;
   border-top: 2px solid var(--border);
+}
+
+.docs-prose > .docs-subdoc:first-child {
+  margin-top: 0.5rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.docs-subdoc > h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .docs-subdoc-meta {
@@ -1171,8 +1212,7 @@ html[data-theme-mode="dark"] .docs-prose .docs-status-note--remaining > strong:f
 }
 
 .docs-search-dialog::backdrop {
-  background: rgba(15, 27, 30, 0.58);
-  backdrop-filter: blur(4px);
+  background: rgba(10, 18, 22, 0.62);
 }
 
 .docs-search-wrap {
@@ -1357,6 +1397,19 @@ html[data-theme-mode="dark"] .docs-prose .docs-status-note--remaining > strong:f
   .docs-sidebar-head {
     display: flex;
   }
+  .docs-mobile-site-links {
+    display: flex;
+  }
+  .docs-sidebar-toggle,
+  .docs-sidebar-close,
+  .docs-page .theme-toggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .docs-nav-list a {
+    min-height: 44px;
+    padding: 0.55rem 0.75rem;
+  }
   .docs-sidebar-backdrop.is-open {
     display: block;
   }
@@ -1365,10 +1418,112 @@ html[data-theme-mode="dark"] .docs-prose .docs-status-note--remaining > strong:f
   }
 }
 
+@media (max-width: 680px) {
+  .docs-table-wrap {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .docs-table-wrap table.docs-table-cards {
+    display: block;
+  }
+  .docs-table-wrap table.docs-table-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .docs-table-wrap table.docs-table-cards tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .docs-table-wrap table.docs-table-cards tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 0.95rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+  }
+  .docs-table-wrap table.docs-table-cards tbody td {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.16rem;
+    padding: 0;
+    border: 0;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+  .docs-table-wrap table.docs-table-cards tbody td:first-child {
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .docs-table-wrap table.docs-table-cards tbody td::before {
+    content: attr(data-label);
+    font-family: var(--font-display);
+    font-stretch: 82%;
+    font-variation-settings: "wdth" 82;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .docs-table-wrap table.docs-table-cards code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
 @media (max-width: 600px) {
+  .docs-search-btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0.35rem;
+  }
   .docs-search-btn-label,
   .docs-search-kbd {
     display: none;
+  }
+  .docs-hero {
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+  .docs-hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+  .docs-hero-actions .btn {
+    width: 100%;
+    padding: 0.62rem 0.75rem;
+    font-size: 0.85rem;
+    white-space: normal;
+    text-align: center;
+  }
+  .docs-search-dialog {
+    width: calc(100vw - 1.5rem);
+    max-height: 85dvh;
+    margin: 0.75rem auto auto;
+  }
+  .docs-search-hit-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
   }
   .docs-pager {
     grid-template-columns: 1fr;
@@ -1378,7 +1533,7 @@ html[data-theme-mode="dark"] .docs-prose .docs-status-note--remaining > strong:f
     align-items: flex-start;
   }
   .docs-stat-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .docs-header-inner {
     padding-inline: 0.75rem;
@@ -1387,13 +1542,10 @@ html[data-theme-mode="dark"] .docs-prose .docs-status-note--remaining > strong:f
   .docs-portal-pill {
     display: none;
   }
-  .docs-article {
-    padding-inline: 1rem;
-  }
-  .docs-prose code,
-  .docs-prose a,
-  .docs-prose td,
-  .docs-prose th,
+  .docs-prose p code,
+  .docs-prose li code,
+  .docs-prose p a,
+  .docs-prose li a,
   .docs-entry {
     overflow-wrap: anywhere;
     word-break: break-word;
@@ -1403,11 +1555,6 @@ html[data-theme-mode="dark"] .docs-prose .docs-status-note--remaining > strong:f
     word-break: normal;
   }
   .docs-prose pre {
-    max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-  .docs-table-wrap {
     max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
