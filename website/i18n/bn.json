@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>প্রতি কাজের বিল, সীমা বা সার্ভার বিভ্রাট নেই।</strong>",
   "wla.s4.h2": "সৎ সতর্কতা",
   "wla.s4.p": "ভুল হলে তা লগে <em>প্রত্যাখ্যাত</em> হয়, ডিস্কে নয়। দেখুন <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">সব জ্ঞাত ব্যর্থতা</a>।",
-  "simple.update.latest.title": "Quenderin 0.6.4: ডেস্কটপ প্রকাশিত, কম্পোজারে ডিক্টেশন",
+  "simple.update.latest.title": "Quenderin-এ Muse Glimmer 1.5 (30B): টেক্সট চ্যাট ও স্থির-চিত্র ভিশন",
   "catalog.filter.search": "নাম, কাজ বা কোয়ান্টাইজেশন দিয়ে মডেল খুঁজুন…",
   "catalog.filter.clear": "খোঁজ মুছুন",
   "catalog.filter.all": "সবগুলো (28)",

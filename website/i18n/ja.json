@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>従量課金・回数制限・サーバー障害なし。</strong>",
   "wla.s4.h2": "率直な注意点",
   "wla.s4.p": "小規模モデルが誤っても最悪でログへの<em>拒否</em>にとどまります。<a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">既知の制限</a>を公開しています。",
-  "simple.update.latest.title": "Quenderin 0.6.4: デスクトップ版を公開、入力欄で音声入力",
+  "simple.update.latest.title": "Quenderin で Muse Glimmer 1.5 (30B)：テキストチャットと静止画認識",
   "catalog.filter.search": "モデル名・用途・量子化で絞り込み…",
   "catalog.filter.clear": "検索をクリア",
   "catalog.filter.all": "すべて (28)",

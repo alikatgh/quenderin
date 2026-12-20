@@ -552,7 +552,7 @@
   "wla.s3.l2": "<strong>بلا رسوم أو حدود استخدام أو انقطاع خوادم.</strong>",
   "wla.s4.h2": "التحذير الصادق",
   "wla.s4.p": "أسوأ احتمال عند خطأ النموذج هو فعل <em>مرفوض</em> في السجل. ننشر <a href=\"https://github.com/alikatgh/quenderin/blob/main/docs/KNOWN_FAILURE_MODES.md\" rel=\"noopener\">كل الأعطال المعروفة</a>.",
-  "simple.update.latest.title": "Quenderin 0.6.4: إصدار سطح المكتب والإملاء في مربع الكتابة",
+  "simple.update.latest.title": "Muse Glimmer 1.5 (30B) في Quenderin: محادثة نصية ورؤية للصور الثابتة",
   "catalog.filter.search": "تصفية النماذج بالاسم أو المهمة أو التكميم…",
   "catalog.filter.clear": "مسح البحث",
   "catalog.filter.all": "الكل (28)",
