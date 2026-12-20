@@ -126,6 +126,12 @@ function start() {
           var tpl = t('catalog.filter.count', 'Showing {shown} of {total} models');
           countEl.textContent = tpl.replace('{shown}', String(shown)).replace('{total}', String(rows.length));
         }
+        var allChip = chips.find(function (btn) {
+          return btn.getAttribute('data-catalog-tier') === 'all';
+        });
+        if (allChip && /\(\d+\)/.test(allChip.textContent || '')) {
+          allChip.textContent = allChip.textContent.replace(/\(\d+\)/, '(' + rows.length + ')');
+        }
         if (emptyEl) emptyEl.hidden = shown > 0;
       }
 

@@ -12,6 +12,7 @@ off-grid-mobile/
 # --- Dependencies ---
 # Ignore the directory where npm installs packages.
 node_modules/
+.astro/
 
 # --- Build output ---
 # Ignore compiled TypeScript/JavaScript files if you have a build step.

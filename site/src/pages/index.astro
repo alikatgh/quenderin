@@ -1,0 +1,162 @@
+---
+import HomeLayout from '../layouts/HomeLayout.astro';
+import MobileNavDrawer, { type NavItem } from '../components/MobileNavDrawer';
+
+const drawerLinks: NavItem[] = [
+  { href: './', label: 'Home', languageLink: true },
+  { href: 'tell-me-more', label: 'Tell me more', i18nKey: 'simple.more', languageLink: true },
+  { href: 'models', label: 'Models', i18nKey: 'nav.models', languageLink: true },
+  { href: 'download', label: 'Download', i18nKey: 'nav.download', languageLink: true },
+  { href: 'docs/', label: 'Docs', i18nKey: 'nav.docs', languageLink: true },
+  { href: 'blog', label: 'Blog', i18nKey: 'nav.blog', languageLink: true },
+  { href: 'changelog', label: "What's new", i18nKey: 'nav.changelog', languageLink: true },
+  { href: 'faq', label: 'FAQ', i18nKey: 'nav.faq', languageLink: true },
+  { href: 'privacy', label: 'Privacy', i18nKey: 'foot.legal.privacy', languageLink: true },
+  { href: 'https://github.com/alikatgh/quenderin', label: 'GitHub', external: true },
+];
+---
+
+<HomeLayout>
+  <header class="simple-topbar">
+    <div class="simple-header simple-wrap">
+      <a class="brand" href="./" aria-label="Quenderin home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">Quenderin</span>
+      </a>
+      <div class="simple-controls">
+        <a class="simple-docs-link" href="docs/" data-language-link>
+          <span class="qi qi-book-open" aria-hidden="true"></span>
+          <span data-i18n="nav.docs">Docs</span>
+        </a>
+        <a
+          class="simple-github"
+          href="https://github.com/alikatgh/quenderin"
+          rel="noopener"
+          aria-label="Quenderin source code on GitHub"
+          title="Source code on GitHub"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.575.106.785-.25.785-.555 0-.273-.01-.998-.015-1.96-3.196.694-3.87-1.54-3.87-1.54-.523-1.33-1.276-1.683-1.276-1.683-1.043-.713.08-.699.08-.699 1.153.082 1.76 1.184 1.76 1.184 1.025 1.757 2.69 1.25 3.345.955.103-.743.4-1.25.728-1.538-2.552-.29-5.236-1.276-5.236-5.677 0-1.254.448-2.28 1.183-3.083-.119-.29-.513-1.46.112-3.043 0 0 .965-.309 3.163 1.178a11 11 0 0 1 5.76 0c2.196-1.487 3.16-1.178 3.16-1.178.626 1.583.232 2.753.114 3.043.737.803 1.182 1.829 1.182 3.083 0 4.412-2.688 5.384-5.248 5.668.413.357.78 1.06.78 2.137 0 1.543-.014 2.787-.014 3.166 0 .308.207.668.79.554A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z" />
+          </svg>
+        </a>
+        <div class="lang-picker">
+          <svg class="lang-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.2" />
+            <path d="M3 12h18" />
+            <path d="M12 2.8c2.6 2.9 2.6 15.5 0 18.4M12 2.8c-2.6 2.9-2.6 15.5 0 18.4" />
+          </svg>
+          <select class="lang-select" aria-label="Language">
+            <option value="en">English</option>
+            <option value="zh">中文</option>
+            <option value="hi">हिन्दी</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+            <option value="ar">العربية</option>
+            <option value="bn">বাংলা</option>
+            <option value="pt">Português</option>
+            <option value="ru">Русский</option>
+            <option value="id">Bahasa Indonesia</option>
+            <option value="ja">日本語</option>
+            <option value="ko">한국어</option>
+          </select>
+          <svg class="lang-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </div>
+        <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+          </svg>
+        </button>
+        <MobileNavDrawer client:load currentSlug="index" items={drawerLinks} />
+      </div>
+    </div>
+  </header>
+
+  <div class="simple-scene">
+    <picture class="simple-art" aria-hidden="true">
+      <source media="(max-width: 1056px)" srcset="assets/art/quenderin-home-20261028-960.webp" />
+      <img src="assets/art/quenderin-home-20261028.webp" alt="" decoding="async" fetchpriority="high" />
+    </picture>
+
+    <main class="simple-main simple-wrap" id="main">
+      <div class="simple-hero">
+        <div class="simple-intro">
+          <h1 data-i18n="simple.title">AI on your device.</h1>
+          <p class="simple-description" data-i18n="simple.body">
+            Quenderin runs language models on your Mac or iPhone. Download a model, then chat offline.
+          </p>
+          <p class="simple-note" data-i18n="simple.note.local">
+            Free and open source. Local chat needs no account or subscription.
+          </p>
+          <a class="simple-more" href="tell-me-more" data-language-link>
+            <span data-i18n="simple.more">Tell me more</span>
+            <span class="simple-arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
+
+        <div class="simple-downloads">
+          <div class="store-actions">
+            <a
+              class="store-link"
+              href="https://apps.apple.com/app/id6789854363?platform=mac"
+              rel="noopener"
+              aria-label="Download Quenderin for Mac on the App Store"
+            >
+              <span class="store-platform">
+                <img src="icons/mac.svg" width="22" height="22" alt="" /> macOS
+              </span>
+              <img src="assets/app-store-badge.svg" alt="Download on the App Store" width="150" height="50" />
+            </a>
+            <a
+              class="store-link"
+              href="https://apps.apple.com/app/id6789854363?platform=iphone"
+              rel="noopener"
+              aria-label="Download Quenderin for iPhone on the App Store"
+            >
+              <span class="store-platform">
+                <img src="icons/iphone.svg" width="22" height="22" alt="" /> iOS
+              </span>
+              <img src="assets/app-store-badge.svg" alt="Download on the App Store" width="150" height="50" />
+            </a>
+          </div>
+          <a class="simple-beta" href="download#android-beta" data-language-link>
+            <img src="icons/android.svg" width="20" height="20" alt="" />
+            <span data-i18n="beta.badge">Android · Closed beta</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a class="simple-platforms" href="download" data-language-link data-i18n="hero.ctaDownload">
+            Other platforms
+          </a>
+        </div>
+      </div>
+
+      <a class="simple-update" href="blog-muse-glimmer-1-5-december-2026" data-language-link>
+        <span class="simple-update-meta">
+          <span>
+            <span class="qi qi-history" aria-hidden="true"></span>
+            <span data-i18n="simple.update.badge">Latest update</span>
+          </span>
+          <time datetime="2026-12-20" dir="ltr">20 Dec 2026</time>
+        </span>
+        <span class="simple-update-title">
+          <span data-i18n="simple.update.latest.title">
+            Muse Glimmer 1.5 (30B) in Quenderin: text chat and still-image vision
+          </span>
+          <span class="simple-update-arrow qi qi-arrow-up-right" aria-hidden="true"></span>
+        </span>
+      </a>
+    </main>
+
+    <footer class="simple-footer simple-wrap">
+      <a href="docs/" data-language-link><span data-i18n="nav.docs">Docs</span></a>
+      <a href="https://github.com/alikatgh/quenderin" rel="noopener" data-i18n="hero.ctaGithub">View the source</a>
+      <a href="blog" data-language-link data-i18n="nav.blog">Blog</a>
+      <a href="privacy" data-language-link data-i18n="foot.legal.privacy">Privacy</a>
+    </footer>
+  </div>
+</HomeLayout>

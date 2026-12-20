@@ -1,0 +1,87 @@
+---
+import '../styles/app.css';
+---
+
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta name="google-site-verification" content="ih4Q2Kbs-aZBxfiZUk2r2jKhyw0uQanjjt-8H4R1qBk" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quenderin — Local AI for Mac and iPhone</title>
+    <meta name="description" content="Quenderin is an open-source app for running language models on your device. Chat works offline after downloading a model. Available for Mac and iPhone." />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <script is:inline src="theme.js"></script>
+    <link rel="canonical" href="https://quenderin.org/" />
+    <link rel="alternate" hreflang="x-default" href="https://quenderin.org/" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="favicon-16.png" sizes="16x16" type="image/png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="site.webmanifest" />
+    <link rel="stylesheet" href="styles.css?v=20261124-craft" />
+    <link rel="stylesheet" href="lucide-icons.css?v=20261122-polish" />
+    <link rel="stylesheet" href="simple-home.css?v=20261124-craft" />
+    <link rel="preload" href="fonts/chunkfive-regular.woff2" as="font" type="font/woff2" crossorigin />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Quenderin" />
+    <meta property="og:title" content="Quenderin — Local AI for Mac and iPhone" />
+    <meta property="og:description" content="Quenderin is an open-source app for running language models on your device. Chat works offline after downloading a model. Available for Mac and iPhone." />
+    <meta property="og:url" content="https://quenderin.org/" />
+    <meta property="og:image" content="https://quenderin.org/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Quenderin — private AI for Mac and iPhone. Available on the App Store." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Quenderin — Local AI for Mac and iPhone" />
+    <meta name="twitter:description" content="Quenderin is an open-source app for running language models on your device. Chat works offline after downloading a model. Available for Mac and iPhone." />
+    <meta name="twitter:image" content="https://quenderin.org/og-image.png" />
+    <meta name="twitter:image:alt" content="Quenderin — private AI for Mac and iPhone. Available on the App Store." />
+
+    <script is:inline type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Quenderin",
+        "applicationCategory": "Productivity",
+        "operatingSystem": "iOS, Android, macOS, Linux",
+        "description": "Quenderin is an open-source app for running language models on your device. Chat works offline after downloading a model. Available for Mac and iPhone.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "url": "https://quenderin.org/",
+        "downloadUrl": "https://apps.apple.com/app/id6789854363",
+        "image": "https://quenderin.org/assets/app/icon-ios.png"
+      }
+    </script>
+    <script is:inline type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "Quenderin",
+        "url": "https://quenderin.org/",
+        "logo": "https://quenderin.org/apple-touch-icon.png",
+        "sameAs": ["https://github.com/alikatgh/quenderin"]
+      }
+    </script>
+    <script is:inline type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Quenderin",
+        "url": "https://quenderin.org/"
+      }
+    </script>
+  </head>
+  <body class="simple-home">
+    <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+    <slot />
+    <script is:inline src="main.js?v=20261124-craft" defer></script>
+    <script is:inline src="i18n.js?v=20261124-craft" defer></script>
+  </body>
+</html>
