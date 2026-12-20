@@ -12,7 +12,7 @@ import java.util.concurrent.CancellationException
 data class GraniteMessage(val role: Role, val content: String) { enum class Role { USER, ASSISTANT } }
 object Granite41 {
     const val SOURCE_REVISION = "0d1625d16df2d54cafb6bc5cb0650aec043f77d6"
-    const val CONVERTER_SHA256 = "301fbf51eb833e8481b4f516b28a23cd374f25db88c3e6e8af8277ecad826248"
+    const val CONVERTER_SHA256 = "a769d65e10e91a8d00c91a214da678f7f88c71790c8a1a5b20a9997a2f36887b"
     const val MINIMUM_MEMORY_BYTES = 34_359_738_368L
     const val MAXIMUM_MODEL_BYTES = 34_359_738_368L
     fun requiredMemory(bytes: Long): Long = maxOf(MINIMUM_MEMORY_BYTES, (bytes * 13 + 9) / 10 + 536_870_912L)

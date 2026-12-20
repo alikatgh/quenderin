@@ -15,7 +15,7 @@ public struct GraniteMessage: Sendable, Equatable {
 }
 public enum Granite41 {
     public static let sourceRevision = "0d1625d16df2d54cafb6bc5cb0650aec043f77d6"
-    public static let converterSHA256 = "301fbf51eb833e8481b4f516b28a23cd374f25db88c3e6e8af8277ecad826248"
+    public static let converterSHA256 = "a769d65e10e91a8d00c91a214da678f7f88c71790c8a1a5b20a9997a2f36887b"
     public static let minimumMemoryBytes: Int64 = 34_359_738_368
     public static let maximumModelBytes: Int64 = 34_359_738_368
     public static func requiredMemory(bytes: Int64) -> Int64 { max(minimumMemoryBytes, (bytes * 13 + 9) / 10 + 536_870_912) }
