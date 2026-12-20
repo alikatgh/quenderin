@@ -61,6 +61,12 @@ test('marketing and documentation pages link lucide-icons.css and expose Docs na
     assert.ok(html.includes('../lucide-icons.css'), `${file} missing ../lucide-icons.css`);
     assert.ok(html.includes('docs.css'), `${file} missing docs.css`);
     assert.ok(!html.includes('/Users/'), `${file} leaked local checkout path`);
+    assert.ok(
+      !/88:0A:CA:18|8B:38:F4:E5|A5:34:0E:4D|QuenderinSigning|signing\.schema|\.local\/varlock|Still waiting on Albert|chatgpt\.com\/c\/|4700414835984777148|135196272|Дьулус|Chrome profile/i.test(
+        html
+      ),
+      `${file} must not publish internal signing, release-ops, or owner handoff details`
+    );
   }
 
   const stripTags = (s) => {
