@@ -1,0 +1,557 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-qteal: #2e7680;
+  --color-qteal-dark: #164c58;
+  --color-qteal-light: #5fa8b0;
+  --color-qcopper: #a35620;
+  --color-qcopper-hover: #8c4716;
+  --color-qpaper: #f7f6f1;
+  --color-qink: #0f1b1e;
+  --font-display: 'DINish', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-slab: 'ChunkFive', 'DINish', Georgia, serif;
+}
+
+/* ============================================================================
+   Quenderin Modern Mobile-First Shell & Responsive Overrides (Astro + Tailwind v4)
+   Eliminates horizontal overflow, cramped headers, clipped tables/code blocks,
+   and dark-mode/RTL collisions across all 41 top-level pages.
+   ============================================================================ */
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+}
+
+/* Prevent long SHA-256 digests, URLs, or file paths from blowing out 320px–430px viewports */
+.legal code,
+.legal a,
+.download-page code,
+.detail-page code,
+.release-model a,
+.blog-list a {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.codeblock pre code,
+pre code {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.codeblock,
+pre {
+  max-width: 100%;
+}
+
+/* Unified Site Header (replaces fragmented site-header / legal-header / post-nav) */
+.site-header[data-q-header] {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--header-surface);
+  border-bottom: 1px solid var(--header-border);
+  color: var(--header-text);
+  color-scheme: dark;
+  --text: var(--header-text);
+  --text-secondary: var(--header-secondary);
+  --border: var(--header-border);
+  --brand: var(--header-accent);
+  --accent-soft: var(--header-hover);
+}
+
+.q-header-inner {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3.5vw, 2rem);
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.q-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--header-text);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.q-brand:hover {
+  color: #ffffff;
+}
+
+.q-desktop-nav {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+@media (min-width: 960px) {
+  .q-desktop-nav {
+    display: flex;
+  }
+}
+
+.q-desktop-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  padding: 0.4rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--header-secondary);
+  white-space: nowrap;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.q-desktop-nav a:hover,
+.q-desktop-nav a[aria-current='page'] {
+  color: #ffffff;
+  background: var(--header-hover);
+}
+
+.q-desktop-nav a.q-nav-cta {
+  margin-inline-start: 0.35rem;
+  padding-inline: 0.9rem;
+  border: 1px solid var(--header-border);
+  color: #ffffff;
+}
+
+.q-desktop-nav a.q-nav-cta:hover {
+  border-color: var(--header-accent);
+  background: var(--header-hover);
+}
+
+.q-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+/* Compact globe-only language selector on narrow screens so header NEVER overflows at 320px */
+.site-header[data-q-header] .lang-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.site-header[data-q-header] .lang-select {
+  min-height: 44px;
+  font-size: 0.84rem;
+  color: var(--header-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+}
+
+.site-header[data-q-header] .lang-select option {
+  color: var(--header-text);
+  background: var(--header-surface);
+}
+
+.site-header[data-q-header] .theme-toggle {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border-color: var(--header-border);
+  color: var(--header-secondary);
+}
+
+.site-header[data-q-header] .theme-toggle:hover {
+  background: var(--header-hover);
+  color: #ffffff;
+  border-color: var(--header-accent);
+}
+
+@media (max-width: 959px) {
+  .site-header[data-q-header] .lang-select,
+  html[dir='rtl'] .site-header[data-q-header] .lang-select {
+    width: 44px;
+    padding: 0;
+    color: transparent;
+  }
+  .site-header[data-q-header] .lang-select:hover,
+  .site-header[data-q-header] .lang-select:focus-visible {
+    color: transparent;
+  }
+  .site-header[data-q-header] .lang-picker .lang-globe,
+  html[dir='rtl'] .site-header[data-q-header] .lang-picker .lang-globe {
+    display: block;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+  .site-header[data-q-header] .lang-picker .lang-chev {
+    display: none;
+  }
+}
+
+/* Mobile slide-over drawer (React 19 island) */
+.q-mobile-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--header-border);
+  background: transparent;
+  color: var(--header-text);
+  cursor: pointer;
+}
+
+.q-mobile-trigger:hover {
+  background: var(--header-hover);
+  border-color: var(--header-accent);
+}
+
+@media (min-width: 960px) {
+  .q-mobile-trigger {
+    display: none;
+  }
+}
+
+.q-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(10, 18, 22, 0.58);
+}
+
+.q-drawer-panel {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  inset-inline-end: 0;
+  z-index: 100;
+  width: min(320px, 88vw);
+  background: var(--surface);
+  color: var(--text);
+  border-inline-start: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: -8px 0 32px rgba(10, 18, 22, 0.24);
+}
+
+.q-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1.1rem;
+  border-bottom: 1px solid var(--border);
+  min-height: 64px;
+}
+
+.q-drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-tint);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.q-drawer-links {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem;
+  gap: 0.25rem;
+}
+
+.q-drawer-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.q-drawer-link:hover,
+.q-drawer-link[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--brand);
+}
+
+.q-drawer-foot {
+  margin-top: auto;
+  padding: 1rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.q-drawer-panel a.btn-primary {
+  background: var(--copper-cta);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.q-drawer-panel a.btn-primary:hover {
+  background: var(--copper-cta-hover);
+  color: #ffffff;
+}
+
+.q-drawer-panel a.btn-ghost {
+  background: var(--surface-tint);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.q-drawer-panel a.btn-ghost:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+/* Homepage mobile polish — crisp 64px topbar (no edge clipping at 320px–430px) + above-the-fold CTA */
+@media (max-width: 720px) {
+  .simple-home .simple-header {
+    padding-block: 0.65rem;
+    gap: 0.5rem;
+  }
+  .simple-home .simple-docs-link,
+  .simple-home .simple-github {
+    display: none;
+  }
+  .simple-home .simple-controls {
+    gap: 0.35rem;
+  }
+  .simple-home .lang-select,
+  html[dir='rtl'] .simple-home .lang-select {
+    width: 44px;
+    padding: 0;
+    color: transparent;
+  }
+  .simple-home .lang-select:hover,
+  .simple-home .lang-select:focus-visible {
+    color: transparent;
+  }
+  .simple-home .simple-controls .lang-picker .lang-globe,
+  html[dir='rtl'] .simple-home .simple-controls .lang-picker .lang-globe {
+    display: block;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+  .simple-home .lang-picker .lang-chev {
+    display: none;
+  }
+}
+
+@media (max-width: 1056px) {
+  .simple-home .simple-scene {
+    --home-scenic-height: clamp(14.5rem, 48vw, 22rem);
+    padding-top: clamp(10.5rem, 36vw, 17.5rem);
+  }
+  .simple-home .simple-art img {
+    object-position: 72% 30%;
+  }
+  .simple-home .simple-scene::before {
+    background: linear-gradient(
+      180deg,
+      rgba(var(--home-canvas-rgb), 0) 28%,
+      rgba(var(--home-canvas-rgb), 0.32) 52%,
+      rgba(var(--home-canvas-rgb), 0.94) 80%,
+      var(--home-canvas) 100%
+    );
+  }
+  .simple-home .simple-main {
+    padding-block: 1rem 1.5rem;
+  }
+  .simple-home .simple-update {
+    margin-top: 1.75rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .simple-home .simple-wrap {
+    padding-inline: 1rem;
+  }
+  .simple-home .store-actions {
+    gap: 0.75rem;
+  }
+  .simple-home .store-link > img {
+    width: 100%;
+    max-width: 138px;
+    height: auto;
+  }
+  .simple-home .simple-downloads {
+    gap: 0.35rem 0.75rem;
+  }
+}
+
+@media (max-width: 340px) {
+  .simple-home .store-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Tell-me-more mobile jump strip: clean horizontal scroll bar instead of a tall 3-row pile */
+@media (max-width: 860px) {
+  .detail-page .detail-index {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 0.35rem;
+    padding-block: 0.55rem;
+  }
+  .detail-page .detail-index::-webkit-scrollbar {
+    display: none;
+  }
+  .detail-page .detail-index a {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+/* Mobile-friendly model cards + responsive table container */
+@media (max-width: 720px) {
+  .table-wrap {
+    margin-inline: -0.25rem;
+    border-radius: 10px;
+  }
+  .spec-table th,
+  .spec-table td {
+    padding: 0.7rem 0.75rem;
+    font-size: 0.82rem;
+  }
+  .compare-table th,
+  .compare-table td {
+    white-space: normal;
+    min-width: 110px;
+  }
+  .legal {
+    padding-inline: 1.1rem;
+    padding-block: 1.75rem 3rem;
+  }
+  .legal h1 {
+    font-size: clamp(1.85rem, 8vw, 2.4rem);
+    line-height: 1.12;
+  }
+  .legal h2 {
+    font-size: 1.32rem;
+    margin-top: 2rem;
+  }
+  .post-foot {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .footer-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 1rem;
+  }
+  .footer-base {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}
+
+/* React Mobile Model Cards (shown on narrow screens when hydrated, replacing awkward 5-col table scroll) */
+.q-mobile-catalog-cards {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .q-catalog-mobile-enhanced .q-mobile-catalog-cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+  .q-catalog-mobile-enhanced .table-wrap {
+    display: none;
+  }
+}
+
+.q-model-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 0.95rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.q-model-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.q-model-card-name {
+  font-weight: 600;
+  font-size: 0.96rem;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  text-decoration: none;
+}
+
+.q-model-card-name:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
+
+.q-model-card-role {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.q-model-card-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.85rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .q-drawer-panel,
+  .q-drawer-link,
+  .q-desktop-nav a {
+    transition: none;
+  }
+}

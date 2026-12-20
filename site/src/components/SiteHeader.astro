@@ -1,0 +1,104 @@
+---
+import MobileNavDrawer, { type NavItem } from './MobileNavDrawer';
+
+interface Props {
+  currentSlug: string;
+}
+
+const { currentSlug } = Astro.props;
+
+const desktopLinks: NavItem[] = [
+  { href: 'tell-me-more', label: 'Overview', i18nKey: 'simple.more', languageLink: true },
+  { href: 'models', label: 'Models', i18nKey: 'nav.models', languageLink: true },
+  { href: 'blog', label: 'Blog', i18nKey: 'nav.blog', languageLink: true },
+  { href: 'docs/', label: 'Docs', i18nKey: 'nav.docs', languageLink: true },
+  { href: 'faq', label: 'FAQ', i18nKey: 'nav.faq', languageLink: true },
+];
+
+const drawerLinks: NavItem[] = [
+  { href: './', label: 'Home', languageLink: true },
+  { href: 'tell-me-more', label: 'Overview', i18nKey: 'simple.more', languageLink: true },
+  { href: 'models', label: 'Models', i18nKey: 'nav.models', languageLink: true },
+  { href: 'download', label: 'Download', i18nKey: 'nav.download', languageLink: true },
+  { href: 'docs/', label: 'Docs', i18nKey: 'nav.docs', languageLink: true },
+  { href: 'blog', label: 'Blog', i18nKey: 'nav.blog', languageLink: true },
+  { href: 'changelog', label: "What's new", i18nKey: 'nav.changelog', languageLink: true },
+  { href: 'faq', label: 'FAQ', i18nKey: 'nav.faq', languageLink: true },
+  { href: 'privacy', label: 'Privacy', i18nKey: 'foot.legal.privacy', languageLink: true },
+  { href: 'https://github.com/alikatgh/quenderin', label: 'GitHub', external: true },
+];
+---
+
+<header class="site-header" data-q-header>
+  <div class="q-header-inner">
+    <a class="brand q-brand" href="./" data-language-link aria-label="Quenderin home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Quenderin</span>
+    </a>
+
+    <nav class="q-desktop-nav" aria-label="Primary">
+      {desktopLinks.map((item) => {
+        const clean = item.href.replace(/\/$/, '');
+        const active = clean === currentSlug || (clean === 'blog' && currentSlug.startsWith('blog-'));
+        return (
+          <a
+            href={item.href}
+            data-language-link
+            aria-current={active ? 'page' : undefined}
+          >
+            {item.i18nKey ? <span data-i18n={item.i18nKey}>{item.label}</span> : item.label}
+          </a>
+        );
+      })}
+      <a
+        href="https://github.com/alikatgh/quenderin"
+        rel="noopener"
+        aria-label="Quenderin source code on GitHub"
+      >
+        GitHub
+      </a>
+      <a href="download" data-language-link class="q-nav-cta" aria-current={currentSlug === 'download' ? 'page' : undefined}>
+        <span data-i18n="nav.download">Download</span>
+      </a>
+    </nav>
+
+    <div class="q-header-controls">
+      <div class="lang-picker">
+        <svg class="lang-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.2" />
+          <path d="M3 12h18" />
+          <path d="M12 2.8c2.6 2.9 2.6 15.5 0 18.4M12 2.8c-2.6 2.9-2.6 15.5 0 18.4" />
+        </svg>
+        <select class="lang-select" aria-label="Language">
+          <option value="en">English</option>
+          <option value="zh">中文</option>
+          <option value="hi">हिन्दी</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
+          <option value="ar">العربية</option>
+          <option value="bn">বাংলা</option>
+          <option value="pt">Português</option>
+          <option value="ru">Русский</option>
+          <option value="id">Bahasa Indonesia</option>
+          <option value="ja">日本語</option>
+          <option value="ko">한국어</option>
+        </select>
+        <svg class="lang-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </div>
+
+      <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+        </svg>
+      </button>
+
+      <MobileNavDrawer client:load currentSlug={currentSlug} items={drawerLinks} />
+    </div>
+  </div>
+</header>

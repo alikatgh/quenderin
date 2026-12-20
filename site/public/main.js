@@ -1,0 +1,172 @@
+// Quenderin marketing site — tiny, dependency-free, first-party only.
+(function () {
+  "use strict";
+
+  // Footer year
+  var yearEl = document.getElementById("year");
+  if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+
+  // Mobile nav toggle
+  var toggle = document.querySelector(".nav-toggle");
+  var menu = document.getElementById("nav-menu");
+  if (toggle && menu) {
+    toggle.addEventListener("click", function () {
+      var open = menu.classList.toggle("open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    menu.querySelectorAll("a").forEach(function (link) {
+      link.addEventListener("click", function () {
+        menu.classList.remove("open");
+        toggle.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+
+  // Reveal on scroll (opacity only — never geometry)
+  document.documentElement.classList.add("js");   // enables the .reveal hidden state (see styles.css)
+  var reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && reveals.length) {
+    var io = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in");
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { rootMargin: "0px 0px -10% 0px", threshold: 0.05 }
+    );
+    reveals.forEach(function (el) { io.observe(el); });
+  } else {
+    reveals.forEach(function (el) { el.classList.add("in"); });
+  }
+
+  // 3D tilt on the hero product window (Stripe pattern: small cap, expo reset)
+  var tiltWrap = document.querySelector(".hero-visual");
+  var tiltEl = document.querySelector(".hero-visual .app-window");
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var finePointer = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+  if (tiltWrap && tiltEl && !reduceMotion && finePointer) {
+    var CAP = 6; // degrees
+    tiltWrap.addEventListener("mousemove", function (e) {
+      var r = tiltWrap.getBoundingClientRect();
+      var px = (e.clientX - r.left) / r.width - 0.5;
+      var py = (e.clientY - r.top) / r.height - 0.5;
+      tiltEl.style.transition = "transform 0.08s linear";
+      tiltEl.style.transform = "rotateY(" + (px * CAP).toFixed(2) + "deg) rotateX(" + (-py * CAP).toFixed(2) + "deg)";
+    });
+    tiltWrap.addEventListener("mouseleave", function () {
+      tiltEl.style.transition = "transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)";
+      tiltEl.style.transform = "rotateY(0deg) rotateX(0deg)";
+    });
+  }
+
+  // Scroll-aware header: a touch more presence once you leave the hero
+  var header = document.querySelector(".site-header");
+  if (header) {
+    var onScroll = function () { header.classList.toggle("scrolled", window.scrollY > 8); };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+  }
+
+  // Scroll-spy: highlight the nav link for the section currently in view
+  var spyLinks = Array.prototype.slice.call(document.querySelectorAll('.nav-menu a[href^="#"]'));
+  var spySections = spyLinks
+    .map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); })
+    .filter(Boolean);
+  if ("IntersectionObserver" in window && spySections.length) {
+    var visibleIds = new Set();
+    var spy = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) visibleIds.add(entry.target.id);
+          else visibleIds.delete(entry.target.id);
+        });
+        var activeSection = spySections.find(function (s) { return visibleIds.has(s.id); });
+        var activeId = activeSection ? activeSection.id : "";
+        spyLinks.forEach(function (a) {
+          a.classList.toggle("is-active", Boolean(activeId) && a.getAttribute("href") === "#" + activeId);
+        });
+      },
+      { rootMargin: "-45% 0px -50% 0px", threshold: 0 }
+    );
+    spySections.forEach(function (s) { spy.observe(s); });
+  }
+
+  // Service worker — make the site itself work offline (fitting for an offline-first product)
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    });
+  }
+
+  // Back-to-top — injected so it lives on every page without per-page markup
+  var toTop = document.createElement("button");
+  toTop.className = "to-top";
+  toTop.type = "button";
+  toTop.setAttribute("aria-label", "Back to top");
+  toTop.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  document.body.appendChild(toTop);
+  toTop.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
+  var toggleToTop = function () { toTop.classList.toggle("show", window.scrollY > 600); };
+  toggleToTop();
+  window.addEventListener("scroll", toggleToTop, { passive: true });
+
+  // Copy-to-clipboard buttons (brief ✓ feedback, language-agnostic)
+  document.querySelectorAll(".copy-btn[data-copy-target]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var t = document.getElementById(btn.getAttribute("data-copy-target"));
+      if (!t || !navigator.clipboard) return;
+      navigator.clipboard.writeText(t.textContent.trim()).then(function () {
+        btn.classList.add("copied");
+        setTimeout(function () { btn.classList.remove("copied"); }, 1600);
+      }).catch(function () {});
+    });
+  });
+
+  // Feature accordion — the whole card toggles its "more" panel; one open at a time.
+  // The <button> inside the h3 carries the semantics (aria-expanded/aria-controls, APG
+  // pattern); the card-wide handler is a convenience layer on top. Links inside a panel
+  // (e.g. the GitHub link) must keep working, so clicks on/inside <a> are left alone.
+  var accCells = Array.prototype.slice.call(document.querySelectorAll("#feat-acc .acc"));
+  if (accCells.length) {
+    var setOpen = function (cell, open) {
+      cell.classList.toggle("open", open);
+      var btn = cell.querySelector(".acc-btn");
+      if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    accCells.forEach(function (cell) {
+      cell.addEventListener("click", function (e) {
+        if (e.target.closest("a")) return;                    // links navigate, never toggle
+        // Selecting text inside THIS card isn't a toggle gesture — but a selection elsewhere
+        // on the page must not dead-switch the accordion (live-caught: a stray hero selection
+        // silently ate every card click).
+        var sel = window.getSelection && window.getSelection();
+        if (sel && !sel.isCollapsed && sel.anchorNode && cell.contains(sel.anchorNode)) return;
+        var wasOpen = cell.classList.contains("open");
+        accCells.forEach(function (other) { setOpen(other, false); });      // accordion: one open
+        setOpen(cell, !wasOpen);
+      });
+      // Keyboard on the real button: prevent the card handler double-firing on Enter/Space
+      // (a button click bubbles to the card, which is the same toggle — fine — but the
+      // card handler already runs once; nothing extra needed. The button exists so the
+      // toggle is reachable and announced by keyboard/AT.)
+    });
+  }
+
+  // Scroll-progress bar (injected) — a thin brand line tracking read progress
+  var prog = document.createElement("div");
+  prog.className = "scroll-progress";
+  prog.setAttribute("aria-hidden", "true");
+  document.body.appendChild(prog);
+  var updateProg = function () {
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    prog.style.transform = "scaleX(" + (max > 0 ? (h.scrollTop / max).toFixed(4) : 0) + ")";
+  };
+  updateProg();
+  window.addEventListener("scroll", updateProg, { passive: true });
+  window.addEventListener("resize", updateProg, { passive: true });
+
+})();

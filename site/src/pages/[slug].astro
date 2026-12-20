@@ -1,0 +1,72 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import MobileCatalogBridge from '../components/MobileCatalogBridge';
+import pages from '../data/pages.json';
+
+interface PageEntry {
+  slug: string;
+  title: string;
+  titleI18n: string | null;
+  description: string;
+  descriptionI18n: string | null;
+  canonical: string;
+  ogType: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImage: string;
+  ogImageAlt: string;
+  articlePublishedTime: string | null;
+  twitterTitle: string;
+  twitterDescription: string;
+  jsonLd: string[];
+  inlineStyles: string[];
+  extraStyles: string[];
+  bodyClass: string;
+  isBlogPost: boolean;
+  mainId: string;
+  mainClass: string;
+  mainHtml: string;
+  usesModelCatalog: boolean;
+  usesPostJs: boolean;
+  usesGradientJs: boolean;
+  usesI18n: boolean;
+  inlineScripts: string[];
+}
+
+export function getStaticPaths() {
+  return (pages as PageEntry[]).map((page) => ({
+    params: { slug: page.slug },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props as { page: PageEntry };
+---
+
+<SiteLayout
+  slug={page.slug}
+  title={page.title}
+  titleI18n={page.titleI18n}
+  description={page.description}
+  descriptionI18n={page.descriptionI18n}
+  canonical={page.canonical}
+  ogType={page.ogType}
+  ogTitle={page.ogTitle}
+  ogDescription={page.ogDescription}
+  ogImage={page.ogImage}
+  ogImageAlt={page.ogImageAlt}
+  articlePublishedTime={page.articlePublishedTime}
+  twitterTitle={page.twitterTitle}
+  twitterDescription={page.twitterDescription}
+  jsonLd={page.jsonLd}
+  extraStyles={page.extraStyles}
+  inlineStyles={page.inlineStyles}
+  bodyClass={page.bodyClass}
+  usesModelCatalog={page.usesModelCatalog}
+  usesPostJs={page.usesPostJs}
+  usesGradientJs={page.usesGradientJs}
+  inlineScripts={page.inlineScripts}
+>
+  <main id={page.mainId} class={page.mainClass || undefined} set:html={page.mainHtml} />
+  {page.usesModelCatalog && <MobileCatalogBridge client:load />}
+</SiteLayout>

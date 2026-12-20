@@ -555,7 +555,7 @@
   "simple.update.latest.title": "Quenderin 集成 Muse Glimmer 1.5 (30B)：文本对话与静态图像理解",
   "catalog.filter.search": "按名称、用途或量化格式筛选模型…",
   "catalog.filter.clear": "清除搜索",
-  "catalog.filter.all": "全部 (28)",
+  "catalog.filter.all": "全部 (29)",
   "catalog.filter.phone": "手机 · ≤4 GB 内存",
   "catalog.filter.laptop": "笔记本 · ≤12 GB 内存",
   "catalog.filter.workstation": "工作站 · 16+ GB",

@@ -1,0 +1,126 @@
+---
+import '../styles/app.css';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+
+export interface SiteLayoutProps {
+  slug: string;
+  title: string;
+  titleI18n?: string | null;
+  description: string;
+  descriptionI18n?: string | null;
+  canonical: string;
+  ogType?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImage?: string;
+  ogImageAlt?: string;
+  articlePublishedTime?: string | null;
+  twitterTitle?: string;
+  twitterDescription?: string;
+  jsonLd?: string[];
+  extraStyles?: string[];
+  inlineStyles?: string[];
+  bodyClass?: string;
+  usesModelCatalog?: boolean;
+  usesPostJs?: boolean;
+  usesGradientJs?: boolean;
+  inlineScripts?: string[];
+}
+
+const {
+  slug,
+  title,
+  titleI18n,
+  description,
+  descriptionI18n,
+  canonical,
+  ogType = 'website',
+  ogTitle = title,
+  ogDescription = description,
+  ogImage = 'https://quenderin.org/og-image.png',
+  ogImageAlt = 'Quenderin — private AI for Mac and iPhone.',
+  articlePublishedTime,
+  twitterTitle = title,
+  twitterDescription = description,
+  jsonLd = [],
+  extraStyles = [],
+  inlineStyles = [],
+  bodyClass = '',
+  usesModelCatalog = false,
+  usesPostJs = false,
+  usesGradientJs = false,
+  inlineScripts = [],
+} = Astro.props as SiteLayoutProps;
+---
+
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {titleI18n ? <title data-i18n={titleI18n}>{title}</title> : <title>{title}</title>}
+    {descriptionI18n ? (
+      <meta name="description" data-i18n-content={descriptionI18n} content={description} />
+    ) : (
+      <meta name="description" content={description} />
+    )}
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <script is:inline src="theme.js"></script>
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="favicon-16.png" sizes="16x16" type="image/png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="site.webmanifest" />
+    <link rel="stylesheet" href="styles.css?v=20261124-craft" />
+    <link rel="stylesheet" href="lucide-icons.css?v=20261122-polish" />
+    {extraStyles.map((css) => (
+      <link rel="stylesheet" href={`${css}?v=20261124-craft`} />
+    ))}
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content="Quenderin" />
+    <meta property="og:title" content={ogTitle} />
+    <meta property="og:description" content={ogDescription} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    {articlePublishedTime && <meta property="article:published_time" content={articlePublishedTime} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={twitterTitle} />
+    <meta name="twitter:description" content={twitterDescription} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
+
+    {jsonLd.map((ld) => (
+      <script
+        is:inline
+        type="application/ld+json"
+        id={ld.includes('Quenderin curated model catalog') ? 'model-catalog-schema' : undefined}
+        set:html={ld}
+      />
+    ))}
+    {inlineStyles.map((css) => (
+      <style is:inline set:html={css} />
+    ))}
+  </head>
+  <body class={bodyClass || undefined}>
+    <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+    <SiteHeader currentSlug={slug} />
+    <slot />
+    <SiteFooter />
+    {usesGradientJs && <script is:inline src="gradient.js?v=20261124-craft" defer></script>}
+    <script is:inline src="main.js?v=20261124-craft" defer></script>
+    <script is:inline src="i18n.js?v=20261124-craft" defer></script>
+    {usesModelCatalog && <script is:inline type="module" src="model-catalog.js?v=20261124-craft"></script>}
+    {usesPostJs && <script is:inline src="post.js?v=20261124-craft" defer></script>}
+    {inlineScripts.map((js) => (
+      <script is:inline set:html={js} />
+    ))}
+  </body>
+</html>
