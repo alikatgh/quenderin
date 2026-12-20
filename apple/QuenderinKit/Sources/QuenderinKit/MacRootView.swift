@@ -232,15 +232,26 @@ public struct MacRootView: View {
                 .id(conversations.currentID)
                 .navigationTitle("")   // the model header below is the title
                 .toolbar {
-                    // Tappable model identity (twin of the mobile chat header) → the model profile.
+                    // Grok-style tappable model pill → model profile & quick switcher.
                     ToolbarItem(placement: .principal) {
                         Button { showProfile = true } label: {
-                            HStack(spacing: 6) {
-                                Circle().fill(p.status).frame(width: 7, height: 7)
-                                Text(model.label).font(.headline).foregroundStyle(p.onSurface)
-                                Text(LocalPace.statusLine(firstUserText: chat.messages.first { $0.role == .user }?.text, badge: "on-device · private"))
-                                    .font(.caption).foregroundStyle(p.statusText).lineLimit(1)
+                            HStack(spacing: 7) {
+                                ModelAvatar(size: 20, modelID: model.id)
+                                Text(model.label)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(p.onSurface)
+                                    .lineLimit(1)
+                                Circle().fill(p.status).frame(width: 6, height: 6)
+                                Text(LocalPace.statusLine(firstUserText: chat.messages.first { $0.role == .user }?.text, badge: "on-device"))
+                                    .font(.caption2).foregroundStyle(p.statusText).lineLimit(1)
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(p.onSurfaceVariant)
                             }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 5)
+                            .background(p.surfaceVariant.opacity(0.75), in: Capsule())
+                            .overlay(Capsule().strokeBorder(p.onSurfaceVariant.opacity(0.16), lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                         .help("About \(model.label)")

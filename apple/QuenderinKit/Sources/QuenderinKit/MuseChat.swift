@@ -70,14 +70,22 @@ public enum MuseChatPrompt {
 }
 
 /// Incremental, bounded protocol parser. Starts after the prompt's `assistant` prefix.
-/// Only to=user (or an omitted recipient) may emit text. Hidden/unknown channels, partial
-/// headers and special tokens never reach the UI; eom continues into the next message.
+/// Only to=user (or an omitted recipient) emits visible answer text. When `includeThinking`
+/// is true (ThinkingMode.show), `to=self` is wrapped in `<think>…</think>` so ChatModel's
+/// ThinkingSplitter surfaces it in the collapsible Thought Process UI. Commentary, tools,
+/// unknown channels, partial headers and special tokens never reach the UI; eom continues
+/// into the next message.
 public struct MuseFinalChannelFilter: Sendable {
-    private enum State: Sendable { case header, body(Bool), nextMessage, stopped }
+    private enum Channel: Sendable { case hidden, user, thinking }
+    private enum State: Sendable { case header, body(Channel), nextMessage, stopped }
+    private let includeThinking: Bool
     private var state: State = .header
     private var buffer = ""
+    private var thinkingOpen = false
     public private(set) var isStopped = false
-    public init() {}
+    public init(includeThinking: Bool = false) {
+        self.includeThinking = includeThinking
+    }
 
     public mutating func feed(_ text: String) -> String {
         guard !isStopped else { return "" }
@@ -92,24 +100,29 @@ public struct MuseFinalChannelFilter: Sendable {
                 }
                 guard buffer[..<delimiter.lowerBound].utf8.count <= 1024 else { stop(); return output }
                 let header = String(buffer[..<delimiter.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-                let visible: Bool
+                let channel: Channel
                 switch header {
-                case "", "to=user": visible = true
-                case "to=self", "to=commentary": visible = false
+                case "", "to=user": channel = .user
+                case "to=self": channel = includeThinking ? .thinking : .hidden
+                case "to=commentary": channel = .hidden
                 default: stop(); return output // tools and unknown protocol fail closed
                 }
                 buffer.removeSubrange(..<delimiter.upperBound)
-                state = .body(visible)
-            case .body(let visible):
+                state = .body(channel)
+            case .body(let channel):
                 guard let start = buffer.range(of: "<|") else {
                     // Hold '<' across chunks so no special-token prefix can leak.
                     let held = buffer.hasSuffix("<") ? "<" : ""
                     let count = buffer.count - held.count
-                    if visible { output += buffer.prefix(count) }
+                    if count > 0 {
+                        emitBody(String(buffer.prefix(count)), channel: channel, into: &output)
+                    }
                     buffer = held
                     return output
                 }
-                if visible { output += buffer[..<start.lowerBound] }
+                if start.lowerBound > buffer.startIndex {
+                    emitBody(String(buffer[..<start.lowerBound]), channel: channel, into: &output)
+                }
                 buffer.removeSubrange(..<start.lowerBound)
                 guard let end = buffer.range(of: "|>") else {
                     if buffer.utf8.count > 128 { stop() }
@@ -118,8 +131,12 @@ public struct MuseFinalChannelFilter: Sendable {
                 let token = String(buffer[..<end.upperBound])
                 buffer.removeSubrange(..<end.upperBound)
                 switch token {
-                case "<|eom|>": state = .nextMessage
-                case "<|eot|>": stop()
+                case "<|eom|>":
+                    closeThinkingIfNeeded(into: &output)
+                    state = .nextMessage
+                case "<|eot|>":
+                    closeThinkingIfNeeded(into: &output)
+                    stop()
                 default: stop()
                 }
             case .nextMessage:
@@ -139,11 +156,35 @@ public struct MuseFinalChannelFilter: Sendable {
 
     /// An incomplete channel/header is discarded even if generation reaches its token limit.
     public mutating func finish() -> String {
-        let tail: String
-        if case .body(true) = state, buffer == "<" { tail = buffer }
-        else { tail = "" }
+        var tail = ""
+        if case .body(let channel) = state, buffer == "<" {
+            emitBody(buffer, channel: channel, into: &tail)
+        }
+        closeThinkingIfNeeded(into: &tail)
         stop()
         return tail
+    }
+
+    private mutating func emitBody(_ chunk: String, channel: Channel, into output: inout String) {
+        switch channel {
+        case .hidden:
+            break
+        case .user:
+            closeThinkingIfNeeded(into: &output)
+            output += chunk
+        case .thinking:
+            if !thinkingOpen {
+                output += "<think>"
+                thinkingOpen = true
+            }
+            output += chunk
+        }
+    }
+
+    private mutating func closeThinkingIfNeeded(into output: inout String) {
+        guard thinkingOpen else { return }
+        output += "</think>"
+        thinkingOpen = false
     }
 
     private mutating func stop() { state = .stopped; isStopped = true; buffer = "" }

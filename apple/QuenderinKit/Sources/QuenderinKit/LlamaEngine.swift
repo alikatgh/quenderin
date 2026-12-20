@@ -948,7 +948,7 @@ public actor LlamaEngine: InferenceEngine {
         // Watches for a stop sequence (e.g. "</think>") that may span tokens; inert when none set,
         // so a plain generation is byte-for-byte unchanged. (Revives the dead stopSequences field.)
         var stopScanner = StopSequenceScanner(stops: options.stopSequences)
-        var museFilter = MuseFinalChannelFilter()
+        var museFilter = MuseFinalChannelFilter(includeThinking: options.thinkingMode == .show && options.gbnfGrammar == nil)
         var jaisFilter = JaisFinalChannelFilter()
         var beamFilter = BeamFinalChannelFilter()
         var yieldedAnyText = false   // mirrors llama_generate.h's `out.empty()` — true once ANY non-empty

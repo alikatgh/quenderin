@@ -77,7 +77,13 @@ fun AssistantResponseText(text: String, color: Color, modifier: Modifier = Modif
 
 /** One restrained, labeled action row, shared by every assistant response destination. */
 @Composable
-fun ResponseActions(text: String, source: ReportSource, modifier: Modifier = Modifier) {
+fun ResponseActions(
+    text: String,
+    source: ReportSource,
+    modifier: Modifier = Modifier,
+    onRegenerate: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
+) {
     if (text.isBlank()) return
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -113,6 +119,32 @@ fun ResponseActions(text: String, source: ReportSource, modifier: Modifier = Mod
                 style = MaterialTheme.typography.labelMedium,
                 color = if (justCopied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (onRegenerate != null) {
+            TextButton(
+                onClick = onRegenerate,
+                colors = mutedColors,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("response.regenerate"),
+            ) {
+                Text(
+                    text = stringResource(R.string.response_regenerate),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+        if (onShare != null) {
+            TextButton(
+                onClick = onShare,
+                colors = mutedColors,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("response.share"),
+            ) {
+                Text(
+                    text = stringResource(R.string.response_share),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
         }
         TextButton(
             onClick = {

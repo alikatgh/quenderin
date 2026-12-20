@@ -24,7 +24,7 @@ struct MarkdownText: View {
 
     var body: some View {
         let blocks = cachedBlocks(text)
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(blocks.indices, id: \.self) { i in
                 blocks[i].view(color: color, wrapsCode: wrapsCode, codeTextStyle: codeTextStyle, showsCodeCopyButton: showsCodeCopyButton)
             }
@@ -69,7 +69,7 @@ func markdownPresentedText(_ text: String) -> String {
 private enum MdBlock {
     case heading(level: Int, text: AttributedString)
     case paragraph(AttributedString)
-    case code(raw: String, copyRaw: String, segments: [CodeSeg])
+    case code(language: String?, raw: String, copyRaw: String, segments: [CodeSeg])
     case list(items: [AttributedString], ordered: Bool, start: Int)
     case quote(AttributedString)
     case rule
@@ -78,7 +78,7 @@ private enum MdBlock {
         switch self {
         case let .heading(_, text), let .paragraph(text), let .quote(text):
             return String(text.characters)
-        case let .code(raw, _, _):
+        case let .code(_, raw, _, _):
             return raw
         case let .list(items, ordered, start):
             return items.enumerated().map { index, text in
@@ -95,8 +95,8 @@ private enum MdBlock {
             Text(text).font(headingFont(level)).fontWeight(.bold).foregroundStyle(color)
         case let .paragraph(t):
             Text(t).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
-        case let .code(raw, copyRaw, segments):
-            CodeBlockView(raw: raw, copyRaw: copyRaw, segments: segments, plain: color, wrapsCode: wrapsCode, textStyle: codeTextStyle, showsCopyButton: showsCodeCopyButton)
+        case let .code(language, raw, copyRaw, segments):
+            CodeBlockView(language: language, raw: raw, copyRaw: copyRaw, segments: segments, plain: color, wrapsCode: wrapsCode, textStyle: codeTextStyle, showsCopyButton: showsCodeCopyButton)
         case let .list(items, ordered, start):
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(Array(items.enumerated()), id: \.offset) { i, item in
@@ -198,7 +198,8 @@ private func parseMarkdownBlocks(_ text: String) -> [MdBlock] {
             }
             i += 1 // consume closing fence (or EOF)
             let raw = buf.joined(separator: "\n")
-            blocks.append(.code(raw: raw, copyRaw: codeCopies.next() ?? raw, segments: tokenizeCode(raw, language: lang.isEmpty ? nil : lang)))
+            let normalizedLang = lang.isEmpty ? nil : lang
+            blocks.append(.code(language: normalizedLang, raw: raw, copyRaw: codeCopies.next() ?? raw, segments: tokenizeCode(raw, language: normalizedLang)))
         } else if trimmed.isEmpty {
             flush(); i += 1
         } else if let h = matchHeading(line) {
@@ -368,6 +369,7 @@ func tokenizeCode(_ code: String, language: String?) -> [CodeSeg] {
 /// Renders pre-tokenized code with the palette's token colors. The colored AttributedString is
 /// memoized per (code, scheme) — recycled LazyVStack rows must not rebuild it every body pass.
 private struct CodeBlockView: View {
+    let language: String?
     let raw: String
     let copyRaw: String
     let segments: [CodeSeg]
@@ -375,23 +377,57 @@ private struct CodeBlockView: View {
     let wrapsCode: Bool
     let textStyle: Font.TextStyle
     let showsCopyButton: Bool
+    @State private var copied = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if showsCopyButton {
-                Button { copyToPasteboard(copyRaw) } label: { Label("Copy code", systemImage: "doc.on.doc") }
-                    .font(.caption).buttonStyle(.borderless).accessibilityIdentifier("remote-copy-code")
+        let p = QuenderinPalette.of(scheme)
+        VStack(alignment: .leading, spacing: 0) {
+            if showsCopyButton || language != nil {
+                HStack(spacing: 8) {
+                    Text(language ?? "code")
+                        .font(.caption2.monospaced().weight(.medium))
+                        .foregroundStyle(p.onSurfaceVariant)
+                    Spacer(minLength: 8)
+                    if showsCopyButton {
+                        Button {
+                            copyToPasteboard(copyRaw)
+                            copied = true
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .seconds(1.5))
+                                copied = false
+                            }
+                        } label: {
+                            Label(copied ? String(localized: "Copied") : String(localized: "Copy code"),
+                                  systemImage: copied ? "checkmark" : "doc.on.doc")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(copied ? p.primary : p.onSurfaceVariant)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("remote-copy-code")
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(plain.opacity(0.06))
+                Divider().overlay(plain.opacity(0.10))
             }
-            if wrapsCode {
-                codeText.fixedSize(horizontal: false, vertical: true)
-            } else {
-                ScrollView(.horizontal) { codeText.fixedSize(horizontal: true, vertical: true) }
+            Group {
+                if wrapsCode {
+                    codeText.fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ScrollView(.horizontal) { codeText.fixedSize(horizontal: true, vertical: true) }
+                }
             }
+            .padding(12)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(plain.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+        .background(plain.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(plain.opacity(0.12), lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private var codeText: some View {

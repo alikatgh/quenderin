@@ -480,11 +480,12 @@ class LlamaEngine(
                 check(final.isNotEmpty() || cancelRequested) { "Beam generation ended before a final-channel answer." }
                 final
             } else if (loadedMuse || loadedMuseGlimmer) {
-                val filter = MuseOutputFilter(onToken)
+                val showThinking = !disableThinking && thinkingMode() == ThinkingMode.SHOW
+                val filter = MuseOutputFilter(onToken, includeThinking = showThinking)
                 val wire = try {
                     generate(disableThinking, TokenSink { filter.accept(it) })
                 } finally { filter.finish() }
-                MuseOutputFilter.finalText(wire)
+                MuseOutputFilter.finalText(wire, includeThinking = showThinking)
             } else if (loadedJais) {
                 val filter = JaisOutputFilter(onToken)
                 val wire = try {
