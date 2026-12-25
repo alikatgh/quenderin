@@ -217,7 +217,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.1") // Explicit no-auth/no-cookie Step 5 gateway transport.
     // Background, resumable model downloads (ModelDownloadWorker + WorkManagerModelDownloader).
     implementation("androidx.work:work-runtime-ktx:2.12.0")
-    implementation("androidx.core:core-ktx:1.13.1") // NotificationCompat for the download notification
+    implementation("androidx.core:core-ktx:1.20.0") // NotificationCompat for the download notification
     implementation("androidx.documentfile:documentfile:1.1.0") // SAF workspace fs.* (DocWorkspace.kt)
     debugImplementation("androidx.compose.ui:ui-tooling")
     // Same Compose BOM as production; hosted synthetic journeys never load model weights.
